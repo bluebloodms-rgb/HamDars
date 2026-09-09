@@ -1,0 +1,126 @@
+package com.hamdars.app.data.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface TaskDao {
+    /** Default sort done in SQL: not-done first, then due date ascending. */
+    @Query("SELECT * FROM tasks ORDER BY status != 'DONE' DESC, dueAt ASC, id DESC")
+    fun observeAll(): Flow<List<Task>>
+
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    suspend fun byId(id: Long): Task?
+
+    @Query("SELECT * FROM tasks WHERE status != 'DONE' ORDER BY dueAt ASC")
+    suspend fun openTasks(): List<Task>
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE status != 'DONE' AND dueAt <= :nowIso")
+    fun observeOverdueCount(nowIso: String): Flow<Int>
+
+    @Insert
+    suspend fun insert(task: Task): Long
+
+    @Update
+    suspend fun update(task: Task)
+
+    @Query("DELETE FROM tasks WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("UPDATE tasks SET status = :status, completedAt = :completedAt WHERE id = :id")
+    suspend fun setStatus(id: Long, status: String, completedAt: String?)
+}
+
+@Dao
+interface HabitDao {
+    @Query("SELECT * FROM habits")
+    fun observeAll(): Flow<List<Habit>>
+
+    @Insert
+    suspend fun insert(habit: Habit): Long
+
+    @Update
+    suspend fun update(habit: Habit)
+
+    @Query("DELETE FROM habits WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM habit_checks WHERE date = :date")
+    suspend fun checksForDate(date: String): List<HabitCheck>
+
+    @Query("SELECT * FROM habit_checks WHERE date = :date")
+    fun observeChecksForDate(date: String): Flow<List<HabitCheck>>
+
+    @Query("SELECT * FROM habit_checks WHERE habitId = :habitId AND date = :date")
+    suspend fun check(habitId: Long, date: String): HabitCheck?
+
+    @Insert
+    suspend fun insertCheck(check: HabitCheck): Long
+
+    @Query("DELETE FROM habit_checks WHERE habitId = :habitId AND date = :date")
+    suspend fun deleteCheck(habitId: Long, date: String)
+}
+
+@Dao
+interface PlanDao {
+    @Query("SELECT * FROM plan_chunks WHERE date = :date ORDER BY startMinute")
+    fun observeForDate(date: String): Flow<List<PlanChunk>>
+
+    @Query("SELECT * FROM plan_chunks WHERE date = :date ORDER BY startMinute")
+    suspend fun forDate(date: String): List<PlanChunk>
+
+    @Query("SELECT * FROM plan_chunks WHERE date BETWEEN :fromIso AND :toIso ORDER BY date, startMinute")
+    suspend fun between(fromIso: String, toIso: String): List<PlanChunk>
+
+    @Insert
+    suspend fun insertAll(chunks: List<PlanChunk>)
+
+    @Insert
+    suspend fun insert(chunk: PlanChunk): Long
+
+    @Update
+    suspend fun update(chunk: PlanChunk)
+
+    @Query("DELETE FROM plan_chunks WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    /** Regeneration: delete non-pinned AUTO chunks in the given date range. */
+    @Query(
+        "DELETE FROM plan_chunks WHERE source = 'AUTO' AND pinned = 0 " +
+            "AND date >= :fromIso AND date <= :toIso"
+    )
+    suspend fun deleteAutoChunksBetween(fromIso: String, toIso: String)
+}
+
+@Dao
+interface StudyLogDao {
+    @Query("SELECT * FROM study_logs WHERE date BETWEEN :fromIso AND :toIso")
+    suspend fun between(fromIso: String, toIso: String): List<StudyLog>
+
+    @Query("SELECT * FROM study_logs WHERE date BETWEEN :fromIso AND :toIso")
+    fun observeBetween(fromIso: String, toIso: String): Flow<List<StudyLog>>
+
+    @Insert
+    suspend fun insert(log: StudyLog): Long
+}
+
+@Dao
+interface SettingsDao {
+    @Query("SELECT * FROM settings WHERE id = 1")
+    fun observe(): Flow<Settings?>
+
+    @Query("SELECT * FROM settings WHERE id = 1")
+    suspend fun get(): Settings?
+
+    @Insert
+    suspend fun insert(settings: Settings)
+
+    @Update
+    suspend fun update(settings: Settings)
+
+    /** Get-or-create the single settings row. */
+    suspend fun getOrCreate(): Settings = get() ?: Settings().also { insert(it) }
+}

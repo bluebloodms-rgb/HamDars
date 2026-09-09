@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-build-only manifest: registers the fake-clock broadcast receiver
+     used for time-dependent testing via adb. Release builds never merge this. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name="com.hamdars.app.debug.FakeClockReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.hamdars.app.SET_FAKE_NOW" />
+                <action android:name="com.hamdars.app.CLEAR_FAKE_NOW" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

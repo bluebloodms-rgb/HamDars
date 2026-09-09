@@ -1,0 +1,17 @@
+# Gradle
+.gradle/
+build/
+app/build/
+
+# IDE
+.idea/
+*.iml
+
+# Local paths
+local.properties
+
+# Tooling (extracted JDK, not committed)
+tooling/
+
+# Test evidence binary dumps stay, but keep the repo light
+*.hprof

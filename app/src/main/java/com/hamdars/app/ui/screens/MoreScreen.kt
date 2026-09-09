@@ -1,0 +1,47 @@
+package com.hamdars.app.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+/** MORE hub (§4.4) — Milestone 1: static menu; management screens come later. */
+@Composable
+fun MoreScreen() {
+    Column(Modifier.padding(16.dp)) {
+        Text("بیشتر", style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.size(8.dp))
+        MoreItem("درس‌ها و کلاس‌ها")
+        MoreItem("کارهای ثابت (خواب، غذا و …)")
+        MoreItem("عادت‌ها")
+        MoreItem("تنظیمات پومودورو")
+        MoreItem("تنظیمات اعلان‌ها")
+        MoreItem("پشتیبان‌گیری و بازیابی")
+        MoreItem("درباره برنامه")
+    }
+}
+
+@Composable
+private fun MoreItem(label: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { /* navigation lands in later milestones */ }
+            .padding(vertical = 16.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text("‹", style = MaterialTheme.typography.titleLarge)
+    }
+    HorizontalDivider()
+}

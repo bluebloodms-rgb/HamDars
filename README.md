@@ -1,0 +1,110 @@
+# HamDars (هم‌درس) — Personal Student Planner for Android
+
+A 100% offline, single-user planner for a bioelectric-engineering student in Iran.
+Persian RTL UI, Jalali (Shamsi) calendar, weekly timetable, task management with
+deadline reminders, a deterministic auto-planner, Pomodoro timer, weekly reports,
+and JSON backup/restore.
+
+## Tech stack
+
+| Concern | Choice |
+|---|---|
+| Platform | Android, minSdk 26, targetSdk 34 |
+| UI | Kotlin + Jetpack Compose (Material 3), full RTL, Vazirmatn font (OFL) |
+| DI | Hilt 2.50 |
+| Database | Room (SQLite), schema exported to `app/schemas/` |
+| Time | `AppClock` abstraction — **no class calls system time directly** (see §Time testing) |
+| Build | Gradle 8.5 wrapper, AGP 8.2.2, Kotlin 1.9.22 |
+
+## Architecture
+
+Single `:app` module, layered:
+
+```
+com.hamdars.app
+├── core/            # Pure-Kotlin, UI-free logic (unit-testable)
+│   ├── format/      # PersianDigits — digit conversion & 24h time formatting
+│   ├── model/       # Shared enums (TaskType, PlanSource, ...)
+│   └── time/        # AppClock abstraction + JalaliDate (jalaali-js port)
+├── data/db/         # Room entities + DAOs (one file per aggregate)
+├── di/              # Hilt modules
+├── service/         # Application services (TaskService, later: PlannerService,
+│                    #   ReminderScheduler, PomodoroService, BackupService)
+├── ui/
+│   ├── screens/     # One file per screen (+ shared EmptyState)
+│   ├── theme/       # Colors, dark/light theme, Vazirmatn typography
+│   └── HamdarsNavApp.kt  # 4-tab bottom navigation shell
+└── debug/           # (debug builds only) FakeClockReceiver
+```
+
+**Data flow:** UI (Compose) → ViewModel (Hilt-injected) → DAO / Service → Room.
+All list data flows through Room `Flow`s, so screens update automatically.
+
+## Database schema (v1)
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `courses` | name, professor, color(hex), credits, notes | |
+| `sessions` | courseId FK→courses CASCADE, dayOfWeek **0=Sat..6=Fri**, startMinute/endMinute (from midnight), type(LECTURE/LAB/TUTORIAL) | |
+| `tasks` | title, type, courseId FK nullable, dueAt (ISO), priority, estimateMinutes, status, createdAt, completedAt | indexed on dueAt/status |
+| `fixed_blocks` | name, dayMask (bit i = day i, 0=Sat), startMinute, endMinute, kind(SLEEP/MEAL/COMMUTE/OTHER) | recurring commitments |
+| `habits` | name, targetPerWeek | |
+| `habit_checks` | habitId FK CASCADE, date (ISO) | |
+| `plan_chunks` | date, startMinute, durationMinutes, taskId FK SET_NULL, source(AUTO/MANUAL), pinned, status, atRisk | planner output |
+| `study_logs` | date, courseId?, taskId?, minutes, source(POMODORO/MANUAL) | |
+| `settings` | single row (id=1): dayStart/dayEnd, pomodoro durations, reminder offsets, persianDigits, semester dates | |
+
+All dates/times are stored as ISO strings or minutes-from-midnight ints — the
+data layer is locale-agnostic; only the UI formats to Persian/Jalali.
+
+## Time & clock testing (critical)
+
+Everything time-dependent goes through `AppClock`. Debug builds include a
+receiver to override "now" — release builds never contain it:
+
+```bash
+adb shell am broadcast -n com.hamdars.app/.debug.FakeClockReceiver \
+    -a com.hamdars.app.SET_FAKE_NOW --es iso "2025-09-21T08:00"
+adb shell am broadcast -n com.hamdars.app/.debug.FakeClockReceiver \
+    -a com.hamdars.app.CLEAR_FAKE_NOW
+```
+
+Note: the receiver must be addressed **explicitly** (`-n ...`) because implicit
+broadcasts to manifest receivers are blocked since API 26.
+
+## How to build & test
+
+```bash
+./gradlew assembleDebug                      # APK at app/build/outputs/apk/debug/
+./gradlew testDebugUnitTest                  # JVM unit tests (Jalali conversion etc.)
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Toolchain notes for this machine: JDK 17 is vendored in `tooling/` and wired via
+`org.gradle.java.home`; the Android SDK lives at `~/android-sdk` (`local.properties`);
+Google Maven is unreachable, so Aliyun mirrors are configured in
+`settings.gradle.kts` (same setup as the user's other projects).
+
+## Adding a new feature
+
+1. **Schema change:** edit/add entity in `data/db/`, bump `HamdarsDatabase.version`,
+   add a Migration (schemas are exported to `app/schemas/`), add DAO methods.
+2. **Logic:** keep it pure-Kotlin in `core/` where possible (injected `AppClock`,
+   no Android imports) so it stays unit-testable.
+3. **Screen:** create `ui/screens/XxxScreen.kt` + ViewModel, add a route in
+   `HamdarsNavApp.kt`, and always include a Persian `EmptyState(...)` for empty data.
+4. **Task creation:** always go through `TaskService.createTask(TaskDraft)` — this
+   is the hook where a Phase-2 NLU parser (on-device LLM or local Ollama) will plug in.
+
+## Roadmap (milestones)
+
+1. ✅ Data layer + app shell (this commit)
+2. Timetable & courses/sessions CRUD
+3. Tasks CRUD + deadline reminders + boot receiver
+4. Today timeline, habits, class reminders, daily summary
+5. Deterministic auto-planner
+6. Pomodoro (foreground service), weekly report, backup/restore
+
+## License
+
+App code: private, single user. Vazirmatn font: SIL OFL 1.1.

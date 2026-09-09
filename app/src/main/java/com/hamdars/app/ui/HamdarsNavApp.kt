@@ -1,0 +1,74 @@
+package com.hamdars.app.ui
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.hamdars.app.ui.screens.MoreScreen
+import com.hamdars.app.ui.screens.TasksScreen
+import com.hamdars.app.ui.screens.TodayScreen
+import com.hamdars.app.ui.screens.TimetableScreen
+
+/** Bottom navigation destinations (Iranian-week aware, RTL handled by Compose). */
+sealed class Tab(val route: String, val label: String, val icon: @Composable () -> Unit) {
+    data object Today : Tab("today", "امروز", { Icon(Icons.Default.Home, null) })
+    data object Timetable : Tab("timetable", "برنامه هفتگی", { Icon(Icons.Default.EventNote, null) })
+    data object Tasks : Tab("tasks", "تسک‌ها", { Icon(Icons.Default.Checklist, null) })
+    data object More : Tab("more", "بیشتر", { Icon(Icons.Default.MoreHoriz, null) })
+}
+
+private val tabs = listOf(Tab.Today, Tab.Timetable, Tab.Tasks, Tab.More)
+
+/** Root scaffold: 4-tab bottom navigation shell. */
+@Composable
+fun HamdarsNavApp() {
+    val navController = rememberNavController()
+    val backStack by navController.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                tabs.forEach { tab ->
+                    NavigationBarItem(
+                        selected = currentRoute == tab.route,
+                        onClick = {
+                            navController.navigate(tab.route) {
+                                popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = tab.icon,
+                        label = { Text(tab.label) },
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = Tab.Today.route,
+            modifier = Modifier.padding(padding),
+        ) {
+            composable(Tab.Today.route) { TodayScreen() }
+            composable(Tab.Timetable.route) { TimetableScreen() }
+            composable(Tab.Tasks.route) { TasksScreen() }
+            composable(Tab.More.route) { MoreScreen() }
+        }
+    }
+}

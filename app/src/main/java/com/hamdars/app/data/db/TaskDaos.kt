@@ -54,6 +54,12 @@ interface HabitDao {
     @Query("SELECT * FROM habit_checks WHERE date = :date")
     fun observeChecksForDate(date: String): Flow<List<HabitCheck>>
 
+    @Query("SELECT * FROM habit_checks WHERE date BETWEEN :fromIso AND :toIso")
+    suspend fun checksBetween(fromIso: String, toIso: String): List<HabitCheck>
+
+    @Query("SELECT * FROM habit_checks WHERE date BETWEEN :fromIso AND :toIso")
+    fun observeChecksBetween(fromIso: String, toIso: String): Flow<List<HabitCheck>>
+
     @Query("SELECT * FROM habit_checks WHERE habitId = :habitId AND date = :date")
     suspend fun check(habitId: Long, date: String): HabitCheck?
 

@@ -21,6 +21,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.hamdars.app.ui.screens.courses.CourseDetailScreen
 import com.hamdars.app.ui.screens.courses.CoursesScreen
+import com.hamdars.app.ui.screens.more.FixedBlocksScreen
+import com.hamdars.app.ui.screens.more.HabitsScreen
+import com.hamdars.app.ui.screens.more.WeeklyReportScreen
 import com.hamdars.app.ui.screens.MoreScreen
 import com.hamdars.app.ui.screens.TasksScreen
 import com.hamdars.app.ui.screens.TodayScreen
@@ -78,6 +81,9 @@ fun HamdarsNavApp() {
                 CoursesScreen(onOpenCourse = { id -> navController.navigate("course/$id") })
             }
             composable("course/{id}") { CourseDetailScreen(onBack = { navController.popBackStack() }) }
+            composable("fixed") { FixedBlocksScreen(onBack = { navController.popBackStack() }) }
+            composable("habits") { HabitsScreen(onBack = { navController.popBackStack() }) }
+            composable("report") { WeeklyReportScreen(onBack = { navController.popBackStack() }) }
         }
     }
 }

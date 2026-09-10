@@ -22,8 +22,9 @@ fun MoreScreen(navController: androidx.navigation.NavController? = null) {
         Text("بیشتر", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.size(8.dp))
         MoreItem("درس‌ها و کلاس‌ها") { navController?.navigate("courses") }
-        MoreItem("کارهای ثابت (خواب، غذا و …)")
-        MoreItem("عادت‌ها")
+        MoreItem("کارهای ثابت (خواب، غذا و …)") { navController?.navigate("fixed") }
+        MoreItem("عادت‌ها") { navController?.navigate("habits") }
+        MoreItem("گزارش هفتگی") { navController?.navigate("report") }
         MoreItem("تنظیمات پومودورو")
         MoreItem("تنظیمات اعلان‌ها")
         MoreItem("پشتیبان‌گیری و بازیابی")

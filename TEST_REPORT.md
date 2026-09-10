@@ -44,6 +44,28 @@
 
 Evidence: `test-evidence/m4_report.png`, `m4_today_full.png`. Commit: `690a4c9`
 
+## Milestone 5 — Auto-planner (§5)
+
+On-device scenario (fake clock 2026-09-12 = شنبه ۲۱ شهریور, task «تکلیف مدار - سری ۱»
+due 2026-09-15T18:00 est 60, session Sat 08:00–09:30, sleep block 22:00–07:00):
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| 5.1 | Unit tests: AutoPlannerTest 10/10 + all prior suites pass (`BUILD SUCCESSFUL`) | `./gradlew :app:testDebugUnitTest` | PASS (automated) |
+| 5.2 | Daily plan on fake Saturday: 2 chunks 07:00–07:50 + 07:50–08:00, no chunk overlaps class or sleep block | UI dump + screenshot `m5_today_real.png` | PASS (manual-on-device) |
+| 5.3 | 80% buffer: 60 min booked of 750 free min (Sat) — well within budget | DB pull + free-gap math | PASS (manual-on-device) |
+| 5.4 | Chunk actions sheet opens on tap (سنجاق کردن/انتقال/تغییر مدت/انجام شد/رد شدن/حذف/بستن) | UI dump + screenshot `m5_chunk_actions.png` | PASS (manual-on-device) |
+| 5.5 | Pin chunk → regenerate weekly → pinned 07:00–07:50 survives (source AUTO, pinned=1 in DB), new chunks fill 09:30+ | tap + UI dumps + DB pull via run-as | PASS (manual-on-device) |
+| 5.6 | Fake clock cleared after testing (prefs `<map/>`); real Thursday view correct: «پنج‌شنبه ۱۹ شهریور ۱۴۰۵», chunks + sleep block render | broadcast CLEAR + relaunch + dump | PASS (manual-on-device) |
+| 5.7 | No crashes during planner runs (logcat scan) | logcat filter | PASS (manual-on-device) |
+
+NOT covered in M5 (deferred): empty-task-list message, explicit at-risk red
+chunk on device, all-day-no-gap skip — the code paths exist but weren't exercised
+with seeded data. Recommend covering them in final acceptance.
+
+Evidence: `test-evidence/m5_weekly_plan.png`, `m5_chunk_actions.png`,
+`m5_today_real.png`. Commit: `1aa3a8d`
+
 ### Notes
 - Stale 2025-dated alarms observed during testing were leftovers from the debug
   fake-clock (SET_FAKE_NOW 2025-09-21) + app restarts; those safe. Real alarms are correct.

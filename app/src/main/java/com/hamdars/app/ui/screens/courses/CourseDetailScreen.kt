@@ -40,6 +40,7 @@ import com.hamdars.app.data.db.CourseDao
 import com.hamdars.app.data.db.Session
 import com.hamdars.app.data.db.SessionDao
 import com.hamdars.app.data.repo.SettingsRepository
+import com.hamdars.app.service.ReminderScheduler
 import com.hamdars.app.ui.screens.ConfirmDialog
 import com.hamdars.app.ui.screens.CoursePalette
 import com.hamdars.app.ui.screens.EmptyState
@@ -56,6 +57,7 @@ class CourseDetailViewModel @Inject constructor(
     private val courseDao: CourseDao,
     private val sessionDao: SessionDao,
     settingsRepo: SettingsRepository,
+    private val scheduler: ReminderScheduler,
 ) : ViewModel() {
 
     private val courseId: Long = savedStateHandle.get<String>("id")?.toLongOrNull() ?: 0L
@@ -81,9 +83,19 @@ class CourseDetailViewModel @Inject constructor(
 
     fun updateCourse(course: Course) = viewModelScope.launch { courseDao.update(course) }
     fun saveSession(session: Session) = viewModelScope.launch {
-        if (session.id == 0L) sessionDao.insert(session) else sessionDao.update(session)
+        if (session.id == 0L) {
+            val id = sessionDao.insert(session)
+            scheduler.scheduleClassReminder(session.copy(id = id))
+        } else {
+            scheduler.cancelClassReminder(session.id)
+            sessionDao.update(session)
+            scheduler.scheduleClassReminder(session)
+        }
     }
-    fun deleteSession(id: Long) = viewModelScope.launch { sessionDao.delete(id) }
+    fun deleteSession(session: Session) = viewModelScope.launch {
+        scheduler.cancelClassReminder(session.id)
+        sessionDao.delete(session.id)
+    }
 }
 /** Course detail: edit course + manage its weekly sessions. */
 @Composable
@@ -163,7 +175,7 @@ fun CourseDetailScreen(
             title = "حذف کلاس",
             message = "کلاس " + JalaliDate.WEEKDAYS[s.dayOfWeek] +
                 " ساعت " + PersianDigits.time(s.startMinute) + " حذف بشه؟",
-            onConfirm = { viewModel.deleteSession(s.id); deleteSession = null },
+            onConfirm = { viewModel.deleteSession(s); deleteSession = null },
             onDismiss = { deleteSession = null },
         )
     }

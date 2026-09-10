@@ -28,6 +28,26 @@
             </intent-filter>
         </activity>
 
+        <receiver
+            android:name=".receiver.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".receiver.ReminderReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.hamdars.app.FIRE_DEADLINE" />
+                <action android:name="com.hamdars.app.FIRE_CLASS" />
+                <action android:name="com.hamdars.app.FIRE_SUMMARY" />
+                <action android:name="com.hamdars.app.RESCHEDULE" />
+            </intent-filter>
+        </receiver>
+
         <!-- Debug-only fake clock receiver is merged from src/debug/AndroidManifest.xml -->
     </application>
 </manifest>

@@ -18,6 +18,23 @@
 | 1.7 | Dark mode rendering | not yet exercised | needs-human-review (later milestones) |
 | 1.8 | Persian-digits toggle (Latin mode) | settings UI not yet built | pending (M4/M6) |
 
+## Milestone 3 — Today timeline + reminder system
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| 3.1 | Today screen RTL: date header, merged timeline empty state, ددلاین‌ها card («تکلیف مدار - سری ۱» / «۵ روز مونده»), عادت‌های امروز section | UI dump + screenshot `m3_today_timeline.png` | PASS (manual-on-device) |
+| 3.2 | Deadline & class reminders scheduled as exact alarms (`exact=true`) at correct offsets; verified against task due 2026-09-15T18:00: 24h→09-14 18:00, 1h→09-15 17:00; classes Sat 07:30 / Mon 09:30 | `dumpsys alarm` decode | PASS (manual-on-device) |
+| 3.3 | Recipient fires Persian notification: ««تکلیف مدار - سری ۱» تا ۱ ساعت دیگه باید تحویل بشه» on `deadlines` channel; class «نظری ساعت ۰۸:۰۰ — تا ۳۰ دقیقه دیگه شروع میشه» on `classes` | broadcast `FIRE_DEADLINE`/`FIRE_CLASS` + `dumpsys notification` | PASS (manual-on-device) |
+| 3.4 | 4 channels created with Persian names (ددلاین تسک‌ها / یادآوری کلاس‌ها / تایمر پومودورو / خلاصه روزانه) | `dumpsys notification` | PASS (manual-on-device) |
+| 3.5 | Boot receiver re-schedules all alarms on start (`boot receiver re-scheduled all alarms` in log + alarm table repopulated) | logcat + `dumpsys alarm` | PASS (manual-on-device) |
+| 3.6 | Graceful handling: receiver never crashes on bad input (verified ClassCastException caught cleanly, no app crash) | broadcast malformed extras | PASS (manual-on-device) |
+| 3.7 | Habit check/uncheck -> HabitCheck row | not yet exercised on device (no habits seeded) | pending (M4 fixed blocks/habits management) |
+
+### Notes
+- Stale 2025-dated alarms observed during testing were leftovers from the debug
+  fake-clock (SET_FAKE_NOW 2025-09-21) + app restarts; those safe. Real alarms are correct.
+- Reboot (adb reboot) deferred to final acceptance to avoid disrupting the running device.
+
 ## Notes / learnings
 - Implicit broadcasts to manifest receivers are blocked on targetSdk 26+;
   the fake-clock receiver must be addressed explicitly with `-n com.hamdars.app/.debug.FakeClockReceiver`.

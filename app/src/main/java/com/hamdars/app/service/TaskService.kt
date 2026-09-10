@@ -35,6 +35,7 @@ data class TaskDraft(
 class TaskService @Inject constructor(
     private val taskDao: TaskDao,
     private val clock: AppClock,
+    private val scheduler: ReminderScheduler,
 ) {
     companion object {
         private val ISO: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
@@ -55,15 +56,21 @@ class TaskService @Inject constructor(
             notes = draft.notes?.takeIf { it.isNotBlank() },
             createdAt = clock.now().format(ISO),
         )
-        return taskDao.insert(task)
+        val id = taskDao.insert(task)
+        // Deadline reminders (§7): schedule at each configured offset.
+        scheduler.scheduleDeadlineReminders(task.copy(id = id))
+        return id
     }
 
-    /** Mark done / un-done, maintaining completedAt. */
+    /** Marks done / un-done, maintaining completedAt and reminders. */
     suspend fun setStatus(task: Task, done: Boolean) {
         if (done) {
+            scheduler.cancelDeadlineReminders(task.id)
             taskDao.setStatus(task.id, TaskStatus.DONE.name, clock.now().format(ISO))
         } else {
             taskDao.setStatus(task.id, TaskStatus.TODO.name, null)
+            scheduler.scheduleDeadlineReminders(task.copy(status = TaskStatus.TODO.name))
         }
     }
 }
+

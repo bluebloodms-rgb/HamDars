@@ -32,6 +32,9 @@ interface SessionDao {
     @Query("SELECT * FROM sessions WHERE dayOfWeek = :day ORDER BY startMinute")
     suspend fun byDay(day: Int): List<Session>
 
+    @Query("SELECT * FROM sessions WHERE id = :id")
+    suspend fun byId(id: Long): Session?
+
     @Insert
     suspend fun insert(session: Session): Long
 

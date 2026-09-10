@@ -28,6 +28,7 @@ import com.hamdars.app.core.model.SessionType
 import com.hamdars.app.core.time.JalaliDate
 import com.hamdars.app.data.db.Session
 import com.hamdars.app.ui.screens.LabeledField
+import com.hamdars.app.ui.screens.TimeField
 
 /** Add/Edit weekly session dialog with inline Persian validation (§10.9). */
 @Composable
@@ -120,69 +121,3 @@ fun SessionFormDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } },
     )
 }
-
-/** Time display field that opens a simple hour/minute picker dialog. */
-@Composable
-fun TimeField(label: String, minuteOfDay: Int, onChange: (Int) -> Unit) {
-    var showPicker by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth(0.48f)) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
-        OutlinedButton(onClick = { showPicker = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(PersianDigits.time(minuteOfDay))
-        }
-    }
-    if (showPicker) {
-        SimpleTimePickerDialog(label, minuteOfDay, onDismiss = { showPicker = false }) {
-            onChange(it); showPicker = false
-        }
-    }
-}
-
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun SimpleTimePickerDialog(
-    label: String,
-    initial: Int,
-    onDismiss: () -> Unit,
-    onPick: (Int) -> Unit,
-) {
-    var hour by remember { mutableStateOf(initial / 60) }
-    var minute by remember { mutableStateOf(initial % 60 / 5 * 5) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(label) },
-        text = {
-            Column {
-                Text("ساعت", style = MaterialTheme.typography.labelLarge)
-                // FlowRow wraps so every hour (6..22) stays reachable on narrow screens.
-                androidx.compose.foundation.layout.FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(vertical = 4.dp),
-                ) {
-                    (6..22).forEach { h ->
-                        FilterChip(selected = hour == h, onClick = { hour = h },
-                            label = { Text(PersianDigits.num(h)) })
-                    }
-                }
-                Text("دقیقه", style = MaterialTheme.typography.labelLarge)
-                androidx.compose.foundation.layout.FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(vertical = 4.dp),
-                ) {
-                    listOf(0, 15, 30, 45).forEach { m ->
-                        FilterChip(selected = minute == m, onClick = { minute = m },
-                            label = { Text(PersianDigits.num(m)) })
-                    }
-                }
-                Text(
-                    "انتخاب: " + PersianDigits.time(hour * 60 + minute),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-        },
-        confirmButton = { Button(onClick = { onPick(hour * 60 + minute) }) { Text("تایید") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } },
-    )
-}
-

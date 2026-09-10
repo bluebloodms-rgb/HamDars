@@ -9,7 +9,9 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -60,7 +62,9 @@ private val DarkColors = darkColorScheme(
     surfaceVariant = DarkSurfaceVariant,
 )
 
-/** App theme: follows system dark mode. RTL is enforced app-wide via the manifest. */
+/** App theme: follows system dark mode. RTL is FORCED app-wide (§12.2):
+ *  the UI is Persian regardless of the system language, so the layout
+ *  direction must always be RTL — otherwise text sticks to the left. */
 @Composable
 fun HamdarsTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -75,9 +79,11 @@ fun HamdarsTheme(
         darkTheme -> DarkColors
         else -> LightColors
     }
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = HamdarsTypography,
-        content = content,
-    )
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = HamdarsTypography,
+            content = content,
+        )
+    }
 }

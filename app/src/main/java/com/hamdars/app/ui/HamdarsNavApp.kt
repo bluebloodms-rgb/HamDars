@@ -18,10 +18,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.hamdars.app.ui.screens.courses.CourseDetailScreen
+import com.hamdars.app.ui.screens.courses.CoursesScreen
 import com.hamdars.app.ui.screens.MoreScreen
 import com.hamdars.app.ui.screens.TasksScreen
 import com.hamdars.app.ui.screens.TodayScreen
-import com.hamdars.app.ui.screens.TimetableScreen
+import com.hamdars.app.ui.screens.timetable.TimetableScreen
 
 /** Bottom navigation destinations (Iranian-week aware, RTL handled by Compose). */
 sealed class Tab(val route: String, val label: String, val icon: @Composable () -> Unit) {
@@ -66,9 +69,16 @@ fun HamdarsNavApp() {
             modifier = Modifier.padding(padding),
         ) {
             composable(Tab.Today.route) { TodayScreen() }
-            composable(Tab.Timetable.route) { TimetableScreen() }
+            composable(Tab.Timetable.route) {
+                TimetableScreen(onOpenCourse = { id -> navController.navigate("course/$id") })
+            }
             composable(Tab.Tasks.route) { TasksScreen() }
-            composable(Tab.More.route) { MoreScreen() }
+            composable(Tab.More.route) { MoreScreen(navController) }
+            composable("courses") {
+                CoursesScreen(onOpenCourse = { id -> navController.navigate("course/$id") })
+            }
+            composable("course/{id}") { CourseDetailScreen(onBack = { navController.popBackStack() }) }
         }
     }
 }
+

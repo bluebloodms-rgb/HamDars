@@ -15,13 +15,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** MORE hub (§4.4) — Milestone 1: static menu; management screens come later. */
+/** MORE hub (§4.4) — Milestone 2: courses & sessions navigation wired. */
 @Composable
-fun MoreScreen() {
+fun MoreScreen(navController: androidx.navigation.NavController? = null) {
     Column(Modifier.padding(16.dp)) {
         Text("بیشتر", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.size(8.dp))
-        MoreItem("درس‌ها و کلاس‌ها")
+        MoreItem("درس‌ها و کلاس‌ها") { navController?.navigate("courses") }
         MoreItem("کارهای ثابت (خواب، غذا و …)")
         MoreItem("عادت‌ها")
         MoreItem("تنظیمات پومودورو")
@@ -32,12 +32,12 @@ fun MoreScreen() {
 }
 
 @Composable
-private fun MoreItem(label: String) {
+private fun MoreItem(label: String, onClick: () -> Unit = {}) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { /* navigation lands in later milestones */ }
+            .clickable(onClick = onClick)
             .padding(vertical = 16.dp),
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -45,3 +45,4 @@ private fun MoreItem(label: String) {
     }
     HorizontalDivider()
 }
+

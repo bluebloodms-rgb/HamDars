@@ -30,6 +30,20 @@
 | 3.6 | Graceful handling: receiver never crashes on bad input (verified ClassCastException caught cleanly, no app crash) | broadcast malformed extras | PASS (manual-on-device) |
 | 3.7 | Habit check/uncheck -> HabitCheck row | not yet exercised on device (no habits seeded) | pending (M4 fixed blocks/habits management) |
 
+| 3.7 | Habit check/uncheck -> HabitCheck row | tap checkbox on Today (checked=true in UI dump), untapped after | PASS (manual-on-device, M4 verification) |
+
+## Milestone 4 — FixedBlocks + Habits + Weekly Report
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| 4.1 | Add sleep FixedBlock 22:00–07:00 all days → shown on Today timeline («خواب شب ۱۱ · سایر · ۲۲:۰۰ تا ۰۷:۰۰») | on-device form fill + UI dump | PASS (manual-on-device) |
+| 4.2 | Add habit «مطالعه» target 7/week → listed in Habits screen + Today «عادت‌های امروز» | on-device form fill + UI dump | PASS (manual-on-device) |
+| 4.3 | Toggle habit check on Today → checkbox checked=true in UI dump | tap + UI dump | PASS (manual-on-device) |
+| 4.4 | Weekly report renders: «۱۴ شهریور تا ۲۰ شهریور», study-minutes empty state, «تسک‌ها: ۱ ساخته، ۰ تمام، ۰ عقب‌افتاده», «مطالعه: ۰٪ · رشته ۰» | UI dump + screenshot `m4_report.png` | PASS (manual-on-device) |
+| 4.5 | Unit tests: WeeklyReportBuilderTest 6/6 + all prior suites pass | `./gradlew :app:testDebugUnitTest` | PASS (automated) |
+
+Evidence: `test-evidence/m4_report.png`, `m4_today_full.png`. Commit: `690a4c9`
+
 ### Notes
 - Stale 2025-dated alarms observed during testing were leftovers from the debug
   fake-clock (SET_FAKE_NOW 2025-09-21) + app restarts; those safe. Real alarms are correct.

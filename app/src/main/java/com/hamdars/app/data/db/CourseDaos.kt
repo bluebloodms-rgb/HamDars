@@ -32,6 +32,9 @@ interface SessionDao {
     @Query("SELECT * FROM sessions WHERE dayOfWeek = :day ORDER BY startMinute")
     suspend fun byDay(day: Int): List<Session>
 
+    @Query("SELECT * FROM sessions")
+    suspend fun all(): List<Session>
+
     @Query("SELECT * FROM sessions WHERE id = :id")
     suspend fun byId(id: Long): Session?
 
@@ -49,6 +52,9 @@ interface SessionDao {
 interface FixedBlockDao {
     @Query("SELECT * FROM fixed_blocks ORDER BY startMinute")
     fun observeAll(): Flow<List<FixedBlock>>
+
+    @Query("SELECT * FROM fixed_blocks")
+    suspend fun all(): List<FixedBlock>
 
     @Insert
     suspend fun insert(block: FixedBlock): Long

@@ -1,0 +1,164 @@
+package com.hamdars.app.core.plan
+
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/**
+ * Pure, deterministic auto-planner logic (§5). No Android dependencies —
+ * fully unit-testable with a fixed [now].
+ *
+ * Day convention: 0 = Saturday .. 6 = Friday (Iranian week).
+ * Dates are ISO "yyyy-MM-dd" strings; dueAt is ISO "yyyy-MM-ddTHH:mm".
+ */
+object AutoPlanner {
+
+    const val CHUNK_MINUTES = 50
+    const val MIN_GAP_MINUTES = 30
+    const val MAX_BOOK_RATIO = 0.8
+    const val MAX_CONSECUTIVE_SAME_TASK = 2
+
+    /** Task data the planner needs (decoupled from the Room entity for testability). */
+    data class TaskInput(
+        val id: Long,
+        val dueAt: LocalDateTime,
+        /** HIGH=0, MEDIUM=1, LOW=2 for sorting. */
+        val priorityRank: Int,
+        val estimateMinutes: Int,
+    )
+
+    /** Busy intervals (sessions + fixed blocks) for a day, minutes from midnight. */
+    data class Busy(val startMinute: Int, val endMinute: Int)
+
+    /** A kept chunk that must not be touched (MANUAL or pinned AUTO). */
+    data class Kept(val startMinute: Int, val endMinute: Int)
+
+    /** One placement decision produced by the planner. */
+    data class Placement(
+        val date: String,
+        val startMinute: Int,
+        val durationMinutes: Int,
+        val taskId: Long,
+        /** True when the chunk ends after the task's dueAt (§5 step 5). Shown red. */
+        val atRisk: Boolean,
+    )
+
+    /** One day's inputs. */
+    data class DayInput(
+        val busy: List<Busy> = emptyList(),
+        val kept: List<Kept> = emptyList(),
+    )
+
+    /** Free gaps = complement of busy within [dayStart, dayEnd], kept iff >= 30 min. */
+    fun freeGaps(busy: List<Busy>, dayStart: Int, dayEnd: Int): List<IntRange> {
+        val merged = busy.sortedBy { it.startMinute }.fold(mutableListOf<IntRange>()) { acc, b ->
+            val last = acc.lastOrNull()
+            if (last != null && b.startMinute <= last.last) {
+                acc[acc.lastIndex] = last.first..maxOf(last.last, b.endMinute)
+            } else {
+                acc += b.startMinute..b.endMinute
+            }
+            acc
+        }
+        val gaps = mutableListOf<IntRange>()
+        var cursor = dayStart
+        for (m in merged) {
+            val end = minOf(m.first, dayEnd)
+            if (end - cursor >= MIN_GAP_MINUTES) gaps += cursor..end
+            cursor = maxOf(cursor, minOf(m.last, dayEnd))
+            if (cursor >= dayEnd) break
+        }
+        if (dayEnd - cursor >= MIN_GAP_MINUTES) gaps += cursor..dayEnd
+        return gaps
+    }
+
+    /** Candidate ordering (§5 step 3): overdue first, dueAt asc, priority, estimate asc. */
+    fun sortTasks(tasks: List<TaskInput>, now: LocalDateTime): List<TaskInput> =
+        tasks.sortedWith(
+            compareBy<TaskInput> { if (it.dueAt.isBefore(now)) 0 else 1 }
+                .thenBy { it.dueAt }
+                .thenBy { it.priorityRank }
+                .thenBy { it.estimateMinutes },
+        )
+    /**
+     * Plans one or more days. [days] maps each ISO date to its busy + kept intervals.
+     * Returns placements in chronological order. Never overlaps busy/kept time.
+     */
+    fun plan(
+        days: Map<String, DayInput>,
+        tasks: List<TaskInput>,
+        now: LocalDateTime,
+        dayStart: Int,
+        dayEnd: Int,
+    ): List<Placement> {
+        val ordered = sortTasks(tasks, now)
+        if (ordered.isEmpty()) return emptyList()
+        // Remaining work per task, split into 50-min chunks (last may be shorter).
+        val remaining: MutableMap<Long, ArrayDeque<Int>> = ordered.associate { t ->
+            var left = t.estimateMinutes.coerceAtLeast(1)
+            val chunks = ArrayDeque<Int>()
+            while (left > 0) {
+                val c = minOf(CHUNK_MINUTES, left)
+                chunks += c
+                left -= c
+            }
+            t.id to chunks
+        }.toMutableMap()
+
+        val out = mutableListOf<Placement>()
+        for ((dateIso, day) in days.entries.sortedBy { it.key }) {
+            val date = LocalDate.parse(dateIso)
+            val busy = day.busy.toMutableList()
+            // Kept chunks count as busy so we never overlap them.
+            day.kept.forEach { busy += Busy(it.startMinute, it.endMinute) }
+            val gaps = freeGaps(busy, dayStart, dayEnd)
+                .map { it.first to it.last }.toMutableList()
+            val freeTotal = gaps.sumOf { it.second - it.first }
+            if (freeTotal <= 0) continue // no free gap on this day (§5 edge case)
+            var booked = 0
+            val budget = (freeTotal * MAX_BOOK_RATIO).toInt()
+            var lastTaskId: Long? = null
+            var consecutive = 0
+            // Tasks blocked this day because their next chunk fits nowhere.
+            val blocked = mutableSetOf<Long>()
+
+            while (booked < budget) {
+                // Pick next task honoring the max-2-consecutive rule (§5 step 6):
+                // after 2 in a row, force a different task or stop for the day.
+                val pick = ordered.firstOrNull { t ->
+                    t.id !in blocked &&
+                        (remaining[t.id]?.isNotEmpty() == true) &&
+                        !(t.id == lastTaskId && consecutive >= MAX_CONSECUTIVE_SAME_TASK)
+                } ?: break
+                val chunkLen = remaining[pick.id]!!.first()
+                var placed = false
+                for (gi in gaps.indices) {
+                    val (gStart, gEnd) = gaps[gi]
+                    val room = gEnd - gStart
+                    if (room <= 0) continue
+                    val budgetLeft = budget - booked
+                    if (budgetLeft <= 0) break
+                    val take = minOf(chunkLen, room, budgetLeft)
+                    // Allow a chunk that exactly fills the gap even if short;
+                    // otherwise keep the 30-min minimum for fragments.
+                    if (take < chunkLen && take < MIN_GAP_MINUTES) continue
+                    if (take <= 0) continue
+                    val chunkEndDt = date.atTime(gStart / 60, gStart % 60)
+                        .plusMinutes(take.toLong())
+                    val risk = chunkEndDt.isAfter(pick.dueAt)
+                    out += Placement(dateIso, gStart, take, pick.id, risk)
+                    gaps[gi] = (gStart + take) to gEnd
+                    booked += take
+                    if (take == chunkLen) remaining[pick.id]!!.removeFirst()
+                    else remaining[pick.id]!![0] = chunkLen - take
+                    if (pick.id == lastTaskId) consecutive++ else {
+                        lastTaskId = pick.id; consecutive = 1
+                    }
+                    placed = true
+                    break
+                }
+                if (!placed) blocked += pick.id
+            }
+        }
+        return out
+    }
+}

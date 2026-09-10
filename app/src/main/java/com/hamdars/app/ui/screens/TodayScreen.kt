@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -35,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.hamdars.app.service.PlanService
 // __CHUNK2__
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -77,9 +79,13 @@ class TodayViewModel @Inject constructor(
     private val courseDao: CourseDao,
     private val settingsRepo: SettingsRepository,
     private val taskService: com.hamdars.app.service.TaskService,
+    private val planService: PlanService,
 ) : ViewModel() {
 
     private val todayIso = clock.today().toString()
+
+    private val planMessageFlow =
+        kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
     /** One row of the merged daily timeline (§4.1). */
     data class Item(
@@ -89,6 +95,11 @@ class TodayViewModel @Inject constructor(
         val subtitle: String,
         val colorHex: String,
         val isLab: Boolean = false,
+        /** Non-null for plan-chunk rows: enables pin/move/resize/done/skip. */
+        val chunkId: Long? = null,
+        val chunkPinned: Boolean = false,
+        val chunkAtRisk: Boolean = false,
+        val chunkDone: Boolean = false,
     )
 
     data class DeadlineUi(val task: Task, val countdown: Countdown.Info)
@@ -99,6 +110,9 @@ class TodayViewModel @Inject constructor(
         val deadlines: List<DeadlineUi> = emptyList(),
         val habits: List<Pair<Habit, Boolean>> = emptyList(),
         val persian: Boolean = true,
+        val atRiskCount: Int = 0,
+        /** Last planner run message ("برنامه چیده شد…", "هیچ تسکی…", …). */
+        val planMessage: String? = null,
     )
 
     data class TodayCore(
@@ -128,7 +142,7 @@ class TodayViewModel @Inject constructor(
 
     private val withChecks = combine(withCourses, checksFlow) { (c, courses), checks -> Triple(c, courses, checks) }
 
-    val state = combine(withChecks, habitDao.observeAll()) { (c, courses, checks), habits ->
+    val state = combine(withChecks, habitDao.observeAll(), planMessageFlow) { (c, courses, checks), habits, planMessage ->
         val now = clock.now()
         val dow = JalaliDate.iranDayOfWeek(now.toLocalDate())
         val persian = c.settings.persianDigits
@@ -167,10 +181,19 @@ class TodayViewModel @Inject constructor(
                 endMinute = chunk.startMinute + chunk.durationMinutes,
                 title = task?.title ?: "کار برنامه‌ریزی‌شده",
                 subtitle = PersianDigits.time(chunk.startMinute, persian) + " تا " +
-                    PersianDigits.time(chunk.startMinute + chunk.durationMinutes, persian),
+                    PersianDigits.time(chunk.startMinute + chunk.durationMinutes, persian) +
+                    (if (chunk.atRisk) " · در خطر" else "") +
+                    (if (chunk.pinned) " · سنجاق‌شده" else ""),
                 colorHex = chunkCourse?.color ?: "#3A6EA5",
+                chunkId = chunk.id,
+                chunkPinned = chunk.pinned,
+                chunkAtRisk = chunk.atRisk,
+                chunkDone = chunk.status == "DONE",
             )
         }
+
+        // Plan warning banner: at-risk chunks (§5 edge case).
+        val atRiskCount = c.chunks.count { it.atRisk && it.status == "PLANNED" }
 
         // Deadlines card (§4.1): next 5 undone tasks by dueAt.
         val nowIso = now.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
@@ -192,6 +215,8 @@ class TodayViewModel @Inject constructor(
             deadlines = deadlines,
             habits = habits.map { h -> h to (h.id in checkedIds) },
             persian = persian,
+            atRiskCount = atRiskCount,
+            planMessage = planMessage,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
 
@@ -199,6 +224,81 @@ class TodayViewModel @Inject constructor(
     fun toggleHabit(habit: Habit, checked: Boolean) = viewModelScope.launch {
         if (checked) habitDao.insertCheck(HabitCheck(habitId = habit.id, date = todayIso))
         else habitDao.deleteCheck(habit.id, todayIso)
+    }
+
+    /** "برنامه امروز رو بچین" (§5): regenerate today's AUTO plan. */
+    fun generateDailyPlan() = viewModelScope.launch {
+        planMessageFlow.value = null
+        runCatching { planService.generateDaily() }.onSuccess { r ->
+            planMessageFlow.value = when {
+                r.emptyTasks -> "هیچ تسکی برای چیدن نیست"
+                r.placed == 0 -> "امروز فضای خالی نداری"
+                r.atRisk > 0 -> "برنامه چیده شد · ${faNum(r.atRisk)} بلاک در خطر"
+                else -> "برنامه امروز چیده شد · ${faNum(r.placed)} بلاک"
+            }
+        }.onFailure {
+            planMessageFlow.value = "چیدن برنامه ناموفق بود — دوباره تلاش کن"
+        }
+    }
+
+    /** "برنامه هفته رو بچین" (§5): regenerate the whole Jalali week's AUTO plan. */
+    fun generateWeeklyPlan() = viewModelScope.launch {
+        planMessageFlow.value = null
+        runCatching { planService.generateWeekly() }.onSuccess { r ->
+            planMessageFlow.value = when {
+                r.emptyTasks -> "هیچ تسکی برای چیدن نیست"
+                r.placed == 0 -> "این هفته فضای خالی نداری"
+                r.atRisk > 0 -> "برنامه هفته چیده شد · ${faNum(r.atRisk)} بلاک در خطر"
+                else -> "برنامه هفته چیده شد · ${faNum(r.placed)} بلاک"
+            }
+        }.onFailure {
+            planMessageFlow.value = "چیدن برنامه ناموفق بود — دوباره تلاش کن"
+        }
+    }
+
+    private fun faNum(n: Int): String =
+        PersianDigits.toPersian(n.toString())
+
+    /** Chunk actions from the Today timeline (§5: pin/move/resize/done/skip/delete). */
+    fun togglePin(chunkId: Long, pinned: Boolean) = viewModelScope.launch {
+        chunkById(chunkId)?.let { planService.setPinned(it, pinned) }
+    }
+
+    fun chunkDone(chunkId: Long) = viewModelScope.launch {
+        chunkById(chunkId)?.let {
+            planService.setStatus(it, com.hamdars.app.core.model.PlanStatus.DONE)
+        }
+    }
+
+    fun chunkSkipped(chunkId: Long) = viewModelScope.launch {
+        chunkById(chunkId)?.let {
+            planService.setStatus(it, com.hamdars.app.core.model.PlanStatus.SKIPPED)
+        }
+    }
+
+    fun deleteChunk(chunkId: Long) = viewModelScope.launch {
+        chunkById(chunkId)?.let { planService.delete(it) }
+    }
+
+    fun moveChunk(chunkId: Long, newStartMinute: Int) = viewModelScope.launch {
+        runCatching {
+            chunkById(chunkId)?.let { planService.move(it, newStartMinute) }
+        }
+    }
+
+    fun resizeChunk(chunkId: Long, newDurationMinutes: Int) = viewModelScope.launch {
+        runCatching {
+            chunkById(chunkId)?.let { planService.resize(it, newDurationMinutes) }
+        }
+    }
+
+    private val chunkCache = mutableMapOf<Long, PlanChunk>()
+    private suspend fun chunkById(id: Long): PlanChunk? {
+        val cached = chunkCache[id]
+        if (cached != null) return cached
+        val fresh = planDao.forDate(todayIso).firstOrNull { it.id == id }
+        if (fresh != null) chunkCache[id] = fresh
+        return fresh
     }
 
     /** FAB "+" → new task form (§4.1); creation goes through TaskService. */
@@ -229,13 +329,26 @@ class TodayViewModel @Inject constructor(
 }
 
 @Composable
-private fun TimelineItemRow(item: TodayViewModel.Item, persian: Boolean) {
+private fun TimelineItemRow(
+    item: TodayViewModel.Item,
+    persian: Boolean,
+    viewModel: TodayViewModel,
+) {
     val color = CoursePalette.parse(item.colorHex)
+    // At-risk chunks render red (§5).
+    val accent = if (item.chunkAtRisk) Color(0xFFB3261E) else color
+    var showActions by remember { mutableStateOf(false) }
+    var showMove by remember { mutableStateOf(false) }
+    var showResize by remember { mutableStateOf(false) }
     androidx.compose.material3.Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).then(
+            if (item.chunkId != null) {
+                Modifier.clickable { showActions = true }
+            } else Modifier
+        ),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -244,7 +357,7 @@ private fun TimelineItemRow(item: TodayViewModel.Item, persian: Boolean) {
             Box(
                 Modifier
                     .size(12.dp)
-                    .background(color, RoundedCornerShape(4.dp)),
+                    .background(accent, RoundedCornerShape(4.dp)),
             )
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
@@ -256,11 +369,58 @@ private fun TimelineItemRow(item: TodayViewModel.Item, persian: Boolean) {
                         )
                         Spacer(Modifier.size(4.dp))
                     }
+                    if (item.chunkPinned) {
+                        Icon(
+                            Icons.Default.PushPin, "سنجاق‌شده",
+                            tint = accent, modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.size(4.dp))
+                    }
                     Text(item.title, style = MaterialTheme.typography.titleMedium)
                 }
                 Text(item.subtitle, style = MaterialTheme.typography.bodySmall)
             }
+            // Quick done/skip for chunk rows (§5: mark done/skipped from timeline).
+            if (item.chunkId != null && !item.chunkDone) {
+                androidx.compose.material3.TextButton(
+                    onClick = { viewModel.chunkDone(item.chunkId) },
+                ) { Text("انجام شد") }
+            }
         }
+    }
+    if (showActions && item.chunkId != null) {
+        ChunkActionsSheet(
+            item = item,
+            onDismiss = { showActions = false },
+            onPin = { viewModel.togglePin(item.chunkId, !item.chunkPinned); showActions = false },
+            onDone = { viewModel.chunkDone(item.chunkId); showActions = false },
+            onSkip = { viewModel.chunkSkipped(item.chunkId); showActions = false },
+            onDelete = { viewModel.deleteChunk(item.chunkId); showActions = false },
+            onMove = { showMove = true },
+            onResize = { showResize = true },
+        )
+    }
+    if (showMove && item.chunkId != null) {
+        TimeFieldDialog(
+            title = "انتقال به ساعت",
+            initialMinute = item.startMinute,
+            onDismiss = { showMove = false },
+            onConfirm = {
+                viewModel.moveChunk(item.chunkId, it)
+                showMove = false; showActions = false
+            },
+        )
+    }
+    if (showResize && item.chunkId != null) {
+        DurationFieldDialog(
+            title = "تغییر مدت (دقیقه)",
+            initialMinutes = item.endMinute - item.startMinute,
+            onDismiss = { showResize = false },
+            onConfirm = {
+                viewModel.resizeChunk(item.chunkId, it)
+                showResize = false; showActions = false
+            },
+        )
     }
 }
 
@@ -296,6 +456,7 @@ private fun DeadlineRow(d: TodayViewModel.DeadlineUi) {
 fun TodayScreen(viewModel: TodayViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
     var showTaskForm by remember { mutableStateOf(false) }
+    var planning by remember { mutableStateOf(false) }
     val courses by viewModel.courses.collectAsState()
 
     Scaffold(
@@ -313,6 +474,48 @@ fun TodayScreen(viewModel: TodayViewModel = hiltViewModel()) {
             Text(state.dateText.ifEmpty { "…" }, style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(12.dp))
 
+            // Auto-planner entries (§5): daily + weekly variants.
+            androidx.compose.material3.Button(
+                onClick = { planning = true; viewModel.generateDailyPlan() },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("برنامه امروز رو بچین")
+            }
+            androidx.compose.material3.OutlinedButton(
+                onClick = { planning = true; viewModel.generateWeeklyPlan() },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("برنامه هفته رو بچین")
+            }
+            if (planning) {
+                androidx.compose.runtime.LaunchedEffect(state.planMessage) {
+                    if (state.planMessage != null) planning = false
+                }
+                if (state.planMessage == null) {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                }
+            }
+            state.planMessage?.let { msg ->
+                Text(
+                    msg,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            // At-risk warning banner (§5 edge case).
+            if (state.atRiskCount > 0) {
+                Text(
+                    "هشدار: ${PersianDigits.toPersian(state.atRiskCount.toString())} بلاک بعد از مهلت تسک افتاده (قرمز)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFFB3261E),
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+
             // Timeline (merged, §4.1)
             if (state.items.isEmpty()) {
                 Text(
@@ -323,7 +526,7 @@ fun TodayScreen(viewModel: TodayViewModel = hiltViewModel()) {
                 )
             } else {
                 state.items.forEach { item ->
-                    TimelineItemRow(item, persian = state.persian)
+                    TimelineItemRow(item, persian = state.persian, viewModel = viewModel)
                 }
             }
 
@@ -379,6 +582,131 @@ fun TodayScreen(viewModel: TodayViewModel = hiltViewModel()) {
             onSave = { viewModel.saveTask(it); showTaskForm = false },
         )
     }
+}
+
+/** Bottom-sheet-ish action dialog for a plan chunk (§5: pin/move/resize/delete/done/skip). */
+@Composable
+private fun ChunkActionsSheet(
+    item: TodayViewModel.Item,
+    onDismiss: () -> Unit,
+    onPin: () -> Unit,
+    onDone: () -> Unit,
+    onSkip: () -> Unit,
+    onDelete: () -> Unit,
+    onMove: () -> Unit,
+    onResize: () -> Unit,
+) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(item.title) },
+        text = {
+            Column {
+                val rows = listOf(
+                    (if (item.chunkPinned) "برداشتن سنجاق" else "سنجاق کردن") to onPin,
+                    "انتقال (تغییر ساعت)" to onMove,
+                    "تغییر مدت" to onResize,
+                    "انجام شد" to onDone,
+                    "رد شدن" to onSkip,
+                    "حذف" to onDelete,
+                )
+                rows.forEach { (label, action) ->
+                    androidx.compose.material3.TextButton(
+                        onClick = action,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(label) }
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text("بستن") }
+        },
+    )
+}
+
+/** Simple hour:minute picker dialog reusing the shared TimeField. */
+@Composable
+private fun TimeFieldDialog(
+    title: String,
+    initialMinute: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit,
+) {
+    var hour by remember { mutableStateOf((initialMinute / 60).toString()) }
+    var minute by remember { mutableStateOf((initialMinute % 60).toString()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                Row {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = hour,
+                        onValueChange = { hour = it.filter { c -> c.isDigit() }.take(2) },
+                        label = { Text("ساعت") },
+                        modifier = Modifier.weight(1f).padding(end = 4.dp),
+                    )
+                    androidx.compose.material3.OutlinedTextField(
+                        value = minute,
+                        onValueChange = { minute = it.filter { c -> c.isDigit() }.take(2) },
+                        label = { Text("دقیقه") },
+                        modifier = Modifier.weight(1f).padding(start = 4.dp),
+                    )
+                }
+                error?.let { Text(it, color = Color(0xFFB3261E)) }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                val h = hour.toIntOrNull()
+                val m = minute.toIntOrNull()
+                if (h == null || m == null || h !in 0..23 || m !in 0..59) {
+                    error = "ساعت نامعتبر است (۰ تا ۲۳:۵۹)"
+                } else {
+                    onConfirm(h * 60 + m)
+                }
+            }) { Text("تایید") }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text("لغو") }
+        },
+    )
+}
+
+/** Duration-in-minutes dialog. */
+@Composable
+private fun DurationFieldDialog(
+    title: String,
+    initialMinutes: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit,
+) {
+    var value by remember { mutableStateOf(initialMinutes.toString()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                androidx.compose.material3.OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it.filter { c -> c.isDigit() }.take(3) },
+                    label = { Text("دقیقه") },
+                )
+                error?.let { Text(it, color = Color(0xFFB3261E)) }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                val v = value.toIntOrNull()
+                if (v == null || v <= 0) error = "مدت باید بیشتر از صفر باشد"
+                else onConfirm(v)
+            }) { Text("تایید") }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text("لغو") }
+        },
+    )
 }
 
 fun typeLabel(type: String): String = when (type) {

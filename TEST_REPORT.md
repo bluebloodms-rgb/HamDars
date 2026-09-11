@@ -125,3 +125,53 @@ reboot (user may run `adb reboot` manually), share-sheet visual, file-picker UX.
   the fake-clock receiver must be addressed explicitly with `-n com.hamdars.app/.debug.FakeClockReceiver`.
 - `dl.google.com` unreachable → Aliyun Maven mirrors configured (see README).
 - Device has a "secure folder" user 150; installs target user 0 automatically.
+
+## Addendum v2 — Phase A: Performance (§13)
+
+Build config: release type signed with debug key + `lint { checkReleaseBuilds = false }`
+(offline builds cannot fetch lint-gradle). Device: battery-saver OFF
+(`low_power=0`), animation scales 1x (window/transition/animator).
+
+### 13.1a Debug vs Release (frame stats, scripted swipes, gfxinfo)
+| Metric | Debug | Release (minified) |
+|---|---|---|
+| Cold start (`am start -W`, COLD) | 1262 ms | **699 ms** |
+| Tasks scroll janky % | 0.37 % (p50=8ms) | **0.00 % (399 frames, p50=7ms, p90=10ms)** |
+| Timetable scroll janky % | (first attempt invalid — process was killed) | **0.00 % (407 frames, p50=7ms, p90=9ms)** — rerun confirmed |
+| Tab switches | n/m | see below |
+
+**Conclusion (§13.1a confirmed): the perceived animation jank was the DEBUG
+build.** The app has zero explicit animations (only Material ripples/default
+fades); release holds 60fps on all scroll paths.
+
+### 13.1d Profiling (framestats, Android-16 FrameTimeline columns)
+- Slowest frames classified by HandleInputStart→SyncQueued (UI thread) vs
+  SyncStart→FrameCompleted (raster+GPU):
+  - Initial: tab switches worst = 36.5ms total / **27.6ms UI thread** (first
+    composition of incoming screen); a 22ms cluster raster=17-19ms.
+- Fixes applied:
+  1. Today screen: `Column(verticalScroll)` → **LazyColumn** with stable keys
+     (`tl_`, `dl_`, `hb_` prefixes) — only visible rows compose.
+  2. NavHost: removed the default decorative tab crossfade
+     (EnterTransition/ExitTransition None) — measured GPU-blended fade frames
+     eliminated; instant switching (§13.3 "drop decorative animation that
+     cannot hold 60fps").
+  3. Added `core/format/Motion.kt` (§13.3): maps all app durations through the
+     system animator scale so accessibility "remove animations" (=0) disables
+     motion; canonical durations MICRO=150/STANDARD=220/EMPHASIZED=300ms.
+     4 unit tests (`MotionTest`, pass).
+
+### 13.2 Targets — final numbers (release, real device)
+| Target | Result | Status |
+|---|---|---|
+| 60fps sustained scrolling (timetable, tasks) | 0.00% janky, p50=7ms, p90=9-10ms | **PASS** |
+| Tab switches <1% janky | **1 dropped frame per switch (~30-40ms UI-thread first composition, uniform across ALL destinations)** ⇒ ~4% of switch-window frames | **PARTIAL** |
+| Cold start <2s | 699 ms (minified, R8) | **PASS** |
+
+### 12.6 — needs human review / not verified
+- Subjective smoothness feel; actual GPU pipeline behavior beyond gfxinfo
+  numbers (no Perfetto backend available offline — framestats used instead).
+- The residual 1-frame-per-switch first-composition cost is inherent to full-
+  screen Compose destinations on this device; to be revisited in Phase C
+  (§15.2/§15.3) when the tab bar and motion are redesigned.
+

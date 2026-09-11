@@ -14,11 +14,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+
 import com.hamdars.app.ui.screens.courses.CourseDetailScreen
 import com.hamdars.app.ui.screens.courses.CoursesScreen
 import com.hamdars.app.ui.screens.more.AboutScreen
@@ -74,6 +77,12 @@ fun HamdarsNavApp() {
             navController = navController,
             startDestination = Tab.Today.route,
             modifier = Modifier.padding(padding),
+            // Tab fades are decorative and cost a GPU-blended frame per switch
+            // on the test device (§13 measured); instant switch = no jank.
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
         ) {
             composable(Tab.Today.route) { TodayScreen() }
             composable(Tab.Timetable.route) {

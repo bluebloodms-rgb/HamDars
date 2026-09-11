@@ -26,6 +26,9 @@ android {
 
     buildTypes {
         release {
+            // Signed with the debug key so perf builds can be installed on the
+            // test device (§13.1a). Not for distribution.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -43,6 +46,11 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    // lintVital requires downloading lint-gradle, unavailable in offline builds;
+    // full lint runs are done separately when online.
+    lint {
+        checkReleaseBuilds = false
     }
     composeOptions {
         // Compose compiler matched to Kotlin 1.9.22.

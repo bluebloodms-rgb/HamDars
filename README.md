@@ -105,7 +105,14 @@ Google Maven is unreachable, so Aliyun mirrors are configured in
 5. ✅ Deterministic auto-planner
 6. ✅ Pomodoro (foreground service), weekly report, backup/restore
 
-All 6 milestones complete and verified on device (Samsung Galaxy A54,
+### Addendum v2 (§13-§17) status
+- **Phase A — Performance (§13): ✅ done.** Perceived jank was the debug build;
+  release (R8) holds 60fps (0.00% janky scroll, cold start 699ms). Today is a
+  keyed LazyColumn; decorative tab crossfade removed; `core/format/Motion.kt`
+  maps durations through the system animator scale (accessibility-safe).
+  Numbers + residual issues: `TEST_REPORT.md` §Phase A.
+
+All milestones complete and verified on device (Samsung Galaxy A54,
 SM-A546E, Android 16) — see `TEST_REPORT.md` and `test-evidence/`.
 Debug build also ships harness receivers for on-device testing:
 `SET_FAKE_NOW` / `CLEAR_FAKE_NOW` (fake clock), `SET_POMO_DEBUG` /

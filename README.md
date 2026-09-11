@@ -111,6 +111,27 @@ Google Maven is unreachable, so Aliyun mirrors are configured in
   keyed LazyColumn; decorative tab crossfade removed; `core/format/Motion.kt`
   maps durations through the system animator scale (accessibility-safe).
   Numbers + residual issues: `TEST_REPORT.md` §Phase A.
+- **Phase B — De-clutter & strings (§14): ✅ done.** Shared `ui/kit/FormKit.kt`
+  (bottom-sheet forms, chips, steppers, «گزینه‌های بیشتر», inline validation +
+  autofocus). Task/Session/Course/FixedBlock → bottom sheet; Habit stays a
+  dialog (≤2 fields) with a stepper. `tooling/audit_strings.py` = 0 Arabic
+  leaks; «تأیید» normalized to «تایید». Terminology table below.
+
+## Persian UI terminology (§14.6 — single source of truth)
+| Persian | Meaning | Notes |
+|---|---|---|
+| ذخیره | Save (primary button) | never «حفظ» |
+| انصراف | Cancel (secondary button) | never «إلغاء» |
+| حذف | Delete | destructive only, via ConfirmDialog |
+| ویرایش | Edit | |
+| افزودن | Add (Create) | action verb on new items |
+| بعدی / قبلی | Next / Previous | wizards (Phase D/E) |
+| رد کردن | Skip (pomodoro, coach-marks) | |
+| تایید | Confirm | normalized (no hamza أ) |
+| بازگشت | Back | |
+| گزینه‌های بیشتر | More options (progressive disclosure) | |
+| نیم‌فاصله (ZWNJ) in می‌/نمی/بی compounds | | «می‌خواهم» not «میخواهم» |
+Digits: Persian by default (setting «ارقام فارسی»); times zero-padded ۰۷:۰۰
 
 All milestones complete and verified on device (Samsung Galaxy A54,
 SM-A546E, Android 16) — see `TEST_REPORT.md` and `test-evidence/`.

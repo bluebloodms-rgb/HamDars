@@ -60,7 +60,7 @@ fun BackupScreen(onBack: () -> Unit = {}, vm: BackupVm = hiltViewModel()) {
             }
         }
         Spacer(Modifier.size(16.dp))
-        Text("بازیابی: فایل را انتخاب کن، خلاصه را ببین، بعد تأیید کن", style = MaterialTheme.typography.titleMedium)
+        Text("بازیابی: فایل را انتخاب کن، خلاصه را ببین، بعد تایید کن", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.size(8.dp))
         OutlinedButton(onClick = { picker.launch("application/json") }, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
             Text("انتخاب فایل پشتیبان")
@@ -73,7 +73,7 @@ fun BackupScreen(onBack: () -> Unit = {}, vm: BackupVm = hiltViewModel()) {
     ui.preview?.let { (summary, _) ->
         AlertDialog(
             onDismissRequest = { vm.cancelPreview() },
-            title = { Text("تأیید بازیابی") },
+            title = { Text("تایید بازیابی") },
             text = {
                 Text("این موارد جایگزین داده‌های فعلی می‌شوند:\n${summary.describeFa()}\n\nاول از داده فعلی نسخه امن گرفته می‌شود.")
             },

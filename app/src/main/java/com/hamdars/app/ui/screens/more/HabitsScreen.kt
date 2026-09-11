@@ -127,31 +127,35 @@ fun HabitsScreen(onBack: () -> Unit, viewModel: HabitsViewModel = hiltViewModel(
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun HabitFormDialog(existing: Habit?, onDismiss: () -> Unit, onSave: (Habit) -> Unit) {
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var target by remember { mutableStateOf(existing?.targetPerWeek ?: 7) }
     var error by remember { mutableStateOf<String?>(null) }
-
-    val targets = listOf(1, 2, 3, 4, 5, 6, 7)
+    val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    // Autofocus the first invalid field on failed save (§14.4).
+    androidx.compose.runtime.LaunchedEffect(error) {
+        if (error != null) focusRequester.requestFocus()
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "عادت جدید" else "ویرایش عادت") },
         text = {
             Column {
-                LabeledField("نام *", name, { name = it; error = null })
+                LabeledField(
+                    "نام *", name, { name = it; error = null },
+                    focusRequester = focusRequester,
+                )
                 Spacer(Modifier.height(8.dp))
-                Text("هدف در هفته", style = MaterialTheme.typography.labelLarge)
-                androidx.compose.foundation.layout.FlowRow(
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
-                ) {
-                    targets.forEach { t ->
-                        FilterChip(selected = target == t, onClick = { target = t },
-                            label = { Text(PersianDigits.num(t)) })
-                    }
-                }
+                // §14.2: small numeric range → ± stepper with unit.
+                com.hamdars.app.ui.kit.StepperField(
+                    label = "هدف در هفته",
+                    value = target,
+                    onValueChange = { target = it },
+                    range = 1..7,
+                    unit = "روز",
+                )
                 if (error != null) {
                     Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }

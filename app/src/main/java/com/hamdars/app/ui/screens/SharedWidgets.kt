@@ -23,6 +23,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -100,6 +101,8 @@ fun LabeledField(
     isError: Boolean = false,
     supportingText: String? = null,
     singleLine: Boolean = true,
+    /** §14.4: request focus when validation fails (first invalid field). */
+    focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelLarge)
@@ -110,7 +113,13 @@ fun LabeledField(
             isError = isError,
             singleLine = singleLine,
             supportingText = supportingText?.let { { Text(it) } },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (focusRequester != null) {
+                        Modifier.focusRequester(focusRequester)
+                    } else Modifier
+                ),
         )
     }
 }

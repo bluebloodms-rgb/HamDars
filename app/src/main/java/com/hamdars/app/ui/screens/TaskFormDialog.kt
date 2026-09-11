@@ -1,28 +1,20 @@
 package com.hamdars.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import com.hamdars.app.core.format.PersianDigits
 import com.hamdars.app.core.model.TaskPriority
@@ -30,10 +22,16 @@ import com.hamdars.app.core.model.TaskType
 import com.hamdars.app.core.time.JalaliDate
 import com.hamdars.app.data.db.Course
 import com.hamdars.app.data.db.Task
+import com.hamdars.app.ui.kit.ChipSelectRow
+import com.hamdars.app.ui.kit.FormSheet
+import com.hamdars.app.ui.kit.InlineError
+import com.hamdars.app.ui.kit.MoreOptionsToggle
+import com.hamdars.app.ui.kit.SectionLabel
+import com.hamdars.app.ui.kit.StepperField
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Add/Edit task dialog (§4.3) with inline Persian validation (§10.9). */
+/** Add/Edit task form (§4.3, §10.9, §14: bottom sheet + autofocus + disclosure). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TaskFormDialog(
@@ -50,6 +48,12 @@ fun TaskFormDialog(
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var titleError by remember { mutableStateOf(false) }
     var dateError by remember { mutableStateOf<String?>(null) }
+    var more by remember { mutableStateOf(existing?.notes != null) }
+    val focusRequester = remember { FocusRequester() }
+    // Autofocus the first invalid field on failed save (§14.4).
+    LaunchedEffect(titleError) {
+        if (titleError) focusRequester.requestFocus()
+    }
     // Default due: tomorrow 18:00.
     val defaultDue = remember { LocalDate.now().plusDays(1) }
     var dueDate by remember {
@@ -68,94 +72,90 @@ fun TaskFormDialog(
     }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "تسک جدید" else "ویرایش تسک") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                LabeledField(
-                    label = "عنوان *",
-                    value = title,
-                    onValueChange = { title = it; titleError = false },
-                    isError = titleError,
-                    supportingText = if (titleError) "عنوان نمی‌تونه خالی باشه" else null,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text("نوع", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TaskType.entries.forEach { t ->
-                        FilterChip(selected = type == t.name, onClick = { type = t.name },
-                            label = { Text(taskTypeLabel(t.name)) })
-                    }
+    FormSheet(
+        title = if (existing == null) "تسک جدید" else "ویرایش تسک",
+        onDismiss = onDismiss,
+        onSave = {
+            when {
+                title.isBlank() -> titleError = true
+                dueDate == null -> dateError = "تاریخ معتبر انتخاب کن"
+                else -> {
+                    val due = dueDate!!.atTime(dueMinute / 60, dueMinute % 60)
+                    onSave(
+                        (existing ?: Task(
+                            title = "",
+                            type = type,
+                            dueAt = "",
+                            priority = priority,
+                            status = "TODO",
+                            createdAt = "",
+                        )).copy(
+                            title = title.trim(),
+                            type = type,
+                            courseId = courseId,
+                            dueAt = due.toString(),
+                            priority = priority,
+                            estimateMinutes = estimate.trim().toIntOrNull() ?: 60,
+                            notes = notes.trim().ifEmpty { null },
+                        ),
+                    )
                 }
-                Spacer(Modifier.height(8.dp))
-                Text("درس", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FilterChip(selected = courseId == null, onClick = { courseId = null },
-                        label = { Text("بدون درس") })
-                    courses.forEach { c ->
-                        FilterChip(selected = courseId == c.id, onClick = { courseId = c.id },
-                            label = { Text(c.name) })
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.weight(1f)) {
-                        val j = JalaliDate.fromGregorian(dueDate ?: defaultDue)
-                        Text(
-                            PersianDigits.num(j.jd) + " " + JalaliDate.MONTHS[j.jm - 1] + " " + PersianDigits.num(j.jy),
-                        )
-                    }
-                    TimeField("ساعت", dueMinute, { dueMinute = it })
-                }
-                if (dateError != null) {
-                    Text(dateError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                Spacer(Modifier.height(8.dp))
-                Text("اولویت", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TaskPriority.entries.forEach { p ->
-                        FilterChip(selected = priority == p.name, onClick = { priority = p.name },
-                            label = { Text(priorityLabel(p.name)) })
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                LabeledField("زمان تخمینی (دقیقه)", estimate, { estimate = it })
-                Spacer(Modifier.height(8.dp))
-                LabeledField("یادداشت (اختیاری)", notes, { notes = it }, singleLine = false)
             }
         },
-        confirmButton = {
-            Button(onClick = {
-                when {
-                    title.isBlank() -> titleError = true
-                    dueDate == null -> dateError = "تاریخ معتبر انتخاب کن"
-                    else -> {
-                        val due = dueDate!!.atTime(dueMinute / 60, dueMinute % 60)
-                        onSave(
-                            (existing ?: Task(
-                                title = "",
-                                type = type,
-                                dueAt = "",
-                                priority = priority,
-                                status = "TODO",
-                                createdAt = "",
-                            )).copy(
-                                title = title.trim(),
-                                type = type,
-                                courseId = courseId,
-                                dueAt = due.toString(),
-                                priority = priority,
-                                estimateMinutes = estimate.trim().toIntOrNull() ?: 60,
-                                notes = notes.trim().ifEmpty { null },
-                            ),
-                        )
-                    }
-                }
-            }) { Text("ذخیره") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } },
-    )
+    ) {
+        LabeledField(
+            label = "عنوان *",
+            value = title,
+            onValueChange = { title = it; titleError = false },
+            isError = titleError,
+            supportingText = if (titleError) "عنوان نمی‌تونه خالی باشه" else null,
+            focusRequester = focusRequester,
+        )
+        SectionLabel("نوع")
+        // §14.2: 5 short options → chips.
+        ChipSelectRow(
+            options = TaskType.entries.map { it.name to taskTypeLabel(it.name) },
+            selected = type,
+            onSelect = { type = it },
+        )
+        SectionLabel("درس")
+        ChipSelectRow(
+            options = listOf<Pair<Long?, String>>(null to "بدون درس") + courses.map { it.id to it.name },
+            selected = courseId,
+            onSelect = { courseId = it },
+        )
+        SectionLabel("مهلت")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.weight(1f)) {
+                val j = JalaliDate.fromGregorian(dueDate ?: defaultDue)
+                Text(
+                    PersianDigits.num(j.jd) + " " + JalaliDate.MONTHS[j.jm - 1] + " " + PersianDigits.num(j.jy),
+                )
+            }
+            TimeField("ساعت", dueMinute, { dueMinute = it })
+        }
+        if (dateError != null) InlineError(dateError!!)
+        SectionLabel("اولویت")
+        ChipSelectRow(
+            options = TaskPriority.entries.map { it.name to priorityLabel(it.name) },
+            selected = priority,
+            onSelect = { priority = it },
+        )
+        // §14.3: estimate + notes are optional/rare.
+        MoreOptionsToggle(expanded = more, onToggle = { more = !more })
+        if (more) {
+            StepperField(
+                label = "زمان تخمینی",
+                value = estimate.toIntOrNull() ?: 60,
+                onValueChange = { estimate = it.toString() },
+                range = 15..240,
+                step = 15,
+                unit = "دقیقه",
+            )
+            Spacer(Modifier.height(8.dp))
+            LabeledField("یادداشت (اختیاری)", notes, { notes = it }, singleLine = false)
+        }
+    }
 
     if (showDatePicker) {
         JalaliDatePickerDialog(

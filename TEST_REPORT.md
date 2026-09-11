@@ -175,3 +175,24 @@ fades); release holds 60fps on all scroll paths.
   screen Compose destinations on this device; to be revisited in Phase C
   (§15.2/§15.3) when the tab bar and motion are redesigned.
 
+
+## Addendum v2 — Phase B: De-clutter & strings (§14)
+
+Refactored all multi-field forms to the shared kit (`ui/kit/FormKit.kt`):
+bottom-sheet container (§14.1), chips for 3-5 short options (§14.2),
+steppers for numeric+unit (§14.2), read-only value fields → pickers,
+«گزینه‌های بیشتر» progressive disclosure (§14.3), inline Persian errors +
+autofocus first-invalid-field (§14.4), primary action at bottom (§14.5).
+
+| Case | Method | Result |
+|---|---|---|
+| Task form → bottom sheet; type/course/priority chips; due = read-only field→Jalali picker + 24h time; estimate stepper + notes behind «گزینه‌های بیشتر»; empty-title → inline error + autofocus | build/install + UI dump `declutter_task_sheet/emptytitle/more/expanded.png` | PASS |
+| Session form → bottom sheet (day chips, type chips, start/end time, location behind more) | UI dump `declutter_session_sheet.png` | PASS |
+| Course form → bottom sheet (name, color picker, professor/credits-stepper/notes behind more) | UI dump `declutter_course_sheet.png` | PASS |
+| Fixed-block form → bottom sheet (name, day multi-select chips, kind chips, start/end time) | UI dump `declutter_fixed_sheet.png` | PASS |
+| Habit dialog stays a dialog (≤2 fields) with target as ± stepper (۷ روز) | UI dump `declutter_habit_dialog.png` | PASS |
+| Settings «ارقام فارسی» toggle → today header Latin digits + zero-padded 07:00; toggled back | UI dump `declutter_latin_today.png`, `declutter_settings.png` | PASS |
+| String audit: no Arabic chars/words; «تأیید»→«تایید»; tooling scan = 0 | `python3 tooling/audit_strings.py` (exit 0) | PASS (automated) |
+| No crashes during all refactor flows | logcat FATAL scan (0 hits) | PASS |
+
+Evidence: `test-evidence/declutter_*.png` (10 screenshots).

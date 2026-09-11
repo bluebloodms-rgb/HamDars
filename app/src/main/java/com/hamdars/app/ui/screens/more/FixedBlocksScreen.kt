@@ -149,53 +149,42 @@ private fun FixedBlockFormDialog(existing: FixedBlock?, onDismiss: () -> Unit, o
     var kind by remember { mutableStateOf(existing?.kind ?: FixedKind.OTHER.name) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "کار ثابت جدید" else "ویرایش کار ثابت") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                LabeledField("نام *", name, { name = it; error = null })
-                Spacer(Modifier.height(8.dp))
-                Text("روزها", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    JalaliDate.WEEKDAYS.forEachIndexed { i, label ->
-                        FilterChip(
-                            selected = (mask shr i) and 1 == 1,
-                            onClick = { mask = mask xor (1 shl i); error = null },
-                            label = { Text(label) },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text("نوع", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FixedKind.entries.forEach { k ->
-                        FilterChip(selected = kind == k.name, onClick = { kind = k.name },
-                            label = { Text(kindLabel(k.name)) })
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TimeField("شروع", startMinute) { startMinute = it; error = null }
-                    TimeField("پایان", endMinute) { endMinute = it; error = null }
-                }
-                if (error != null) {
-                    Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
+    com.hamdars.app.ui.kit.FormSheet(
+        title = if (existing == null) "کار ثابت جدید" else "ویرایش کار ثابت",
+        onDismiss = onDismiss,
+        onSave = {
+            when {
+                name.isBlank() -> error = "نام نمی‌تونه خالی باشه"
+                else -> onSave(
+                    (existing ?: FixedBlock(name = "", dayMask = 0, startMinute = 0, endMinute = 0, kind = kind))
+                        .copy(name = name.trim(), dayMask = mask,
+                            startMinute = startMinute, endMinute = endMinute, kind = kind),
+                )
             }
         },
-        confirmButton = {
-            Button(onClick = {
-                when {
-                    name.isBlank() -> error = "نام نمی‌تونه خالی باشه"
-                    else -> onSave(
-                        (existing ?: FixedBlock(name = "", dayMask = 0, startMinute = 0, endMinute = 0, kind = kind))
-                            .copy(name = name.trim(), dayMask = mask,
-                                startMinute = startMinute, endMinute = endMinute, kind = kind),
-                    )
-                }
-            }) { Text("ذخیره") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } },
-    )
+    ) {
+        LabeledField("نام *", name, { name = it; error = null })
+        com.hamdars.app.ui.kit.SectionLabel("روزها")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            JalaliDate.WEEKDAYS.forEachIndexed { i, label ->
+                FilterChip(
+                    selected = (mask shr i) and 1 == 1,
+                    onClick = { mask = mask xor (1 shl i); error = null },
+                    label = { Text(label) },
+                )
+            }
+        }
+        com.hamdars.app.ui.kit.SectionLabel("نوع")
+        com.hamdars.app.ui.kit.ChipSelectRow(
+            options = FixedKind.entries.map { it.name to kindLabel(it.name) },
+            selected = kind,
+            onSelect = { kind = it },
+        )
+        com.hamdars.app.ui.kit.SectionLabel("زمان")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TimeField("شروع", startMinute) { startMinute = it; error = null }
+            TimeField("پایان", endMinute) { endMinute = it; error = null }
+        }
+        error?.let { com.hamdars.app.ui.kit.InlineError(it) }
+    }
 }

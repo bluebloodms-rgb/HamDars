@@ -71,6 +71,55 @@ Evidence: `test-evidence/m5_weekly_plan.png`, `m5_chunk_actions.png`,
   fake-clock (SET_FAKE_NOW 2025-09-21) + app restarts; those safe. Real alarms are correct.
 - Reboot (adb reboot) deferred to final acceptance to avoid disrupting the running device.
 
+## Milestone 6 — Pomodoro + Reports integration + Backup/Restore (§4.5, §6)
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| 6.1 | Pomodoro engine unit tests (`PomodoroEngineTest` 3/3: work→break→long-break cycle) + full suite passes | `./gradlew :app:testDebugUnitTest` | PASS (automated) |
+| 6.2 | Start pomodoro (debug 60s work) → countdown renders, `PomodoroService` runs `isForeground=true` with ongoing «پومودورو ۰۰:۵x» notification on `pomodoro` channel | UI dump + `dumpsys activity services` + `dumpsys notification` + screenshot `m6_pomo_running.png` | PASS (manual-on-device) |
+| 6.3 | Timer keeps counting in background: home → wait → prefs phase/seconds advance; survives app force-stop/kill and relaunch (state restored, «دوره x از ۴») | adb input keyevent HOME + prefs dump + kill/relaunch + screenshot `m6_pomo_killsurvive.png` | PASS (manual-on-device) |
+| 6.4 | Completed work sessions write `study_logs` rows (source=POMODORO) automatically at phase transitions | DB pulls after each work phase (27 rows incl. 60s-debug 1-min entries) | PASS (manual-on-device) |
+| 6.5 | Task-linked pomodoro: started from task detail → logs carry courseId=1, taskId=1 | DB pull `SELECT id,date,courseId,taskId,minutes,source` | PASS (manual-on-device) |
+| 6.6 | Weekly report shows pomodoro minutes per course: «مدار الکتریکی ۱ — ۱۲ دقیقه» bar chart | UI dump + screenshot `m6_report_studyminutes.png` | PASS (manual-on-device) |
+| 6.7 | Export → JSON file in Downloads/HamDars with version 1 + all tables (1 course, 3 sessions, 1 task, 6 plan chunks, 28 study logs, settings); Persian success message now re-renders (BackupVm fixed to StateFlow) | on-device export + pulled JSON parse + UI dump + screenshot `m6_backup_export_msg.png` | PASS (manual-on-device) |
+| 6.8 | Transactional restore (preview → confirm → safety-export → replace) exercised via debug `BackupDebugReceiver` (DEBUG_RESTORE): DB restored identical to pre-wipe state; alarms re-scheduled after restore | `pm clear` → DEBUG_RESTORE → DB diff vs pulled backup JSON + `dumpsys alarm` | PASS (manual-on-device, automated via debug receiver) |
+| 6.9 | Dark mode: forced via debug `ThemeDebugReceiver` (SET_THEME dark) → Today renders dark palette | broadcast + screenshot `m6_dark_today.png` | PASS (manual-on-device; system-follow behavior = needs-human-review) |
+| 6.10 | Persian-digits toggle / Latin mode | settings toggle present; Latin-mode screenshots not taken | needs-human-review |
+| 6.11 | Empty task title → inline «عنوان نمی‌تونه خالی باشه», no crash | on-device form submit empty + screenshot | PASS (manual-on-device) |
+| 6.12 | Session form end ≤ start → inline «ساعت پایان باید بعد از ساعت شروع باشه», no crash | on-device: set start 10:00 vs end 09:30 + save + screenshot `m6_session_invalid_time.png` | PASS (manual-on-device) |
+| 6.13 | BUGFIX found in testing: session rows were not editable/deletable (onEdit only set state, never opened dialog; delete icon wired to edit) → fixed: row tap opens edit dialog, delete icon opens confirm dialog; verified on device («ویرایش کلاس» opens) | code fix + on-device retest | PASS (manual-on-device) |
+| 6.14 | No crashes/ANRs through all M6 flows | logcat FATAL scan (0 hits) | PASS (manual-on-device) |
+
+Deferred to human review: system-dark-mode follow behavior ergonomics, Latin
+digits screenshots, share-sheet visual, file-picker UX (automation-blocked, see
+below), actual multi-hour alarm firing, reboot test (`adb reboot` deferred).
+
+Note on file-picker automation: the system document picker could not be reliably
+driven with `adb input` (shows "No items"/slow browse). Restore flow therefore
+verified via the debug `BackupDebugReceiver` broadcast; the user-facing picker
+path shares the same `BackupService.importJson` code.
+
+Evidence: `test-evidence/m6_*` (11 screenshots).
+
+## Acceptance checklist (§10) — final status
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Course + 3 sessions → timetable RTL/Jalali | PASS (M2) |
+| 2 | Task deadline countdown + reminders at offsets | PASS (M3) |
+| 3 | Daily plan: no overlap, 80% buffer, at-risk red | PASS logic + device (M5); at-risk red = code-reviewed only |
+| 4 | Pin survives regenerate | PASS (M5.5) |
+| 5 | Pomodoro background → StudyLog → weekly report | PASS (M6.2–6.6) |
+| 6 | Export → wipe → import → identical state | PASS (M6.7–6.8, via debug restore) |
+| 7 | Reboot → reminders still fire | DEFERRED (boot receiver verified via broadcast M3.5) |
+| 8 | Empty DB friendly states | PASS (M1/M4; re-verified during pm-clear) |
+| 9 | Invalid input → Persian inline, no crash | PASS (M6.11–6.12) |
+| 10 | Dark mode + digits toggle | PASS dark (M6.9); digits Latin = needs-human-review |
+
+needs-human-review (cannot verify via adb, per §12.6): font readability, RTL
+ergonomics, animation feel, vibration/LED, multi-hour alarm firing, device
+reboot (user may run `adb reboot` manually), share-sheet visual, file-picker UX.
+
 ## Notes / learnings
 - Implicit broadcasts to manifest receivers are blocked on targetSdk 26+;
   the fake-clock receiver must be addressed explicitly with `-n com.hamdars.app/.debug.FakeClockReceiver`.

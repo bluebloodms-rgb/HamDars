@@ -11,5 +11,27 @@
                 <action android:name="com.hamdars.app.CLEAR_FAKE_NOW" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name="com.hamdars.app.debug.PomodoroDebugReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.hamdars.app.SET_POMO_DEBUG" />
+                <action android:name="com.hamdars.app.CLEAR_POMO_DEBUG" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="com.hamdars.app.debug.BackupDebugReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.hamdars.app.DEBUG_RESTORE" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="com.hamdars.app.debug.ThemeDebugReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.hamdars.app.SET_THEME" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

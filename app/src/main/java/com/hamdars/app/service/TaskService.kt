@@ -72,5 +72,20 @@ class TaskService @Inject constructor(
             scheduler.scheduleDeadlineReminders(task.copy(status = TaskStatus.TODO.name))
         }
     }
+
+    /** Updates a task (edit form) and rebuilds its deadline reminders. */
+    suspend fun updateTask(task: Task) {
+        require(task.title.isNotBlank()) { "عنوان تسک نمی‌تونه خالی باشه" }
+        require(task.estimateMinutes > 0) { "زمان تخمینی باید بیشتر از صفر باشه" }
+        taskDao.update(task)
+        scheduler.cancelDeadlineReminders(task.id)
+        if (task.status != TaskStatus.DONE.name) scheduler.scheduleDeadlineReminders(task)
+    }
+
+    /** Deletes a task and cancels its deadline reminders. */
+    suspend fun deleteTask(task: Task) {
+        scheduler.cancelDeadlineReminders(task.id)
+        taskDao.delete(task.id)
+    }
 }
 

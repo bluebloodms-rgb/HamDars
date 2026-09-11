@@ -21,12 +21,16 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.hamdars.app.ui.screens.courses.CourseDetailScreen
 import com.hamdars.app.ui.screens.courses.CoursesScreen
+import com.hamdars.app.ui.screens.more.AboutScreen
+import com.hamdars.app.ui.screens.more.BackupScreen
 import com.hamdars.app.ui.screens.more.FixedBlocksScreen
 import com.hamdars.app.ui.screens.more.HabitsScreen
+import com.hamdars.app.ui.screens.more.SettingsScreen
 import com.hamdars.app.ui.screens.more.WeeklyReportScreen
 import com.hamdars.app.ui.screens.MoreScreen
 import com.hamdars.app.ui.screens.TasksScreen
 import com.hamdars.app.ui.screens.TodayScreen
+import com.hamdars.app.ui.screens.pomodoro.PomodoroScreen
 import com.hamdars.app.ui.screens.timetable.TimetableScreen
 
 /** Bottom navigation destinations (Iranian-week aware, RTL handled by Compose). */
@@ -75,7 +79,9 @@ fun HamdarsNavApp() {
             composable(Tab.Timetable.route) {
                 TimetableScreen(onOpenCourse = { id -> navController.navigate("course/$id") })
             }
-            composable(Tab.Tasks.route) { TasksScreen() }
+            composable(Tab.Tasks.route) {
+                TasksScreen(onOpenPomodoro = { id -> navController.navigate("pomodoro?taskId=$id") })
+            }
             composable(Tab.More.route) { MoreScreen(navController) }
             composable("courses") {
                 CoursesScreen(onOpenCourse = { id -> navController.navigate("course/$id") })
@@ -84,6 +90,17 @@ fun HamdarsNavApp() {
             composable("fixed") { FixedBlocksScreen(onBack = { navController.popBackStack() }) }
             composable("habits") { HabitsScreen(onBack = { navController.popBackStack() }) }
             composable("report") { WeeklyReportScreen(onBack = { navController.popBackStack() }) }
+            composable("backup") { BackupScreen(onBack = { navController.popBackStack() }) }
+            composable("about") { AboutScreen(onBack = { navController.popBackStack() }) }
+            composable("settings") { SettingsScreen(onBack = { navController.popBackStack() }) }
+            // Pomodoro (§4.5): opened from More or from a task. Optional task id.
+            composable(
+                route = "pomodoro?taskId={taskId}",
+                arguments = listOf(navArgument("taskId") { defaultValue = -1L }),
+            ) { entry ->
+                val taskId = entry.arguments?.getLong("taskId")?.takeIf { it > 0 }
+                PomodoroScreen(taskId = taskId, onBack = { navController.popBackStack() })
+            }
         }
     }
 }

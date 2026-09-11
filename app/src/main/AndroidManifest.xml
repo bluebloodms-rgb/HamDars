@@ -49,5 +49,25 @@
         </receiver>
 
         <!-- Debug-only fake clock receiver is merged from src/debug/AndroidManifest.xml -->
+
+        <!-- FileProvider for sharing the backup JSON (§6). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <service
+            android:name=".service.PomodoroService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Pomodoro timer keeps counting while the app is in the background" />
+        </service>
     </application>
 </manifest>

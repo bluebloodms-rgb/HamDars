@@ -1,0 +1,111 @@
+package com.hamdars.app.ui.screens.more
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import com.hamdars.app.core.time.JalaliDate
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.hamdars.app.data.db.Settings
+import com.hamdars.app.data.repo.SettingsRepository
+import com.hamdars.app.service.ReminderScheduler
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+@HiltViewModel
+class SettingsVm @Inject constructor(
+    private val repo: SettingsRepository,
+    private val scheduler: ReminderScheduler,
+) : ViewModel() {
+    val state = repo.observe()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Settings())
+
+    /** Saves + rebuilds alarms (§7: setting changes re-schedule). */
+    fun save(s: Settings, done: (Boolean) -> Unit) = viewModelScope.launch {
+        runCatching {
+            repo.save(s)
+            scheduler.scheduleAll()
+        }.onSuccess { done(true) }.onFailure { done(false) }
+    }
+}
+
+/** Settings screen (§4.4 + §7) — body in part 2. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(onBack: () -> Unit = {}, vm: SettingsVm = hiltViewModel()) {
+    val s by vm.state.collectAsState()
+    var dirty by remember { mutableStateOf<Settings?>(null) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    SettingsBody(
+        initial = dirty ?: s,
+        msg = msg,
+        onEdit = { dirty = it; msg = null },
+        onSave = { cur ->
+            if (cur.dayEndMinute <= cur.dayStartMinute) {
+                msg = "پایان روز باید بعد از شروع روز باشد"
+            } else {
+                vm.save(cur) { ok ->
+                    msg = if (ok) "ذخیره شد" else "ذخیره ناموفق بود"
+                    if (ok) dirty = null
+                }
+            }
+        },
+        onBack = onBack,
+    )
+}
+
+@Composable
+internal fun SectionTitle(t: String) {
+    Text(t, style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+}
+
+@Composable
+internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+    ) {
+        Text(label, modifier = Modifier.weight(1f))
+        androidx.compose.material3.Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+internal fun SemesterRow(label: String, iso: String?, onPick: () -> Unit, onClear: () -> Unit) {
+    val txt = try {
+        iso?.let {
+            val d = java.time.LocalDate.parse(it)
+            val j = JalaliDate.fromGregorian(d)
+            "${JalaliDate.WEEKDAYS[JalaliDate.iranDayOfWeek(d)]} ${j.jd} ${j.monthName} ${j.jy}"
+        } ?: "انتخاب نشده"
+    } catch (e: Exception) { "نامعتبر" }
+    androidx.compose.foundation.layout.Row(
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+    ) {
+        Text(label, modifier = Modifier.weight(1f))
+        Text(txt, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+        androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+        androidx.compose.material3.TextButton(onClick = onPick) { Text("انتخاب") }
+        if (iso != null) {
+            androidx.compose.material3.TextButton(onClick = onClear) { Text("حذف") }
+        }
+    }
+}

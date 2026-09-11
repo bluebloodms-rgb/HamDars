@@ -11,6 +11,9 @@ interface CourseDao {
     @Query("SELECT * FROM courses ORDER BY name")
     fun observeAll(): Flow<List<Course>>
 
+    @Query("SELECT * FROM courses ORDER BY id")
+    suspend fun allOrdered(): List<Course>
+
     @Query("SELECT * FROM courses WHERE id = :id")
     suspend fun byId(id: Long): Course?
 
@@ -22,6 +25,9 @@ interface CourseDao {
 
     @Query("DELETE FROM courses WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("DELETE FROM courses")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -46,6 +52,9 @@ interface SessionDao {
 
     @Query("DELETE FROM sessions WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("DELETE FROM sessions")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -64,4 +73,7 @@ interface FixedBlockDao {
 
     @Query("DELETE FROM fixed_blocks WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("DELETE FROM fixed_blocks")
+    suspend fun clearAll()
 }

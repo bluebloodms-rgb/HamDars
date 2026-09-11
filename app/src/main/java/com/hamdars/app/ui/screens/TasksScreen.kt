@@ -2,8 +2,11 @@ package com.hamdars.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +21,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -44,6 +49,9 @@ import com.hamdars.app.data.db.Task
 import com.hamdars.app.data.db.TaskDao
 import com.hamdars.app.data.repo.SettingsRepository
 import com.hamdars.app.service.TaskService
+import com.hamdars.app.ui.screens.tasks.TaskDetailDialog
+import com.hamdars.app.ui.screens.tasks.priorityLabel
+import com.hamdars.app.ui.screens.tasks.taskTypeLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -64,6 +72,19 @@ class TasksViewModel @Inject constructor(
 
     data class RowUi(val task: Task, val course: Course?, val countdown: Countdown.Info)
 
+    /** Filter chips (§4.3): empty set = no filter. */
+    var courseFilter: Long? by mutableStateOf(null)
+        private set
+    var typeFilter: String? by mutableStateOf(null)
+        private set
+    var statusFilter: String? by mutableStateOf(null)
+        private set
+
+    fun filterByCourse(id: Long?) { courseFilter = id }
+    fun filterByType(t: String?) { typeFilter = t }
+    fun filterByStatus(s: String?) { statusFilter = s }
+    fun clearFilters() { courseFilter = null; typeFilter = null; statusFilter = null }
+
     data class UiState(
         val rows: List<RowUi> = emptyList(),
         val courses: List<Course> = emptyList(),
@@ -73,8 +94,13 @@ class TasksViewModel @Inject constructor(
     val state = combine(taskDao.observeAll(), courseDao.observeAll(), settingsRepo.observe()) { tasks, courses, s ->
         val now = clock.now()
         val nowIso = now.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+        val filtered = tasks.filter { t ->
+            (courseFilter?.let { t.courseId == it } ?: true) &&
+                (typeFilter?.let { t.type == it } ?: true) &&
+                (statusFilter?.let { t.status == it } ?: true)
+        }
         // Spec §4.3: overdue first, then dueAt ascending; DONE sinks to bottom.
-        val sorted = tasks.sortedWith(
+        val sorted = filtered.sortedWith(
             compareBy<Task> { it.status == "DONE" }
                 .thenBy { it.dueAt >= nowIso }
                 .thenBy { it.dueAt }
@@ -104,18 +130,25 @@ class TasksViewModel @Inject constructor(
                 ),
             )
         } else {
-            taskDao.update(task)
+            taskService.updateTask(task)
         }
     }
 
+    fun delete(task: Task) = viewModelScope.launch { taskService.deleteTask(task) }
+
     fun setDone(task: Task, done: Boolean) = viewModelScope.launch { taskService.setStatus(task, done) }
 }
-/** TASKS screen (§4.3): list + add/edit + done toggle. Filters land next. */
+/** TASKS screen (§4.3): list + filters + detail + add/edit + done toggle. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TasksScreen(viewModel: TasksViewModel = hiltViewModel()) {
+fun TasksScreen(
+    viewModel: TasksViewModel = hiltViewModel(),
+    onOpenPomodoro: (Long) -> Unit = {},
+) {
     val state by viewModel.state.collectAsState()
     var editTask by remember { mutableStateOf<Task?>(null) }
     var showForm by remember { mutableStateOf(false) }
+    var detailTask by remember { mutableStateOf<Task?>(null) }
 
     Scaffold(
         floatingActionButton = {
@@ -129,6 +162,28 @@ fun TasksScreen(viewModel: TasksViewModel = hiltViewModel()) {
         Column(Modifier.padding(pad).padding(16.dp)) {
             Text("تسک‌ها", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(8.dp))
+            // Filter chips: status | type | course (§4.3).
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val cf = viewModel.courseFilter
+                val tf = viewModel.typeFilter
+                val sf = viewModel.statusFilter
+                FilterChip(selected = sf == "TODO", onClick = { viewModel.filterByStatus(if (sf == "TODO") null else "TODO") }, label = { Text("باز") })
+                FilterChip(selected = sf == "IN_PROGRESS", onClick = { viewModel.filterByStatus(if (sf == "IN_PROGRESS") null else "IN_PROGRESS") }, label = { Text("در حال انجام") })
+                FilterChip(selected = sf == "DONE", onClick = { viewModel.filterByStatus(if (sf == "DONE") null else "DONE") }, label = { Text("تمام‌شده") })
+                listOf("ASSIGNMENT" to "تکلیف", "LAB_REPORT" to "گزارش کار", "EXAM_PREP" to "آزمون", "PROJECT" to "پروژه", "OTHER" to "سایر").forEach { (v, label) ->
+                    FilterChip(selected = tf == v, onClick = { viewModel.filterByType(if (tf == v) null else v) }, label = { Text(label) })
+                }
+                state.courses.forEach { c ->
+                    FilterChip(selected = cf == c.id, onClick = { viewModel.filterByCourse(if (cf == c.id) null else c.id) }, label = { Text(c.name) })
+                }
+                if (cf != null || tf != null || sf != null) {
+                    FilterChip(selected = false, onClick = { viewModel.clearFilters() }, label = { Text("پاک کردن فیلتر") })
+                }
+            }
+            Spacer(Modifier.height(8.dp))
             if (state.rows.isEmpty()) {
                 EmptyState(
                     message = "هنوز تسکی نداری",
@@ -140,13 +195,27 @@ fun TasksScreen(viewModel: TasksViewModel = hiltViewModel()) {
                         TaskRow(
                             row = row,
                             onToggleDone = { viewModel.setDone(row.task, it) },
-                            onEdit = { editTask = row.task },
+                            onOpen = { detailTask = row.task },
                         )
                         androidx.compose.material3.HorizontalDivider()
                     }
                 }
             }
         }
+    }
+
+    detailTask?.let { t ->
+        val row = state.rows.firstOrNull { it.task.id == t.id }
+        TaskDetailDialog(
+            task = t,
+            course = row?.course,
+            countdownText = row?.countdown?.text ?: "",
+            onDismiss = { detailTask = null },
+            onEdit = { editTask = t; detailTask = null },
+            onDelete = { viewModel.delete(t); detailTask = null },
+            onToggleDone = { viewModel.setDone(t, it); detailTask = null },
+            onOpenPomodoro = onOpenPomodoro,
+        )
     }
 
     if (showForm || editTask != null) {
@@ -163,14 +232,14 @@ fun TasksScreen(viewModel: TasksViewModel = hiltViewModel()) {
 private fun TaskRow(
     row: TasksViewModel.RowUi,
     onToggleDone: (Boolean) -> Unit,
-    onEdit: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     val done = row.task.status == "DONE"
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onEdit)
+            .clickable(onClick = onOpen)
             .padding(vertical = 6.dp),
     ) {
         Checkbox(checked = done, onCheckedChange = onToggleDone)

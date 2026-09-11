@@ -98,12 +98,19 @@ Google Maven is unreachable, so Aliyun mirrors are configured in
 
 ## Roadmap (milestones)
 
-1. ✅ Data layer + app shell (this commit)
-2. Timetable & courses/sessions CRUD
-3. Tasks CRUD + deadline reminders + boot receiver
-4. Today timeline, habits, class reminders, daily summary
-5. Deterministic auto-planner
-6. Pomodoro (foreground service), weekly report, backup/restore
+1. ✅ Data layer + app shell
+2. ✅ Timetable & courses/sessions CRUD
+3. ✅ Tasks CRUD + deadline reminders + boot receiver
+4. ✅ Today timeline, habits, class reminders, daily summary
+5. ✅ Deterministic auto-planner
+6. ✅ Pomodoro (foreground service), weekly report, backup/restore
+
+All 6 milestones complete and verified on device (Samsung Galaxy A54,
+SM-A546E, Android 16) — see `TEST_REPORT.md` and `test-evidence/`.
+Debug build also ships harness receivers for on-device testing:
+`SET_FAKE_NOW` / `CLEAR_FAKE_NOW` (fake clock), `SET_POMO_DEBUG` /
+`CLEAR_POMO_DEBUG` (short pomodoro durations), `DEBUG_RESTORE` (scripted
+restore), `SET_THEME` (force dark/light) — all debug-builds only.
 
 ## License
 

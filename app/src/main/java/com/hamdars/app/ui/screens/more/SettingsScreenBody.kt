@@ -1,0 +1,179 @@
+package com.hamdars.app.ui.screens.more
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.hamdars.app.core.format.PersianDigits
+import com.hamdars.app.data.db.Settings
+import java.time.LocalDate
+
+/**
+ * Editable settings body (§4.4 + §7): day window, pomodoro durations,
+ * reminder lead/offsets, Persian-digits toggle, semester dates.
+ * All edits are staged locally and saved with ذخیره.
+ */
+@Composable
+fun SettingsBody(
+    initial: Settings,
+    msg: String?,
+    onEdit: (Settings) -> Unit,
+    onSave: (Settings) -> Unit,
+    onBack: () -> Unit,
+) {
+    var cur by remember(initial) { mutableStateOf(initial) }
+    var pickDateFor by remember { mutableStateOf<PickTarget?>(null) }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    ) {
+        BackRow(onBack)
+        Text("تنظیمات", style = MaterialTheme.typography.headlineSmall)
+        if (!msg.isNullOrBlank()) {
+            Spacer(Modifier.size(8.dp))
+            Text(msg, color = MaterialTheme.colorScheme.primary)
+        }
+        SectionTitle("ساعت روز")
+        TimeRow("شروع روز", cur.dayStartMinute) {
+            cur = cur.copy(dayStartMinute = it); onEdit(cur)
+        }
+        TimeRow("پایان روز", cur.dayEndMinute) {
+            cur = cur.copy(dayEndMinute = it); onEdit(cur)
+        }
+        SectionTitle("پومودورو (دقیقه)")
+        NumberRow("تمرکز", cur.pomodoroWork) { cur = cur.copy(pomodoroWork = it); onEdit(cur) }
+        NumberRow("استراحت کوتاه", cur.shortBreak) { cur = cur.copy(shortBreak = it); onEdit(cur) }
+        NumberRow("استراحت بلند", cur.longBreak) { cur = cur.copy(longBreak = it); onEdit(cur) }
+        SectionTitle("اعلان‌ها")
+        NumberRow("یادآوری کلاس (دقیقه قبل)", cur.classReminderLeadMinutes) {
+            cur = cur.copy(classReminderLeadMinutes = it); onEdit(cur)
+        }
+        var offsets by remember(initial) {
+            mutableStateOf(initial.deadlineReminderOffsetsHours)
+        }
+        TextField(
+            value = offsets,
+            onValueChange = {
+                offsets = it
+                cur = cur.copy(deadlineReminderOffsetsHours = it); onEdit(cur)
+            },
+            label = { Text("یادآوری ددلاین (ساعت‌ها، با کاما)") },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        )
+        SwitchRow("یادآوری کلاس‌ها", cur.classRemindersEnabled) {
+            cur = cur.copy(classRemindersEnabled = it); onEdit(cur)
+        }
+        SwitchRow("خلاصه روزانه ساعت ۸", cur.dailySummaryEnabled) {
+            cur = cur.copy(dailySummaryEnabled = it); onEdit(cur)
+        }
+        SectionTitle("نمایش")
+        SwitchRow("ارقام فارسی", cur.persianDigits) {
+            cur = cur.copy(persianDigits = it); onEdit(cur)
+        }
+        SectionTitle("ترم تحصیلی")
+        SemesterRow("شروع ترم", cur.semesterStartDate, onPick = {
+            pickDateFor = PickTarget.START
+        }, onClear = {
+            cur = cur.copy(semesterStartDate = null); onEdit(cur)
+        })
+        SemesterRow("پایان ترم", cur.semesterEndDate, onPick = {
+            pickDateFor = PickTarget.END
+        }, onClear = {
+            cur = cur.copy(semesterEndDate = null); onEdit(cur)
+        })
+        if (pickDateFor != null) {
+            val base = try {
+                val iso = if (pickDateFor == PickTarget.START) {
+                    cur.semesterStartDate
+                } else {
+                    cur.semesterEndDate
+                }
+                iso?.let { LocalDate.parse(it) } ?: LocalDate.now()
+            } catch (e: Exception) { LocalDate.now() }
+            com.hamdars.app.ui.screens.JalaliDatePickerDialog(
+                initial = base,
+                onDismiss = { pickDateFor = null },
+                onPick = { picked ->
+                    if (pickDateFor == PickTarget.START) {
+                        cur = cur.copy(semesterStartDate = picked.toString())
+                    } else {
+                        cur = cur.copy(semesterEndDate = picked.toString())
+                    }
+                    onEdit(cur); pickDateFor = null
+                },
+            )
+        }
+        Spacer(Modifier.size(16.dp))
+        Button(onClick = { onSave(cur) }, modifier = Modifier.fillMaxWidth()) {
+            Text("ذخیره")
+        }
+        Spacer(Modifier.size(16.dp))
+    }
+}
+
+@Composable
+private fun NumberRow(label: String, value: Int, onChange: (Int) -> Unit) {
+    var text by remember(value) { mutableStateOf(value.toString()) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+    ) {
+        Text(label, modifier = Modifier.weight(1f))
+        TextField(
+            value = text,
+            onValueChange = { t ->
+                text = t.filter { it.isDigit() }.take(3)
+                text.toIntOrNull()?.let { onChange(it) }
+            },
+            modifier = Modifier.size(width = 96.dp, height = 56.dp),
+        )
+    }
+}
+
+@Composable
+private fun BackRow(onBack: () -> Unit) {
+    TextButton(onClick = onBack) { Text("‹ بازگشت") }
+    Spacer(Modifier.size(4.dp))
+}
+
+@Composable
+private fun TimeRow(label: String, minuteOfDay: Int, onChange: (Int) -> Unit) {
+    var showPicker by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+    ) {
+        Text(label, modifier = Modifier.weight(1f))
+        Text(PersianDigits.time(minuteOfDay))
+        Spacer(Modifier.size(8.dp))
+        TextButton(onClick = { showPicker = true }) { Text("تغییر") }
+    }
+    if (showPicker) {
+        com.hamdars.app.ui.screens.SimpleTimePickerDialog(
+            label = label,
+            initial = minuteOfDay,
+            onDismiss = { showPicker = false },
+            onPick = { onChange(it); showPicker = false },
+        )
+    }
+}
+
+private enum class PickTarget { START, END }

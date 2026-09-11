@@ -25,10 +25,10 @@ fun MoreScreen(navController: androidx.navigation.NavController? = null) {
         MoreItem("کارهای ثابت (خواب، غذا و …)") { navController?.navigate("fixed") }
         MoreItem("عادت‌ها") { navController?.navigate("habits") }
         MoreItem("گزارش هفتگی") { navController?.navigate("report") }
-        MoreItem("تنظیمات پومودورو")
-        MoreItem("تنظیمات اعلان‌ها")
-        MoreItem("پشتیبان‌گیری و بازیابی")
-        MoreItem("درباره برنامه")
+        MoreItem("پومودورو") { navController?.navigate("pomodoro") }
+        MoreItem("تنظیمات") { navController?.navigate("settings") }
+        MoreItem("پشتیبان‌گیری و بازیابی") { navController?.navigate("backup") }
+        MoreItem("درباره برنامه") { navController?.navigate("about") }
     }
 }
 

@@ -144,7 +144,8 @@ fun CourseDetailScreen(
                         SessionRow(
                             session = s,
                             persian = state.persian,
-                            onEdit = { editSession = s },
+                            onEdit = { editSession = s; showSessionForm = true },
+                            onDelete = { deleteSession = s },
                         )
                         androidx.compose.material3.HorizontalDivider()
                     }
@@ -195,7 +196,7 @@ private fun CourseHeader(course: Course, onEditCourse: () -> Unit) {
 }
 
 @Composable
-private fun SessionRow(session: Session, persian: Boolean, onEdit: () -> Unit) {
+private fun SessionRow(session: Session, persian: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
     val day = JalaliDate.WEEKDAYS[session.dayOfWeek]
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -215,7 +216,7 @@ private fun SessionRow(session: Session, persian: Boolean, onEdit: () -> Unit) {
                 Text("محل: " + session.location, style = MaterialTheme.typography.bodySmall)
             }
         }
-        IconButton(onClick = onEdit) {
+        IconButton(onClick = onDelete) {
             Icon(Icons.Default.Delete, "حذف", tint = MaterialTheme.colorScheme.error)
         }
     }

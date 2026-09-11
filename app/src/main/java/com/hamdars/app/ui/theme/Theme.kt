@@ -10,6 +10,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.TextStyle
@@ -62,12 +63,35 @@ private val DarkColors = darkColorScheme(
     surfaceVariant = DarkSurfaceVariant,
 )
 
-/** App theme: follows system dark mode. RTL is FORCED app-wide (§12.2):
- *  the UI is Persian regardless of the system language, so the layout
- *  direction must always be RTL — otherwise text sticks to the left. */
+/** Names for the DEBUG-BUILDS theme override pref. Only the ThemeDebugReceiver
+ *  (src/debug) ever writes it; release builds never set it, so HamdarsTheme just
+ *  follows the OS dark mode for them. */
+object DebugTheme {
+    const val PREFS = "hamdars_debug_theme"
+    const val KEY_SCHEME = "scheme"
+}
+
+/** Reads the debug theme override ("dark"/"light"), falling back to the OS.
+ *  Only a DEBUG-BUILDS receiver ever writes the pref, so release builds just
+ *  follow the system (§10). An unset key simply returns the system value. */
+@Composable
+private fun resolvedDark(): Boolean {
+    val override = LocalContext.current.getSharedPreferences(
+        DebugTheme.PREFS, android.content.Context.MODE_PRIVATE,
+    ).getString(DebugTheme.KEY_SCHEME, null)
+    return when (override) {
+        "dark" -> true
+        "light" -> false
+        else -> isSystemInDarkTheme()
+    }
+}
+
+/** App theme: follows system dark mode (debug-overridable via ThemeDebugReceiver).
+ *  RTL is FORCED app-wide (§12.2): the UI is Persian regardless of the system
+ *  language, so the layout direction must always be RTL. */
 @Composable
 fun HamdarsTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = resolvedDark(),
     content: @Composable () -> Unit,
 ) {
     val colorScheme = when {

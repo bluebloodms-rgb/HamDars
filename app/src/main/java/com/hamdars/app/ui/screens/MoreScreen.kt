@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -14,22 +15,45 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.hamdars.app.ui.theme.Spacing
 
-/** MORE hub (§4.4) — Milestone 2: courses & sessions navigation wired. */
+/**
+ * MORE hub (§4.4) — re-grouped into categories with section headers (§15.2):
+ * a consistent page scaffold where rows use the design-token spacing scale.
+ */
 @Composable
 fun MoreScreen(navController: androidx.navigation.NavController? = null) {
-    Column(Modifier.padding(16.dp)) {
+    Column(Modifier.padding(Spacing.S4)) {
         Text("بیشتر", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.size(8.dp))
+        Spacer(Modifier.height(Spacing.S3))
+
+        SectionHeader("درس‌ها و برنامه")
         MoreItem("درس‌ها و کلاس‌ها") { navController?.navigate("courses") }
         MoreItem("کارهای ثابت (خواب، غذا و …)") { navController?.navigate("fixed") }
         MoreItem("عادت‌ها") { navController?.navigate("habits") }
+
+        SectionHeader("تسک‌ها و گزارش")
         MoreItem("گزارش هفتگی") { navController?.navigate("report") }
         MoreItem("پومودورو") { navController?.navigate("pomodoro") }
+
+        SectionHeader("تنظیمات")
         MoreItem("تنظیمات") { navController?.navigate("settings") }
         MoreItem("پشتیبان‌گیری و بازیابی") { navController?.navigate("backup") }
+
+        SectionHeader("درباره")
         MoreItem("درباره برنامه") { navController?.navigate("about") }
     }
+}
+
+/** Small-caps-style label for a More group (§15.2 section header). */
+@Composable
+private fun SectionHeader(label: String) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = Spacing.S2, vertical = Spacing.S2),
+    )
 }
 
 @Composable
@@ -39,11 +63,11 @@ private fun MoreItem(label: String, onClick: () -> Unit = {}) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 16.dp),
+            .padding(vertical = Spacing.S4),
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Text("‹", style = MaterialTheme.typography.titleLarge)
     }
-    HorizontalDivider()
+    HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.S4))
 }
 

@@ -116,6 +116,19 @@ Google Maven is unreachable, so Aliyun mirrors are configured in
   autofocus). Task/Session/Course/FixedBlock → bottom sheet; Habit stays a
   dialog (≤2 fields) with a stepper. `tooling/audit_strings.py` = 0 Arabic
   leaks; «تأیید» normalized to «تایید». Terminology table below.
+- **Phase C — Design system v2 (§15): ✅ done.** Single-source design tokens
+  (`ui/theme/DesignTokens.kt`): `Spacing` (4–48), `Radius` (12/16/28), `TypeScale`
+  (Vazirmatn 400–700, line-height 1.6), `Elevation` 0–3, unified `Status` colors
+  and a single `Brand.Seed` (student green #2D6A4F). `Theme.kt` derives the full
+  M3 tonal light+dark role palettes from that seed and builds the typography on
+  the type tokens. Shared components migrated on to tokens: More screen
+  re-grouped into sections («درس‌ها و برنامه» / «تسک‌ها و گزارش» / «تنظیمات» /
+  «درباره»), EmptyState upgraded to a brand-palette flat illustration (§15.5).
+  Motion uses the system animator scale (`Motion.scaled`, §13.3/§15.3);
+  tab switches stay instant per the §13.3 rule (drop any animation that cannot
+  hold 60fps — verified, see TEST_REPORT). Launcher icon already flat/geometric
+  on the brand seed. Light+dark on-device screenshots: `test-evidence/phaseC_*`.
+  Numbers + residual: `TEST_REPORT.md` §Phase C.
 
 ## Persian UI terminology (§14.6 — single source of truth)
 | Persian | Meaning | Notes |

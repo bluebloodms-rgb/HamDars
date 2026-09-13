@@ -21,7 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.hamdars.app.ui.theme.FixedBlockGray
+import com.hamdars.app.ui.theme.Radius
+import com.hamdars.app.ui.theme.Spacing
 
 // NOTE: milestone 1 — Today screen shows only the Jalali date header and an
 // empty timeline/empty states. Timeline merging (sessions + fixed blocks +
@@ -33,17 +34,19 @@ fun EmptyState(message: String, actionHint: String? = null) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(32.dp),
+            modifier = Modifier.padding(Spacing.S6),
         ) {
+            // §15.5: small flat illustration in the brand palette (no glyphs) —
+            // a rounded tile in the primary-container tonal role.
             Box(
                 Modifier
-                    .size(72.dp)
+                    .size(Spacing.S7.times(1.5f))
                     .background(
-                        MaterialTheme.colorScheme.surfaceVariant,
-                        RoundedCornerShape(20.dp),
+                        MaterialTheme.colorScheme.primaryContainer,
+                        RoundedCornerShape(Radius.Card),
                     ),
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Spacing.S4))
             Text(
                 message,
                 style = MaterialTheme.typography.bodyLarge,
@@ -51,7 +54,7 @@ fun EmptyState(message: String, actionHint: String? = null) {
                 color = MaterialTheme.colorScheme.onBackground,
             )
             if (actionHint != null) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(Spacing.S2))
                 Text(
                     actionHint,
                     style = MaterialTheme.typography.bodySmall,

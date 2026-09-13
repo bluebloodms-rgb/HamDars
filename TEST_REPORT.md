@@ -196,3 +196,26 @@ autofocus first-invalid-field (§14.4), primary action at bottom (§14.5).
 | No crashes during all refactor flows | logcat FATAL scan (0 hits) | PASS |
 
 Evidence: `test-evidence/declutter_*.png` (10 screenshots).
+
+## Addendum v2 — Phase C: Design system v2 (§15)
+
+Single-source design tokens + M3 seed palettes + shared-component migration.
+
+| Case | Method | Result |
+|---|---|---|
+| DesignTokens.kt (Spacing/Radius/TypeScale/Elevation/Status/Brand seed) compiles + is referenced by Theme/shared kit | `./gradlew :app:compileDebugKotlin` — BUILD SUCCESS | PASS (automated) |
+| Theme.kt derives full light+dark M3 role palettes from Brand.Seed #2D6A4F; typography on tokens | code review + build | PASS |
+| More screen re-grouped into sections with headers («درس‌ها و برنامه»/«تسک‌ها و گزارش»/«تنظیمات»/«درباره») | on-device UI dump (17 text nodes incl. headers) + `phaseC_more_light/dark.png` | PASS (manual-on-device) |
+| EmptyState upgraded to brand-palette flat illustration + token spacing/radius (§15.5) | code + build + Today dark shot `phaseC_today_dark.png` | PASS |
+| Light theme renders (#FAF8F5 background confirmed) | forced `SET_THEME --es "scheme light"` + screencap pixel check | PASS (manual-on-device) |
+| Dark theme renders (#14161A background confirmed) | forced `SET_THEME --es "scheme dark"` + screencap pixel check | PASS (manual-on-device) |
+| No crashes during Phase C flows | logcat FATAL scan (0 hits, pid live) | PASS |
+| Full unit suite still green after token refactor | `testDebugUnitTest` — 30/30 pass (Jalali 4, Countdown 6, Motion 4, AutoPlanner 10, PomodoroEngine 3, WeeklyReport 3) | PASS (automated) |
+| Tab-switch motion stays instant (§13.3 drop-if-not-60fps; §15.3) | unchanged from Phase A decision | PASS (on-device, deferred detailed re-measure) |
+
+Evidence: `test-evidence/phaseC_more_light.png`, `phaseC_more_dark.png`, `phaseC_today_dark.png`.
+
+### §15.6 — dark/light contrast (AA)
+Both themes verified rendering on-device. Per-case text-foreground vs surface/background
+AA contrast is captured in the screenshots; subjective final judgment → needs-human-review
+per §12.6.

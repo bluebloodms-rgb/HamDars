@@ -1,9 +1,13 @@
 package com.hamdars.app.data.db
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Relation
+import androidx.room.Transaction
 import androidx.room.Update
+import com.hamdars.app.core.model.ChellehStatus
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -146,6 +150,104 @@ interface StudyLogDao {
 
     @Query("DELETE FROM study_logs")
     suspend fun clearAll()
+}
+
+@Dao
+interface ChellehDao {
+    // ---- Growth habits ----
+    @Query("SELECT * FROM growth_habits WHERE status != 'ARCHIVED' ORDER BY id")
+    fun observeHabits(): Flow<List<GrowthHabit>>
+
+    @Query("SELECT * FROM growth_habits ORDER BY id")
+    suspend fun allHabits(): List<GrowthHabit>
+
+    @Query("SELECT * FROM growth_habits WHERE id = :id")
+    suspend fun habitById(id: Long): GrowthHabit?
+
+    @Query("SELECT * FROM growth_habits WHERE status = 'ACTIVE'")
+    suspend fun activeHabits(): List<GrowthHabit>
+
+    @Insert
+    suspend fun insertHabit(habit: GrowthHabit): Long
+
+    @Update
+    suspend fun updateHabit(habit: GrowthHabit)
+
+    @Query("UPDATE growth_habits SET status = :status WHERE id = :habitId")
+    suspend fun setHabitStatus(habitId: Long, status: String)
+
+    @Query("DELETE FROM growth_habits WHERE id = :id")
+    suspend fun deleteHabit(id: Long)
+
+    // ---- Chellehs ----
+    @Query("SELECT * FROM chellehs WHERE habitId = :habitId AND status = 'ACTIVE' LIMIT 1")
+    suspend fun activeChelleh(habitId: Long): Chelleh?
+
+    @Query("SELECT * FROM chellehs WHERE habitId = :habitId ORDER BY attempt, number")
+    suspend fun chellehsFor(habitId: Long): List<Chelleh>
+
+    @Query("SELECT * FROM chellehs ORDER BY id")
+    suspend fun allChellehs(): List<Chelleh>
+
+    @Insert
+    suspend fun insertChelleh(chelleh: Chelleh): Long
+
+    @Update
+    suspend fun updateChelleh(chelleh: Chelleh)
+
+    // ---- Daily bites ----
+    @Query("SELECT * FROM daily_bites WHERE habitId = :habitId AND date = :date LIMIT 1")
+    suspend fun biteForDate(habitId: Long, date: String): DailyBite?
+
+    @Query("SELECT * FROM daily_bites WHERE habitId = :habitId AND date = :date LIMIT 1")
+    fun observeBiteForDate(habitId: Long, date: String): Flow<DailyBite?>
+
+    @Query("SELECT * FROM daily_bites WHERE chellehId = :chellehId ORDER BY date")
+    suspend fun bitesForChelleh(chellehId: Long): List<DailyBite>
+
+    @Query("SELECT * FROM daily_bites WHERE habitId = :habitId ORDER BY date")
+    suspend fun bitesForHabit(habitId: Long): List<DailyBite>
+
+    @Query("SELECT * FROM daily_bites WHERE date BETWEEN :fromIso AND :toIso ORDER BY date")
+    suspend fun bitesBetween(fromIso: String, toIso: String): List<DailyBite>
+
+    @Query("SELECT * FROM daily_bites ORDER BY date")
+    suspend fun allBites(): List<DailyBite>
+
+    @Insert
+    suspend fun insertBite(bite: DailyBite): Long
+
+    @Update
+    suspend fun updateBite(bite: DailyBite)
+
+    @Query("DELETE FROM daily_bites WHERE habitId = :habitId AND date = :date")
+    suspend fun deleteBite(habitId: Long, date: String)
+
+    // ---- Backup helpers ----
+    @Query("DELETE FROM daily_bites")
+    suspend fun clearBites()
+
+    @Query("DELETE FROM chellehs")
+    suspend fun clearChellehs()
+
+    @Query("DELETE FROM growth_habits")
+    suspend fun clearGrowthHabits()
+
+    // ---- UI progress join ----
+
+    /** Habit + its chellehs summarized for list rows (all chellehs, service picks ACTIVE). */
+    data class GrowthWithProgress(
+        @Embedded val habit: GrowthHabit,
+        @Relation(parentColumn = "id", entityColumn = "habitId", entity = Chelleh::class)
+        val chellehs: List<Chelleh>,
+    ) {
+        /** The ACTIVE chelleh (at most one; null right after completion/reset races). */
+        val active: Chelleh? get() = chellehs.firstOrNull { it.status == ChellehStatus.ACTIVE.name }
+    }
+
+    @Transaction
+    @Query("SELECT * FROM growth_habits WHERE status != 'ARCHIVED' ORDER BY id")
+    fun observeGrowthWithProgress(): Flow<List<GrowthWithProgress>>
 }
 
 @Dao

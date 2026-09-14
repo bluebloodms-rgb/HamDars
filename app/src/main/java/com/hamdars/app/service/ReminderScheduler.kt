@@ -40,6 +40,7 @@ class ReminderScheduler @Inject constructor(
     private val sessionDao: SessionDao,
     private val courseDao: CourseDao,
     private val settingsRepo: SettingsRepository,
+    private val chellehDao: com.hamdars.app.data.db.ChellehDao,
     private val clock: AppClock,
 ) {
     companion object {
@@ -47,6 +48,7 @@ class ReminderScheduler @Inject constructor(
         const val ACTION_FIRE_DEADLINE = "com.hamdars.app.FIRE_DEADLINE"
         const val ACTION_FIRE_CLASS = "com.hamdars.app.FIRE_CLASS"
         const val ACTION_FIRE_SUMMARY = "com.hamdars.app.FIRE_SUMMARY"
+        const val ACTION_FIRE_CHELLEH = "com.hamdars.app.FIRE_CHELLEH"
         const val ACTION_RESCHEDULE = "com.hamdars.app.RESCHEDULE"
         const val EXTRA_TASK_ID = "taskId"
         const val EXTRA_OFFSET_HOURS = "offsetHours"
@@ -57,6 +59,7 @@ class ReminderScheduler @Inject constructor(
         const val BASE_DEADLINE = 100_000
         const val BASE_CLASS = 200_000
         const val BASE_SUMMARY = 300_000
+        const val BASE_CHELLEH = 400_000
         const val REQ_DAILY_REFRESH = 310_000
 
         /** Max offsets stored per task (cancellation safety). */
@@ -195,6 +198,24 @@ class ReminderScheduler @Inject constructor(
         cancel(BASE_CLASS + sessionId.toInt(), classIntent(sessionId, 0, 0))
     }
 
+    /**
+     * R5 (§17.4f): evening nudge for growth habits whose today's bite is not
+     * logged yet. Single daily code, self-rescheduling after firing.
+     */
+    suspend fun scheduleChellehNudge() {
+        val now = clock.now()
+        val active = chellehDao.activeHabits().any { chellehDao.activeChelleh(it.id) != null }
+        if (!active) return
+        val nudge = settingsRepo.get().chellehNudgeTime
+        val trigger = now.toLocalDate().atTime(nudge / 60, nudge % 60)
+        val next = if (trigger.isAfter(now)) trigger else trigger.plusDays(1)
+        scheduleExact(
+            BASE_CHELLEH,
+            Intent(context, ReminderReceiver::class.java).setAction(ACTION_FIRE_CHELLEH),
+            millisAt(next),
+        )
+    }
+
     /** Daily summary at 08:00 (toggleable, §7). Fires → receiver re-schedules next day. */
     suspend fun scheduleSummary() {
         val settings = settingsRepo.get()
@@ -226,6 +247,7 @@ class ReminderScheduler @Inject constructor(
         taskDao.openTasks().forEach { scheduleDeadlineReminders(it) }
         scheduleClassReminders()
         scheduleSummary()
+        scheduleChellehNudge()
         scheduleDailyRefresh()
         Log.d(TAG, "scheduleAll done at $now")
     }

@@ -65,6 +65,76 @@ data class StudyLog(
     val source: String, // StudySource.name
 )
 
+// ============================================================================
+// Chelleh (روش چله) — growth-habit engine tables, schema v2 (§17.2)
+// Values are REAL to support fractional minutes/bites (e.g. 2.5).
+// ============================================================================
+
+/** A growth habit: a 40-day chelleh progression toward a final bite. */
+@Entity(tableName = "growth_habits")
+data class GrowthHabit(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val emoji: String,
+    val metric: String,        // ChellehMetric.name
+    val unit: String? = null,  // only for QUANTITY (e.g. «صفحه»)
+    val finalValue: Double,    // the final bite (لقمه نهایی)
+    val startDate: String,     // ISO "yyyy-MM-dd", required (R: start REQUIRED)
+    val status: String,        // GrowthStatus.name
+    val createdAt: String,     // ISO datetime
+)
+
+/** One chelleh = 40 consecutive successful days. attempt starts at 1. */
+@Entity(
+    tableName = "chellehs",
+    foreignKeys = [
+        ForeignKey(
+            entity = GrowthHabit::class, parentColumns = ["id"], childColumns = ["habitId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("habitId")],
+)
+data class Chelleh(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val habitId: Long,
+    val attempt: Int,          // 1, 2, 3... (resets bump the attempt counter)
+    val number: Int,           // chelleh number within the attempt (1, 2, ... R6)
+    val smallValue: Double,    // لقمه کوچک
+    val specialValue: Double,  // لقمه ویژه (fallback)
+    val emergencyValue: Double,// لقمه اضطراری (tiny fallback)
+    val startDate: String,     // ISO date of day 1
+    val endDate: String? = null,
+    val status: String,        // ChellehStatus.name
+)
+
+/** One check-in day. UNIQUE(habitId, date) — exactly one bite per day (R2). */
+@Entity(
+    tableName = "daily_bites",
+    foreignKeys = [
+        ForeignKey(
+            entity = GrowthHabit::class, parentColumns = ["id"], childColumns = ["habitId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = Chelleh::class, parentColumns = ["id"], childColumns = ["chellehId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index("habitId"), Index("chellehId"),
+        Index(value = ["habitId", "date"], unique = true),
+    ],
+)
+data class DailyBite(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val habitId: Long,
+    val chellehId: Long,
+    val date: String,          // ISO "yyyy-MM-dd"
+    val bite: String,          // BiteKind.name
+    val recordedAt: String,    // ISO datetime
+)
+
 /** App settings — always a single row with id = 1. */
 @Entity(tableName = "settings")
 data class Settings(
@@ -82,4 +152,7 @@ data class Settings(
     val persianDigits: Boolean = true,
     val semesterStartDate: String? = null,
     val semesterEndDate: String? = null,
+    /** §17.4g — Chelleh growth-habit settings. */
+    val chellehGraceEnabled: Boolean = true,   // R5: grace-window backfill until 12:00
+    val chellehNudgeTime: Int = 21 * 60,       // evening nudge (default 21:00), minutes from midnight
 )

@@ -1,5 +1,6 @@
 package com.hamdars.app.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
@@ -22,8 +23,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 
+import com.hamdars.app.ui.ip.IpStatusBar
 import com.hamdars.app.ui.screens.courses.CourseDetailScreen
 import com.hamdars.app.ui.screens.courses.CoursesScreen
+import com.hamdars.app.ui.screens.chelleh.ChellehDetailScreen
+import com.hamdars.app.ui.screens.chelleh.ChellehWizardScreen
 import com.hamdars.app.ui.screens.more.AboutScreen
 import com.hamdars.app.ui.screens.more.BackupScreen
 import com.hamdars.app.ui.screens.more.FixedBlocksScreen
@@ -55,20 +59,23 @@ fun HamdarsNavApp() {
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
-                tabs.forEach { tab ->
-                    NavigationBarItem(
-                        selected = currentRoute == tab.route,
-                        onClick = {
-                            navController.navigate(tab.route) {
-                                popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = tab.icon,
-                        label = { Text(tab.label) },
-                    )
+            Column {
+                IpStatusBar()
+                NavigationBar {
+                    tabs.forEach { tab ->
+                        NavigationBarItem(
+                            selected = currentRoute == tab.route,
+                            onClick = {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = tab.icon,
+                            label = { Text(tab.label) },
+                        )
+                    }
                 }
             }
         },
@@ -84,7 +91,9 @@ fun HamdarsNavApp() {
             popEnterTransition = { EnterTransition.None },
             popExitTransition = { ExitTransition.None },
         ) {
-            composable(Tab.Today.route) { TodayScreen() }
+            composable(Tab.Today.route) {
+                TodayScreen(onOpenGrowth = { id -> navController.navigate("chelleh/$id") })
+            }
             composable(Tab.Timetable.route) {
                 TimetableScreen(onOpenCourse = { id -> navController.navigate("course/$id") })
             }
@@ -97,7 +106,24 @@ fun HamdarsNavApp() {
             }
             composable("course/{id}") { CourseDetailScreen(onBack = { navController.popBackStack() }) }
             composable("fixed") { FixedBlocksScreen(onBack = { navController.popBackStack() }) }
-            composable("habits") { HabitsScreen(onBack = { navController.popBackStack() }) }
+            composable("habits") {
+                HabitsScreen(
+                    onBack = { navController.popBackStack() },
+                    onAddGrowth = { navController.navigate("chelleh/wizard") },
+                    onOpenGrowth = { id -> navController.navigate("chelleh/$id") },
+                )
+            }
+            // Chelleh engine (§17.4a): full-screen creation wizard.
+            composable("chelleh/wizard") {
+                ChellehWizardScreen(onBack = { navController.popBackStack() })
+            }
+            // Chelleh engine (§17.4b): habit detail with progress + bite buttons.
+            composable(
+                route = "chelleh/{id}",
+                arguments = listOf(navArgument("id") { type = androidx.navigation.NavType.LongType }),
+            ) {
+                ChellehDetailScreen(onBack = { navController.popBackStack() })
+            }
             composable("report") { WeeklyReportScreen(onBack = { navController.popBackStack() }) }
             composable("backup") { BackupScreen(onBack = { navController.popBackStack() }) }
             composable("about") { AboutScreen(onBack = { navController.popBackStack() }) }

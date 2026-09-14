@@ -5,22 +5,38 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import dagger.hilt.android.HiltAndroidApp
+import com.hamdars.app.service.ChellehService
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** Application entry point. Hilt generates the dependency graph. */
 @HiltAndroidApp
 class HamdarsApp : Application() {
 
+    @Inject lateinit var chellehService: ChellehService
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     companion object {
-        // Separate channels per spec §7.
+        // Separate channels per spec §7 (+ §17.4f chelleh).
         const val CHANNEL_DEADLINES = "deadlines"
         const val CHANNEL_CLASSES = "classes"
         const val CHANNEL_POMODORO = "pomodoro"
         const val CHANNEL_SUMMARY = "daily_summary"
+        const val CHANNEL_CHELLEH = "chelleh"
     }
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannels()
+        // R1: rollover evaluation runs every cold start (midnight alarm also covers
+        // long-lived processes; see ReminderScheduler daily timers).
+        appScope.launch {
+            runCatching { chellehService.evaluateAll() }
+        }
     }
 
     private fun createNotificationChannels() {
@@ -40,6 +56,10 @@ class HamdarsApp : Application() {
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_SUMMARY, "خلاصه روزانه", NotificationManager.IMPORTANCE_LOW)
                 .apply { description = "خلاصه کلاس‌ها و تسک‌های امروز" },
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_CHELLEH, "عادت‌های چله‌ای", NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = "یادآوری لقمه چله و جبران دیروز (R5)" },
         )
     }
 }

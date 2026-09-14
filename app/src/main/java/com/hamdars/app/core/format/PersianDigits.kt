@@ -25,6 +25,10 @@ object PersianDigits {
     fun num(n: Int, usePersian: Boolean = true): String =
         if (usePersian) toPersian(n.toString()) else n.toString()
 
+    /** Format a pre-rendered Latin number string with digits chosen by [usePersian]. */
+    fun num(text: String, usePersian: Boolean = true): String =
+        if (usePersian) toPersian(text) else toLatin(text)
+
     /** Format minutes-from-midnight as HH:mm (24h). */
     fun time(minutes: Int, usePersian: Boolean = true): String {
         val m = minutes.coerceIn(0, 24 * 60)

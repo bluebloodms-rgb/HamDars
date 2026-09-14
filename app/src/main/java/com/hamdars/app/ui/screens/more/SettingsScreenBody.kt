@@ -88,6 +88,13 @@ fun SettingsBody(
         SwitchRow("ارقام فارسی", cur.persianDigits) {
             cur = cur.copy(persianDigits = it); onEdit(cur)
         }
+        SectionTitle("عادت‌های چله‌ای (§17.4g)")
+        SwitchRow("جبران دیروز تا ۱۲ ظهر", cur.chellehGraceEnabled) {
+            cur = cur.copy(chellehGraceEnabled = it); onEdit(cur)
+        }
+        TimeRow("یادآوری عصر (لقمه نزده)", cur.chellehNudgeTime) {
+            cur = cur.copy(chellehNudgeTime = it); onEdit(cur)
+        }
         SectionTitle("ترم تحصیلی")
         SemesterRow("شروع ترم", cur.semesterStartDate, onPick = {
             pickDateFor = PickTarget.START

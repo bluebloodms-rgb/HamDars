@@ -23,3 +23,15 @@ enum class PlanStatus { PLANNED, DONE, SKIPPED }
 
 /** How study minutes were logged. */
 enum class StudySource { POMODORO, MANUAL }
+
+/** Metric kind of a growth habit (§17.1). */
+enum class ChellehMetric { TIME, QUANTITY }
+
+/** The three bite kinds (§17.1). SMALL is always available. */
+enum class BiteKind { SMALL, SPECIAL, EMERGENCY }
+
+/** Lifecycle of a single chelleh (40-day attempt). */
+enum class ChellehStatus { ACTIVE, COMPLETED, FAILED }
+
+/** Lifecycle of a growth habit. */
+enum class GrowthStatus { ACTIVE, GRADUATED, ARCHIVED }

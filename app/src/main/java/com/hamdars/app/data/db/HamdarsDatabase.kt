@@ -19,8 +19,11 @@ import androidx.room.RoomDatabase
         PlanChunk::class,
         StudyLog::class,
         Settings::class,
+        GrowthHabit::class,
+        Chelleh::class,
+        DailyBite::class,
     ],
-    version = 1,
+    version = 3,
     exportSchema = true,
 )
 abstract class HamdarsDatabase : RoomDatabase() {
@@ -32,6 +35,7 @@ abstract class HamdarsDatabase : RoomDatabase() {
     abstract fun planDao(): PlanDao
     abstract fun studyLogDao(): StudyLogDao
     abstract fun settingsDao(): SettingsDao
+    abstract fun chellehDao(): ChellehDao
 
     companion object {
         const val NAME = "hamdars.db"

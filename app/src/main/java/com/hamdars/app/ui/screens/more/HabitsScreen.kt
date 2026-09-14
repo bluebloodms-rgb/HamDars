@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -36,8 +37,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hamdars.app.core.chelleh.ChellehEngine
+import com.hamdars.app.core.chelleh.ChellehFormat
 import com.hamdars.app.core.format.PersianDigits
 import com.hamdars.app.core.time.AppClock
+import com.hamdars.app.data.db.ChellehDao
+import com.hamdars.app.data.db.GrowthHabit
 import com.hamdars.app.data.db.Habit
 import com.hamdars.app.data.db.HabitDao
 import com.hamdars.app.ui.screens.ConfirmDialog
@@ -45,6 +50,7 @@ import com.hamdars.app.ui.screens.EmptyState
 import com.hamdars.app.ui.screens.LabeledField
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -52,10 +58,47 @@ import javax.inject.Inject
 @HiltViewModel
 class HabitsViewModel @Inject constructor(
     private val dao: HabitDao,
-    private val clock: AppClock,
+    private val chellehDao: ChellehDao,
+    val clock: AppClock,
 ) : ViewModel() {
 
     val state = dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** All non-archived growth habits with their current chelleh progress (§17.2 derived). */
+    val growth: kotlinx.coroutines.flow.StateFlow<List<GrowthRow>> =
+        chellehDao.observeGrowthWithProgress()
+            .map { rows ->
+                val today = clock.today()
+                rows.map { row ->
+                    val active = row.active
+                    GrowthRow(
+                        habit = row.habit,
+                        number = active?.number ?: 1,
+                        day = active?.let {
+                            ChellehEngine.dayNumber(
+                                ChellehEngine.ChellehState(
+                                    id = it.id, attempt = it.attempt, number = it.number,
+                                    smallValue = it.smallValue, specialValue = it.specialValue,
+                                    emergencyValue = it.emergencyValue,
+                                    startDate = java.time.LocalDate.parse(it.startDate),
+                                    status = it.status,
+                                ),
+                                today,
+                            ).coerceIn(1, ChellehEngine.CHELLEH_DAYS)
+                        } ?: 1,
+                        small = active?.smallValue ?: 0.0,
+                    )
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** One growth habit + its ACTIVE chelleh progress row. */
+    data class GrowthRow(
+        val habit: GrowthHabit,
+        val number: Int,   // current chelleh number
+        val day: Int,      // current day number (1..40)
+        val small: Double, // current small-bite value
+    )
 
     fun save(h: Habit) = viewModelScope.launch {
         if (h.id == 0L) dao.insert(h) else dao.update(h)
@@ -63,18 +106,32 @@ class HabitsViewModel @Inject constructor(
 
     fun delete(id: Long) = viewModelScope.launch { dao.delete(id) }
 }
-/** Manage habits (§3.5/§4.4). */
+
+/** Persian suffix shown next to a growth habit that has graduated (§17.7 graduation). */
+private fun growthStatusSuffix(status: String): String =
+    if (status == com.hamdars.app.core.model.GrowthStatus.GRADUATED.name) " • فارغ‌التحصیل" else ""
+
+/** Manage habits (§3.5/§4.4): SIMPLE habits + GROWTH (chelleh) habits (§17.1). */
 @Composable
-fun HabitsScreen(onBack: () -> Unit, viewModel: HabitsViewModel = hiltViewModel()) {
+fun HabitsScreen(
+    onBack: () -> Unit,
+    onAddGrowth: () -> Unit,
+    onOpenGrowth: (Long) -> Unit,
+    viewModel: HabitsViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsState()
+    val growth by viewModel.growth.collectAsState()
+    val clock = viewModel.clock
     var edit by remember { mutableStateOf<Habit?>(null) }
-    var showForm by remember { mutableStateOf(false) }
+    var showSimpleForm by remember { mutableStateOf(false) }
+    var showKindPicker by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<Habit?>(null) }
 
     Scaffold(
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { showForm = true },
+                // "+ عادت جدید" first asks SIMPLE vs GROWTH (§17.1).
+                onClick = { showKindPicker = true },
                 text = { Text("عادت جدید") },
                 icon = { Icon(Icons.Default.Add, null) },
             )
@@ -82,6 +139,7 @@ fun HabitsScreen(onBack: () -> Unit, viewModel: HabitsViewModel = hiltViewModel(
     ) { pad ->
         Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState())) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") }
+            Text("عادت‌ها", style = MaterialTheme.typography.headlineSmall)
             Text("عادت‌ها", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(8.dp))
             if (state.isEmpty()) {
@@ -109,12 +167,95 @@ fun HabitsScreen(onBack: () -> Unit, viewModel: HabitsViewModel = hiltViewModel(
                     HorizontalDivider()
                 }
             }
+
+            // GROWTH habits (chelleh engine, §17.1): one merged list, rows are
+            // visually distinct (emoji + progress subtitle + چله chip).
+            Spacer(Modifier.height(16.dp))
+            Text("عادت‌های چله‌ای (رشد ۴۰ روزه)", style = MaterialTheme.typography.titleMedium)
+            if (growth.isEmpty()) {
+                Text(
+                    "هنوز عادت چله‌ای نساختی؛ با دکمه «عادت جدید» بساز.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+            } else {
+                growth.forEach { g ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            onOpenGrowth(g.habit.id)
+                        }.padding(vertical = 12.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "${g.habit.emoji} ${g.habit.name}".trim(),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                "چله ${PersianDigits.num(g.number)} — روز ${
+                                    PersianDigits.num(
+                                        g.day,
+                                    )
+                                } از ۴۰ • ${
+                                    ChellehFormat.biteValue(
+                                        g.habit, g.small,
+                                    )
+                                }" + growthStatusSuffix(g.habit.status),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        AssistChip(
+                            onClick = { onOpenGrowth(g.habit.id) },
+                            label = { Text("چله") },
+                        )
+                    }
+                    HorizontalDivider()
+                }
+            }
         }
     }
 
-    if (showForm || edit != null) {
-        HabitFormDialog(existing = edit, onDismiss = { showForm = false; edit = null },
-            onSave = { viewModel.save(it); showForm = false; edit = null })
+    if (showSimpleForm || edit != null) {
+        HabitFormDialog(existing = edit, onDismiss = { showSimpleForm = false; edit = null },
+            onSave = { viewModel.save(it); showSimpleForm = false; edit = null })
+    }
+
+    // Kind picker dialog (§17.1): SIMPLE habit vs GROWTH (chelleh) habit.
+    if (showKindPicker) {
+        AlertDialog(
+            onDismissRequest = { showKindPicker = false },
+            title = { Text("عادت جدید") },
+            text = {
+                Column {
+                    Text(
+                        "کدوم نوع عادت می‌سازی؟",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Button(
+                        onClick = { showKindPicker = false; showSimpleForm = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("عادت ساده — تیک روزانه") }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "فقط یک تیک در روز؛ برای کارهای روتین.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Button(
+                        onClick = { showKindPicker = false; onAddGrowth() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("عادت چله‌ای — ۴۰ روزه") }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "روش چله: هر روز یک لقمه (کوچک، ویژه یا اضطراری).",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { showKindPicker = false }) { Text("انصراف") } },
+        )
     }
 
     deleteTarget?.let { h ->

@@ -35,6 +35,7 @@ class ReminderReceiver : BroadcastReceiver() {
     @Inject lateinit var sessionDao: SessionDao
     @Inject lateinit var courseDao: CourseDao
     @Inject lateinit var scheduler: ReminderScheduler
+    @Inject lateinit var chellehDao: com.hamdars.app.data.db.ChellehDao
     @Inject lateinit var clock: AppClock
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -56,6 +57,7 @@ class ReminderReceiver : BroadcastReceiver() {
             ReminderScheduler.ACTION_FIRE_DEADLINE -> fireDeadline(context, intent)
             ReminderScheduler.ACTION_FIRE_CLASS -> fireClass(context, intent)
             ReminderScheduler.ACTION_FIRE_SUMMARY -> fireSummary(context, intent)
+            ReminderScheduler.ACTION_FIRE_CHELLEH -> fireChelleh(context, intent)
             ReminderScheduler.ACTION_RESCHEDULE -> scheduler.scheduleAll()
         }
     }
@@ -121,6 +123,31 @@ class ReminderReceiver : BroadcastReceiver() {
         )
         // Self-reschedule for tomorrow (single daily code).
         scheduler.scheduleSummary()
+    }
+
+    /** R5 (§17.4f): evening nudge listing growth habits without today's bite. */
+    private suspend fun fireChelleh(context: Context, intent: Intent) {
+        val today = clock.today().toString()
+        val pending = chellehDao.activeHabits().mapNotNull { habit ->
+            val chelleh = chellehDao.activeChelleh(habit.id) ?: return@mapNotNull null
+            if (chellehDao.biteForDate(habit.id, today) != null) return@mapNotNull null
+            habit.name
+        }
+        // Self-reschedule first so tomorrow's nudge survives process death.
+        scheduler.scheduleChellehNudge()
+        if (pending.isEmpty()) return // nothing owed today
+        val body = buildString {
+            append("امروز لقمه‌ی این عادت‌ها ثبت نشده:")
+            pending.forEach { append("\n• $it") }
+            append("\nهمین الان یک لقمه کوچک بزن!")
+        }
+        notify(
+            context,
+            channel = HamdarsApp.CHANNEL_CHELLEH,
+            id = ReminderScheduler.BASE_CHELLEH,
+            title = "لقمه چله",
+            body = body,
+        )
     }
 
     private fun notify(context: Context, channel: String, id: Int, title: String, body: String) {

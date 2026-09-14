@@ -1,0 +1,39 @@
+{
+  "version": 2,
+  "courses": [],
+  "sessions": [],
+  "tasks": [],
+  "fixed_blocks": [],
+  "plan_chunks": [],
+  "study_logs": [],
+  "habits": [],
+  "habit_checks": [],
+  "growth_habits": [
+    {
+      "id": 1,
+      "name": "مطالعه",
+      "emoji": "📚",
+      "metric": "TIME",
+      "unit": null,
+      "finalValue": 30,
+      "startDate": "2026-09-14",
+      "status": "ACTIVE",
+      "createdAt": "2026-09-14T09:00"
+    }
+  ],
+  "chellehs": [
+    {
+      "id": 1,
+      "habitId": 1,
+      "attempt": 1,
+      "number": 1,
+      "smallValue": 10,
+      "specialValue": 7,
+      "emergencyValue": 3,
+      "startDate": "2026-09-14",
+      "endDate": null,
+      "status": "ACTIVE"
+    }
+  ],
+  "daily_bites": []
+}

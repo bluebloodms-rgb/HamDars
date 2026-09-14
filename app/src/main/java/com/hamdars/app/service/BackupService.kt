@@ -21,11 +21,16 @@ data class BackupSummary(
     val habitChecks: Int,
     val planChunks: Int,
     val studyLogs: Int,
+    val growthHabits: Int,
+    val chellehs: Int,
+    val dailyBites: Int,
 )
 
 /**
  * Backup & restore (§6): serialize the ENTIRE database to a single JSON file
  * and restore it transactionally (abort with no partial writes on any error).
+ * Schema v2 (§17.2): includes Chelleh growth-habit tables (version 2 export).
+ * Version-1 backups (no growth tables) are still importable.
  */
 @Singleton
 class BackupService @Inject constructor(
@@ -34,12 +39,13 @@ class BackupService @Inject constructor(
     private val scheduler: ReminderScheduler,
 ) {
     companion object {
-        const val BACKUP_VERSION = 1
+        const val BACKUP_VERSION = 2
+        const val LEGACY_VERSION = 1
     }
 
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
-    /** Export the whole DB as a JSON string (§6). */
+    /** Export the whole DB as a JSON string (§6, v2 incl. Chelleh tables). */
     suspend fun exportJson(): String {
         val root = JsonObject()
         root.addProperty("version", BACKUP_VERSION)
@@ -52,6 +58,9 @@ class BackupService @Inject constructor(
         root.add("habit_checks", gson.toJsonTree(db.habitDao().allChecks()))
         root.add("plan_chunks", gson.toJsonTree(db.planDao().all()))
         root.add("study_logs", gson.toJsonTree(db.studyLogDao().all()))
+        root.add("growth_habits", gson.toJsonTree(db.chellehDao().allHabits()))
+        root.add("chellehs", gson.toJsonTree(db.chellehDao().allChellehs()))
+        root.add("daily_bites", gson.toJsonTree(db.chellehDao().allBites()))
         root.add("settings", gson.toJsonTree(db.settingsDao().get()))
         return gson.toJson(root)
     }
@@ -72,6 +81,9 @@ class BackupService @Inject constructor(
             habitChecks = count("habit_checks"),
             planChunks = count("plan_chunks"),
             studyLogs = count("study_logs"),
+            growthHabits = count("growth_habits"),
+            chellehs = count("chellehs"),
+            dailyBites = count("daily_bites"),
         )
     }
 
@@ -87,10 +99,13 @@ class BackupService @Inject constructor(
         val sessions = parseList<com.hamdars.app.data.db.Session>(root, "sessions")
         val tasks = parseList<com.hamdars.app.data.db.Task>(root, "tasks")
         val blocks = parseList<com.hamdars.app.data.db.FixedBlock>(root, "fixed_blocks")
-        val habits = parseList<com.hamdars.app.data.db.Habit>(root, "habits")
-        val checks = parseList<com.hamdars.app.data.db.HabitCheck>(root, "habit_checks")
         val chunks = parseList<com.hamdars.app.data.db.PlanChunk>(root, "plan_chunks")
         val logs = parseList<com.hamdars.app.data.db.StudyLog>(root, "study_logs")
+        val habits = parseList<com.hamdars.app.data.db.Habit>(root, "habits")
+        val checks = parseList<com.hamdars.app.data.db.HabitCheck>(root, "habit_checks")
+        val growthHabits = parseList<com.hamdars.app.data.db.GrowthHabit>(root, "growth_habits")
+        val chellehs = parseList<com.hamdars.app.data.db.Chelleh>(root, "chellehs")
+        val bites = parseList<com.hamdars.app.data.db.DailyBite>(root, "daily_bites")
         val settings: Settings? = try {
             root.get("settings")?.takeIf { !it.isJsonNull }?.let {
                 gson.fromJson(it, Settings::class.java)
@@ -105,6 +120,19 @@ class BackupService @Inject constructor(
                 throw IllegalArgumentException("کلاس بدون درس معتبر در فایل وجود دارد")
             }
         }
+        // FK sanity (v2): every chelleh → habit, every bite → habit + chelleh.
+        val growthIds = growthHabits.map { it.id }.toSet()
+        chellehs.forEach {
+            if (it.habitId !in growthIds) {
+                throw IllegalArgumentException("چله بدون عادت معتبر در فایل وجود دارد")
+            }
+        }
+        val chellehIds = chellehs.map { it.id }.toSet()
+        bites.forEach {
+            if (it.habitId !in growthIds || it.chellehId !in chellehIds) {
+                throw IllegalArgumentException("لقمه بدون عادت یا چله معتبر در فایل وجود دارد")
+            }
+        }
         db.withTransaction {
             db.courseDao().clearAll()
             db.sessionDao().clearAll()
@@ -113,6 +141,7 @@ class BackupService @Inject constructor(
             db.habitDao().clearAll()
             db.planDao().clearAll()
             db.studyLogDao().clearAll()
+            db.chellehDao().clearGrowthHabits() // cascades to chellehs + bites
             courses.forEach { db.courseDao().insert(it) }
             sessions.forEach { db.sessionDao().insert(it) }
             tasks.forEach { db.taskDao().insert(it) }
@@ -121,6 +150,9 @@ class BackupService @Inject constructor(
             checks.forEach { db.habitDao().insertCheck(it) }
             chunks.forEach { db.planDao().insert(it) }
             logs.forEach { db.studyLogDao().insert(it) }
+            growthHabits.forEach { db.chellehDao().insertHabit(it) }
+            chellehs.forEach { db.chellehDao().insertChelleh(it) }
+            bites.forEach { db.chellehDao().insertBite(it) }
             db.settingsDao().clear()
             db.settingsDao().insert(settings ?: Settings())
         }
@@ -136,7 +168,7 @@ class BackupService @Inject constructor(
         }
         val version = root.get("version")?.asInt
             ?: throw IllegalArgumentException("نسخه فایل پشتیبان مشخص نیست")
-        if (version != BACKUP_VERSION) {
+        if (version < LEGACY_VERSION || version > BACKUP_VERSION) {
             throw IllegalArgumentException("نسخه فایل پشتیبان پشتیبانی نمی‌شود (نسخه $version)")
         }
         return root

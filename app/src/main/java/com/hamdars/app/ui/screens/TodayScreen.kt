@@ -22,9 +22,11 @@ import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,6 +53,8 @@ import com.hamdars.app.data.db.FixedBlockDao
 import com.hamdars.app.data.db.Habit
 import com.hamdars.app.data.db.HabitCheck
 import com.hamdars.app.data.db.HabitDao
+import com.hamdars.app.data.db.ChellehDao
+import com.hamdars.app.data.db.GrowthHabit
 import com.hamdars.app.data.db.PlanChunk
 import com.hamdars.app.data.db.PlanDao
 import com.hamdars.app.data.db.Session
@@ -59,10 +63,12 @@ import com.hamdars.app.data.db.Settings
 import com.hamdars.app.data.db.Task
 import com.hamdars.app.data.db.TaskDao
 import com.hamdars.app.data.repo.SettingsRepository
+import com.hamdars.app.service.ChellehService
 import com.hamdars.app.service.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
@@ -76,6 +82,8 @@ class TodayViewModel @Inject constructor(
     private val planDao: PlanDao,
     private val taskDao: TaskDao,
     private val habitDao: HabitDao,
+    private val chellehDao: ChellehDao,
+    private val chellehService: ChellehService,
     private val courseDao: CourseDao,
     private val settingsRepo: SettingsRepository,
     private val taskService: com.hamdars.app.service.TaskService,
@@ -137,6 +145,42 @@ class TodayViewModel @Inject constructor(
     private val checksFlow = habitDao.observeChecksForDate(todayIso)
 
     val courses = courseDao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList<Course>())
+
+    /** Feedback text for the growth-habit section (§17.4c). */
+    private val _growthMsg = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val growthMsg: kotlinx.coroutines.flow.StateFlow<String?> = _growthMsg
+
+    /** Growth (§17.4c): non-archived chelleh habits with current chelleh/day/small. */
+    data class GrowthRow(
+        val habit: GrowthHabit,
+        val number: Int,
+        val day: Int,
+        val small: Double,
+    )
+
+    val growth: kotlinx.coroutines.flow.StateFlow<List<GrowthRow>> =
+        chellehDao.observeGrowthWithProgress().map { rows ->
+            val today = clock.today()
+            rows.map { row ->
+                val active = row.active
+                GrowthRow(
+                    habit = row.habit,
+                    number = active?.number ?: 1,
+                    day = active?.let {
+                        com.hamdars.app.core.chelleh.ChellehEngine.dayNumber(
+                            com.hamdars.app.core.chelleh.ChellehEngine.ChellehState(
+                                id = it.id, attempt = it.attempt, number = it.number,
+                                smallValue = it.smallValue, specialValue = it.specialValue,
+                                emergencyValue = it.emergencyValue,
+                                startDate = java.time.LocalDate.parse(it.startDate), status = it.status,
+                            ),
+                            today,
+                        ).coerceIn(1, com.hamdars.app.core.chelleh.ChellehEngine.CHELLEH_DAYS)
+                    } ?: 1,
+                    small = active?.smallValue ?: 0.0,
+                )
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val withCourses = combine(core, courseDao.observeAll()) { c, courses -> c to courses }
 
@@ -224,6 +268,12 @@ class TodayViewModel @Inject constructor(
     fun toggleHabit(habit: Habit, checked: Boolean) = viewModelScope.launch {
         if (checked) habitDao.insertCheck(HabitCheck(habitId = habit.id, date = todayIso))
         else habitDao.deleteCheck(habit.id, todayIso)
+    }
+
+    /** §17.4c: tap a growth-habit row → check SMALL today (R2; undo in detail). */
+    fun checkGrowthSmall(habitId: Long) = viewModelScope.launch {
+        val err = chellehService.checkIn(habitId, clock.today(), com.hamdars.app.core.model.BiteKind.SMALL)
+        _growthMsg.value = err ?: "ثبت شد ✔"
     }
 
     /** "برنامه امروز رو بچین" (§5): regenerate today's AUTO plan. */
@@ -451,10 +501,15 @@ private fun DeadlineRow(d: TodayViewModel.DeadlineUi) {
     }
 }
 
-/** TODAY home screen (§4.1): merged timeline + deadlines card + habits. */
+/** TODAY home screen (§4.1): merged timeline + deadlines card + habits (§17.4c growth). */
 @Composable
-fun TodayScreen(viewModel: TodayViewModel = hiltViewModel()) {
+fun TodayScreen(
+    onOpenGrowth: (Long) -> Unit = {},
+    viewModel: TodayViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsState()
+    val growth by viewModel.growth.collectAsState()
+    val growthMsg by viewModel.growthMsg.collectAsState()
     var showTaskForm by remember { mutableStateOf(false) }
     var planning by remember { mutableStateOf(false) }
     val courses by viewModel.courses.collectAsState()
@@ -596,6 +651,59 @@ fun TodayScreen(viewModel: TodayViewModel = hiltViewModel()) {
                             onCheckedChange = { viewModel.toggleHabit(habit, it) },
                         )
                         Text(habit.name, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+
+            // §17.4c — growth (chelleh) habits: tap = check SMALL, button = open detail.
+            if (growth.isNotEmpty()) {
+                item(key = "growthTitle") {
+                    Spacer(Modifier.height(16.dp))
+                    Text("عادت‌های چله‌ای", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(4.dp))
+                }
+                itemsIndexed(
+                    growth,
+                    key = { _, g -> "gh_${g.habit.id}" },
+                ) { _, g ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewModel.checkGrowthSmall(g.habit.id) },
+                    ) {
+                        Text(g.habit.emoji, style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.size(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                g.habit.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                "چله ${PersianDigits.num(g.number)} • روز ${PersianDigits.num(g.day)} از ۴۰" +
+                                    " • ${com.hamdars.app.core.chelleh.ChellehFormat.biteValue(g.habit, g.small)} — ضربه: ثبت لقمه کوچک",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        TextButton(onClick = { onOpenGrowth(g.habit.id) }) { Text("جزئیات") }
+                        Spacer(Modifier.size(8.dp))
+                        IconButton(onClick = { viewModel.checkGrowthSmall(g.habit.id) }) {
+                            Icon(Icons.Default.Add, "ثبت لقمه")
+                        }
+                    }
+                }
+                growthMsg?.let { msg ->
+                    item(key = "growthMsg") {
+                        Text(
+                            msg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (msg == "ثبت شد ✔") {
+                                MaterialTheme.colorScheme.tertiary
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
+                        )
                     }
                 }
             }

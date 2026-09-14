@@ -10,6 +10,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
+    <!-- Current-IP badge (bottom bar): resolve the public IP + watch VPN state. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <application
         android:name=".HamdarsApp"
         android:allowBackup="false"
@@ -44,6 +48,7 @@
                 <action android:name="com.hamdars.app.FIRE_DEADLINE" />
                 <action android:name="com.hamdars.app.FIRE_CLASS" />
                 <action android:name="com.hamdars.app.FIRE_SUMMARY" />
+                <action android:name="com.hamdars.app.FIRE_CHELLEH" />
                 <action android:name="com.hamdars.app.RESCHEDULE" />
             </intent-filter>
         </receiver>

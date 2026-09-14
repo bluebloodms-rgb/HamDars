@@ -5,6 +5,10 @@ import androidx.room.Room
 import com.hamdars.app.core.time.AppClock
 import com.hamdars.app.core.time.DefaultAppClock
 import com.hamdars.app.data.db.HamdarsDatabase
+import com.hamdars.app.data.db.MIGRATION_1_2
+import com.hamdars.app.data.db.MIGRATION_2_3
+import com.hamdars.app.service.ChellehSettingsStore
+import com.hamdars.app.service.DefaultChellehSettingsStore
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -21,6 +25,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): HamdarsDatabase =
         Room.databaseBuilder(context, HamdarsDatabase::class.java, HamdarsDatabase.NAME)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .fallbackToDestructiveMigrationOnDowngrade()
             .build()
 
@@ -32,6 +37,7 @@ object DatabaseModule {
     @Provides fun planDao(db: HamdarsDatabase) = db.planDao()
     @Provides fun studyLogDao(db: HamdarsDatabase) = db.studyLogDao()
     @Provides fun settingsDao(db: HamdarsDatabase) = db.settingsDao()
+    @Provides fun chellehDao(db: HamdarsDatabase) = db.chellehDao()
 }
 
 @Module
@@ -41,4 +47,11 @@ abstract class ClockModule {
     @Binds
     @Singleton
     abstract fun bindAppClock(impl: DefaultAppClock): AppClock
+
+    /** Binds the Chelleh settings bridge (grace toggle + nudge time, §17.4g). */
+    @Binds
+    @Singleton
+    abstract fun bindChellehSettingsStore(
+        impl: DefaultChellehSettingsStore,
+    ): ChellehSettingsStore
 }

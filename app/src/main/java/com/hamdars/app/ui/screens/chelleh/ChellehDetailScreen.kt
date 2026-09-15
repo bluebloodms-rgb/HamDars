@@ -80,6 +80,10 @@ class ChellehDetailViewModel @Inject constructor(
     val habitId: Long = savedStateHandle.get<Long>("id") ?: -1L
 
     data class UiState(
+        // False until the first refresh() completes. The screen must not render a
+        // "not found" state while loading (it would flash for one frame), and it
+        // must never early-return from a @Composable lambda to skip rendering.
+        val loaded: Boolean = false,
         val habit: GrowthHabit? = null,
         val active: Chelleh? = null,
         val todayBite: DailyBite? = null,
@@ -100,12 +104,19 @@ class ChellehDetailViewModel @Inject constructor(
 
     fun refresh() = viewModelScope.launch {
         runCatching {
-            val habit = dao.habitById(habitId) ?: return@launch
+            val habit = dao.habitById(habitId)
+            if (habit == null) {
+                // Habit gone (deleted, or a bad deep-link id): stop "loading" so the
+                // screen can show its empty state instead of a blank page.
+                _state.value = UiState(loaded = true)
+                return@launch
+            }
             val active = dao.activeChelleh(habitId)
             val todayIso = clock.today().toString()
             val (firstSmall, firstEmergency) = service.firstAttemptValues(habitId)
             val history = dao.chellehsFor(habitId)
             _state.value = UiState(
+                loaded = true,
                 habit = habit, active = active,
                 todayBite = dao.biteForDate(habitId, todayIso),
                 chellehBites = active?.let { dao.bitesForChelleh(it.id) } ?: emptyList(),
@@ -161,162 +172,171 @@ fun ChellehDetailScreen(
 
             val habit = state.habit
             val active = state.active
-            if (habit == null || active == null) {
+            // CRITICAL (crash fix): never call `return@Column` from a @Composable
+            // lambda. Column's content lambda is inline, so an early return skips the
+            // compiler-inserted group-closing calls, desynchronising the slot table and
+            // crashing on the next recomposition (ArrayIndexOutOfBoundsException in
+            // SlotTableKt.key). refresh() fills the state one frame after the first
+            // composition, so the old early return fired on every open of this screen.
+            // Keep this as one chain: if / else if / else.
+            if (!state.loaded) {
+                // First frame: still loading — draw nothing below the back button
+                // instead of flashing a wrong "not found" empty state.
+            } else if (habit == null || active == null) {
                 EmptyState("عادت چله‌ای پیدا نشد", "از صفحه «عادت‌ها» یک عادت چله‌ای بساز.")
-                return@Column
-            }
-
-            val today = clock.today()
-            val activeState = ChellehEngine.ChellehState(
-                id = active.id, attempt = active.attempt, number = active.number,
-                smallValue = active.smallValue, specialValue = active.specialValue,
-                emergencyValue = active.emergencyValue,
-                startDate = java.time.LocalDate.parse(active.startDate), status = active.status,
-            )
-            val dayNum = ChellehEngine
-                .dayNumber(activeState, today)
-                .coerceIn(1, ChellehEngine.CHELLEH_DAYS)
-            val biteStates = state.chellehBites.map {
-                ChellehEngine.BiteState(java.time.LocalDate.parse(it.date), it.bite)
-            }
-            val graduated = habit.status == GrowthStatus.GRADUATED.name
-
-            fun checkIn(kind: BiteKind) = viewModel.checkIn(kind, today) { err ->
-                feedback = err ?: "ثبت شد ✔"
-            }
-            fun undo() = viewModel.undo(today) { err ->
-                feedback = err ?: "برداشته شد"
-            }
-            fun grace() = viewModel.graceBackfill { err ->
-                feedback = err ?: "دیروز ثبت شد ✔"
-            }
-
-            // ------------------------------------------------ header + ring --
-            Text(
-                "${habit.emoji} ${habit.name}" + if (graduated) " — فارغ‌التحصیل 🎓" else "",
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            Text(
-                "چله ${PersianDigits.num(active.number)} • تلاش ${PersianDigits.num(active.attempt)}",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Spacer(Modifier.height(20.dp))
-            Card {
-                Box(Modifier.fillMaxWidth().height(190.dp), contentAlignment = Alignment.Center) {
-                    androidx.compose.material3.CircularProgressIndicator(
-                        progress = { dayNum.toFloat() / ChellehEngine.CHELLEH_DAYS },
-                        modifier = Modifier.size(150.dp),
-                    )
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            "روز ${PersianDigits.num(dayNum)}",
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
-                        Text(
-                            "از ${PersianDigits.num(ChellehEngine.CHELLEH_DAYS)}",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
+            } else {
+                val today = clock.today()
+                val activeState = ChellehEngine.ChellehState(
+                    id = active.id, attempt = active.attempt, number = active.number,
+                    smallValue = active.smallValue, specialValue = active.specialValue,
+                    emergencyValue = active.emergencyValue,
+                    startDate = java.time.LocalDate.parse(active.startDate), status = active.status,
+                )
+                val dayNum = ChellehEngine
+                    .dayNumber(activeState, today)
+                    .coerceIn(1, ChellehEngine.CHELLEH_DAYS)
+                val biteStates = state.chellehBites.map {
+                    ChellehEngine.BiteState(java.time.LocalDate.parse(it.date), it.bite)
                 }
-            }
-            Spacer(Modifier.height(12.dp))
-            // --------------------------------------------- today's bite card --
-            Card {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("ثبت امروز", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(4.dp))
-                    val todayBite = state.todayBite
-                    if (todayBite == null) {
-                        val specLeft =
-                            ChellehEngine.quotaRemaining(activeState, biteStates, BiteKind.SPECIAL)
-                        val emergLeft =
-                            ChellehEngine.quotaRemaining(activeState, biteStates, BiteKind.EMERGENCY)
-                        BiteButton(
-                            label = "لقمه کوچک",
-                            value = ChellehFormat.biteValue(habit, activeState.smallValue),
-                            enabled = true,
-                            onClick = { checkIn(BiteKind.SMALL) },
+                val graduated = habit.status == GrowthStatus.GRADUATED.name
+
+                fun checkIn(kind: BiteKind) = viewModel.checkIn(kind, today) { err ->
+                    feedback = err ?: "ثبت شد ✔"
+                }
+                fun undo() = viewModel.undo(today) { err ->
+                    feedback = err ?: "برداشته شد"
+                }
+                fun grace() = viewModel.graceBackfill { err ->
+                    feedback = err ?: "دیروز ثبت شد ✔"
+                }
+
+                // ------------------------------------------------ header + ring --
+                Text(
+                    "${habit.emoji} ${habit.name}" + if (graduated) " — فارغ‌التحصیل 🎓" else "",
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                Text(
+                    "چله ${PersianDigits.num(active.number)} • تلاش ${PersianDigits.num(active.attempt)}",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.height(20.dp))
+                Card {
+                    Box(Modifier.fillMaxWidth().height(190.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            progress = { dayNum.toFloat() / ChellehEngine.CHELLEH_DAYS },
+                            modifier = Modifier.size(150.dp),
                         )
-                        Spacer(Modifier.height(6.dp))
-                        BiteButton(
-                            label = "لقمه ویژه",
-                            value = "${ChellehFormat.biteValue(habit, activeState.specialValue)}" +
-                                " • ${PersianDigits.num(specLeft)} از ۷",
-                            enabled = specLeft > 0,
-                            onClick = { checkIn(BiteKind.SPECIAL) },
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        BiteButton(
-                            label = "لقمه اضطراری",
-                            value = "${ChellehFormat.biteValue(habit, activeState.emergencyValue)}" +
-                                " • ${PersianDigits.num(emergLeft)} از ۱",
-                            enabled = emergLeft > 0,
-                            onClick = { checkIn(BiteKind.EMERGENCY) },
-                        )
-                    } else {
-                        val kind = try {
-                            BiteKind.valueOf(todayBite.bite)
-                        } catch (e: Exception) {
-                            BiteKind.SMALL
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                "روز ${PersianDigits.num(dayNum)}",
+                                style = MaterialTheme.typography.headlineSmall,
+                            )
+                            Text(
+                                "از ${PersianDigits.num(ChellehEngine.CHELLEH_DAYS)}",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
                         }
-                        Text(
-                            "امروز ثبت شد: «${ChellehFormat.biteSentence(habit, chellehBiteValue(activeState, kind))}»",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = { undo() }) { Text("برگشت ثبت (همون‌روز) — R2") }
                     }
                 }
-            }
-            feedback?.let {
-                Spacer(Modifier.height(8.dp))
-                if (it.startsWith("ثبت") || it.startsWith("برداشته") || it.startsWith("دیروز")) {
-                    Text(it, color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    InlineError(it)
+                Spacer(Modifier.height(12.dp))
+                // --------------------------------------------- today's bite card --
+                Card {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text("ثبت امروز", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(4.dp))
+                        val todayBite = state.todayBite
+                        if (todayBite == null) {
+                            val specLeft =
+                                ChellehEngine.quotaRemaining(activeState, biteStates, BiteKind.SPECIAL)
+                            val emergLeft =
+                                ChellehEngine.quotaRemaining(activeState, biteStates, BiteKind.EMERGENCY)
+                            BiteButton(
+                                label = "لقمه کوچک",
+                                value = ChellehFormat.biteValue(habit, activeState.smallValue),
+                                enabled = true,
+                                onClick = { checkIn(BiteKind.SMALL) },
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            BiteButton(
+                                label = "لقمه ویژه",
+                                value = "${ChellehFormat.biteValue(habit, activeState.specialValue)}" +
+                                    " • ${PersianDigits.num(specLeft)} از ۷",
+                                enabled = specLeft > 0,
+                                onClick = { checkIn(BiteKind.SPECIAL) },
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            BiteButton(
+                                label = "لقمه اضطراری",
+                                value = "${ChellehFormat.biteValue(habit, activeState.emergencyValue)}" +
+                                    " • ${PersianDigits.num(emergLeft)} از ۱",
+                                enabled = emergLeft > 0,
+                                onClick = { checkIn(BiteKind.EMERGENCY) },
+                            )
+                        } else {
+                            val kind = try {
+                                BiteKind.valueOf(todayBite.bite)
+                            } catch (e: Exception) {
+                                BiteKind.SMALL
+                            }
+                            Text(
+                                "امروز ثبت شد: «${ChellehFormat.biteSentence(habit, chellehBiteValue(activeState, kind))}»",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(onClick = { undo() }) { Text("برگشت ثبت (همون‌روز) — R2") }
+                        }
+                    }
                 }
-            }
-
-            // --------------------------------------------- parameters card --
-            Spacer(Modifier.height(16.dp))
-            Card {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("مختصات چله ${PersianDigits.num(active.number)}", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(4.dp))
-                    ParamRow("لقمه کوچک", ChellehFormat.biteValue(habit, activeState.smallValue))
-                    ParamRow("لقمه ویژه", ChellehFormat.biteValue(habit, activeState.specialValue))
-                    ParamRow("لقمه اضطراری", ChellehFormat.biteValue(habit, activeState.emergencyValue))
-                    ParamRow("نهایی", ChellehFormat.biteValue(habit, habit.finalValue))
-                }
-            }
-
-            // ------------------------------------------------------- stats --
-            Spacer(Modifier.height(16.dp))
-            Card {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("آمار", style = MaterialTheme.typography.titleMedium)
-                    ParamRow("روزهای ثبت‌شده", PersianDigits.num(state.allBites.size))
-                    ParamRow("به‌ترین دنباله", PersianDigits.num(bestStreak(state.allBites)))
-                    ParamRow("تعداد تلاش", PersianDigits.num(state.maxAttempt))
-                }
-            }
-
-            // ----------------------------------------------------- history --
-            if (state.history.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                Text("تاریخچه چله‌ها", style = MaterialTheme.typography.titleLarge)
-                state.history.sortedByDescending { it.attempt }.forEach { c ->
+                feedback?.let {
                     Spacer(Modifier.height(8.dp))
-                    Card {
-                        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                            Text(
-                                "چله ${PersianDigits.num(c.number)} • تلاش ${PersianDigits.num(c.attempt)} — ${chellehStatusLabel(c.status)}",
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            Text(
-                                "شروع: ${chellehStartLabel(c.startDate)}",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                    if (it.startsWith("ثبت") || it.startsWith("برداشته") || it.startsWith("دیروز")) {
+                        Text(it, color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        InlineError(it)
+                    }
+                }
+
+                // --------------------------------------------- parameters card --
+                Spacer(Modifier.height(16.dp))
+                Card {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text("مختصات چله ${PersianDigits.num(active.number)}", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(4.dp))
+                        ParamRow("لقمه کوچک", ChellehFormat.biteValue(habit, activeState.smallValue))
+                        ParamRow("لقمه ویژه", ChellehFormat.biteValue(habit, activeState.specialValue))
+                        ParamRow("لقمه اضطراری", ChellehFormat.biteValue(habit, activeState.emergencyValue))
+                        ParamRow("نهایی", ChellehFormat.biteValue(habit, habit.finalValue))
+                    }
+                }
+
+                // ------------------------------------------------------- stats --
+                Spacer(Modifier.height(16.dp))
+                Card {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text("آمار", style = MaterialTheme.typography.titleMedium)
+                        ParamRow("روزهای ثبت‌شده", PersianDigits.num(state.allBites.size))
+                        ParamRow("به‌ترین دنباله", PersianDigits.num(bestStreak(state.allBites)))
+                        ParamRow("تعداد تلاش", PersianDigits.num(state.maxAttempt))
+                    }
+                }
+
+                // ----------------------------------------------------- history --
+                if (state.history.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    Text("تاریخچه چله‌ها", style = MaterialTheme.typography.titleLarge)
+                    state.history.sortedByDescending { it.attempt }.forEach { c ->
+                        Spacer(Modifier.height(8.dp))
+                        Card {
+                            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                Text(
+                                    "چله ${PersianDigits.num(c.number)} • تلاش ${PersianDigits.num(c.attempt)} — ${chellehStatusLabel(c.status)}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(
+                                    "شروع: ${chellehStartLabel(c.startDate)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
                         }
                     }
                 }

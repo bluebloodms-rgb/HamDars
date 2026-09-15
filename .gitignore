@@ -10,8 +10,16 @@ app/build/
 # Local paths
 local.properties
 
-# Tooling (extracted JDK, not committed)
-tooling/
+# Tooling: the vendored JDK is 300 MB and must not be committed, but the string
+# audit script IS part of the deliverable (README §14.6 references it), so ignore
+# the directory's contents rather than the directory itself and re-include the script.
+tooling/*
+!tooling/audit_strings.py
+
+# Local device DB pulls (user data — never commit; see §12.1 run-as workflow)
+*.db
+*.db-wal
+*.db-shm
 
 # Test evidence binary dumps stay, but keep the repo light
 *.hprof

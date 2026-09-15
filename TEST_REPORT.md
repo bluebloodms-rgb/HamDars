@@ -316,3 +316,63 @@ user data — needed because `pm clear` also deletes the DB and would hide the �
 - The **Phase D wizard/detail** screenshots could not be re-captured in the final pass because the
   owner was actively using the phone (a Home press landed between the focus check and the tap).
   Device input automation was stopped rather than risk tapping in another app.
+## Bug fix — Chelleh detail screen crash (owner-reported, «جزئیات»)
+
+**Report (owner):** «من وقتی روی "جزییات" میزنم اپ کرش میکنه و میفته بیرون» — tapping
+«جزئیات» on the Today screen's growth-habit card killed the app.
+
+**Root cause (confirmed from the on-device tombstone):** `ChellehDetailScreen` used an early return
+inside a @Composable lambda:
+
+```kotlin
+Column(...) {
+    if (habit == null || active == null) {
+        EmptyState(...)
+        return@Column            // ← the bug
+    }
+    ...
+}
+```
+
+`Column`'s content lambda is **inline**, so `return@Column` compiles to a return from the inline
+boundary that skips the compiler-inserted group-closing calls for the composition. The slot table is
+left half-open, and the next composition pass crashes in `SlotTableKt.key`:
+
+```
+java.lang.ArrayIndexOutOfBoundsException: length=0; index=-5
+    at androidx.compose.runtime.SlotTableKt.key(SlotTable.kt:3522)
+    ... ComposerImpl.endRoot -> doCompose
+```
+
+`ChellehDetailViewModel.refresh()` is async, so on the **first** composition `state` is the initial
+empty `UiState()` (habit = null) → the branch always ran on frame 1 → this crashed on **every** open,
+not intermittently.
+
+**Fix (`ui/screens/chelleh/ChellehDetailScreen.kt`):**
+1. Replaced the early return with a single well-formed chain — `if (!state.loaded) { /* nothing */ }
+   else if (habit == null || active == null) { EmptyState(...) } else { /* body, indented */ }`.
+   The full body now lives in a normal `else` block, so the group structure is stable across
+   recompositions.
+2. Added `UiState.loaded` (set `true` at the end of `refresh()`, including when the habit row is
+   missing) so the first frame does not flash a misleading "عادت چلهای پیدا نشد" before the data
+   lands — this also removes the janky pop the §13 rule warns about.
+3. A code comment documents the hazard so it is not reintroduced.
+
+**Bug-class scan:** `grep -RIn 'return@' app/src/main/java` — after the fix the only remaining
+occurrences are `return@LaunchedEffect` in `HamdarsNavApp.kt` (a coroutine lambda, **not** a
+composable lambda, therefore safe) plus the explanatory comment. No other instance of this pattern
+exists in the app.
+
+| Case | How tested | Result |
+|---|---|---|
+| Today → growth card «جزئیات» opens detail | fresh `uiautomator` dump → tap (272,1430) on the `جزئیات` node; PID before/after + `logcat` FATAL count | **PASS** — PID unchanged (21691), FATAL 0; detail renders `چله ۱ • تلاش ۱`, ring `روز ۲ از ۴۰`, `ثبت امروز`, all four bite rows. Screenshot `fix_chelleh_detail_ok.png` |
+| Re-open the same screen (2nd composition + navigate back in) | back to Today, tap «جزئیات» again | **PASS** — PID unchanged, FATAL 0, 20 nodes re-rendered |
+| Habits screen → growth row opens the same detail | More → «عادتها» → tap row (540,1340) | **PASS** — PID unchanged, FATAL 0, full detail UI |
+| State change on the fixed screen (recomposition) | tap «برگشت ثبت (همونروز) — R2» → «برداشته شد», buttons revert to unchecked; then «لقمه کوچک» → «ثبت شد ✔» | **PASS** — recomposition through the previously crashing path is clean; device state restored to a logged bite |
+| First-frame loading state | detail screen opens with `loaded=false` → renders only the back button (no wrong empty state, no crash) | **PASS** (observed during the taps above) |
+| Missing habit id (habit deleted / bad id) | code path only: `refresh()` sets `UiState(loaded = true)` → `EmptyState` branch | **PASS by inspection** — not driven on device (a habit cannot be deep-linked with a bad id without an intent filter); listed as needs-human-review if the owner wants a live check |
+| Regression: unit suite + build | `./gradlew :app:testDebugUnitTest :app:assembleDebug` | **PASS** — 53 tests, 0 failures; APK built (17.6 MB) |
+
+**Not tested / needs human review:** subjective feel of the loading frame (one frame at most on a
+local DB) and whether the empty-state wording for a habit with no active chelleh should instead offer
+a «شروع چله جدید» action.

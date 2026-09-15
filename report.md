@@ -417,6 +417,17 @@ adb shell dumpsys alarm | grep -i hamdars
 9. **Phase D UI screenshots missing** — the wizard/detail screens were exercised during the
    Phase D session but could not be re-captured in the final pass because the owner was using
    the phone. Recorded as needs-human-review rather than claimed as verified.
+10. **FIXED — «جزئیات» crashed the app (owner-reported).** `ChellehDetailScreen` used
+    `return@Column` — an early return inside an *inline* `@Composable` lambda — which skipped the
+    compiler-inserted group-closing calls, desynchronised Compose's slot table and threw
+    `ArrayIndexOutOfBoundsException` in `SlotTableKt.key` (`endRoot`). Because the view-model state
+    is empty on the first composition, this fired on **every** open of the detail screen.
+    Replaced with a single `if / else if / else` chain plus a new `UiState.loaded` flag (so the first
+    frame no longer flashes a misleading empty state). Verified on-device through **both** entry
+    points (Today growth card and Habits row) and through an undo → re-check-in recomposition.
+    Details and evidence: `TEST_REPORT.md` → "Bug fix — Chelleh detail screen crash". A bug-class
+    scan (`grep -RIn 'return@'`) confirms no other early return exists in any composable lambda.
+
 
 ---
 

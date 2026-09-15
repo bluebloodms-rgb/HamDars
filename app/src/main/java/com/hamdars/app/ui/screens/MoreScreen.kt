@@ -25,9 +25,9 @@ import com.hamdars.app.ui.theme.Spacing
  *
  * Onboarding replay (§16.2): «راهنما» re-opens the coach tours on demand.
  *
- * The hub scrolls: with the IP/status strip + bottom navigation consuming
- * height, a fixed Column clipped the last rows («درباره برنامه» / «راهنما»),
- * making «راهنما» unreachable on-device. Found by real-device UI dump.
+ * The hub scrolls: with the bottom navigation consuming height, a fixed Column
+ * clipped the last rows («درباره برنامه» / «راهنما»), making «راهنما»
+ * unreachable on-device. Found by real-device UI dump.
  */
 @Composable
 fun MoreScreen(

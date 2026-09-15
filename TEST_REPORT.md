@@ -284,6 +284,8 @@ hub), `WhatsNewSheet`. Gate: `LaunchGateDecider` → **CAROUSEL** for fresh inst
 | Onboarding gate + tour content rules | `ui.onboarding.OnboardingGateTest` — 6 tests (tour size 2–4, tab→tour mapping, every screen reachable, 5 slides, changelog length) | PASS (automated) |
 | No crashes across all Phase E flows | logcat FATAL scan = 0 hits (live pid) | PASS |
 | Full unit suite | `:app:testDebugUnitTest` — **53/53**, 0 failures | PASS (automated) |
+| Network IP strip removed (`ui/ip/` + call site + `INTERNET`/`ACCESS_NETWORK_STATE`) | grep source/manifest (0 hits) + 0 `INTERNET`/`ipwho` bytes in release APK + cold launch: no IP/country/VPN node on Today, nav-only strip, screenshot `pe_no_ip_strip.png`, 0 FATAL | PASS (manual-on-device) |
+| Dead `androidx.work:work-runtime-ktx` dependency removed | 0 source refs before removal; rebuilt → merged debug/release manifests contain **0** `ACCESS_NETWORK_STATE`/`INTERNET` lines (only POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED, SCHEDULE_EXACT_ALARM, USE_EXACT_ALARM, WAKE_LOCK, FOREGROUND_SERVICE*, dynamic-receiver); `dumpsys package` on device shows no network permission; 53/53 unit tests; cold start 826 ms; 0 FATAL | PASS (automated + manual-on-device) |
 | String audit after Phase E | `python3 tooling/audit_strings.py` → `total: 0`, exit 0 | PASS (automated) |
 
 ### Bugs found by on-device testing and fixed in Phase E

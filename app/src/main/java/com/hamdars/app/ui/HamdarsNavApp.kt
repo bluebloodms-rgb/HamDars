@@ -2,7 +2,6 @@ package com.hamdars.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -39,7 +38,6 @@ import com.hamdars.app.data.db.ChellehDao
 import com.hamdars.app.data.db.CourseDao
 import com.hamdars.app.data.db.HabitDao
 import com.hamdars.app.data.db.TaskDao
-import com.hamdars.app.ui.ip.IpStatusBar
 import com.hamdars.app.ui.onboarding.CoachMarksOverlay
 import com.hamdars.app.ui.onboarding.GuideScreen
 import com.hamdars.app.ui.onboarding.LaunchGate
@@ -133,23 +131,20 @@ fun HamdarsNavApp() {
 
     Scaffold(
         bottomBar = {
-            Column {
-                IpStatusBar()
-                NavigationBar {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = currentRoute == tab.route,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = tab.icon,
-                            label = { Text(tab.label) },
-                        )
-                    }
+            NavigationBar {
+                tabs.forEach { tab ->
+                    NavigationBarItem(
+                        selected = currentRoute == tab.route,
+                        onClick = {
+                            navController.navigate(tab.route) {
+                                popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = tab.icon,
+                        label = { Text(tab.label) },
+                    )
                 }
             }
         },

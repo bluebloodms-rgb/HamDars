@@ -146,15 +146,17 @@ Google Maven is unreachable, so Aliyun mirrors are configured in
   changelog once per version. 6 gate/tour unit tests; every path driven on-device.
   Details + the four bugs found on-device: `TEST_REPORT.md` §Phase E.
 
-### Known deviations from the PRD (owner decision needed)
-- **`ui/ip/IpStatusBar.kt` (+ `IpStatusViewModel.kt`)** shows the current public IP / country
-  above the bottom navigation, which requires `INTERNET` + `ACCESS_NETWORK_STATE` and calls
-  `https://ipwho.is/`. PRD §0 says the app is **100% offline** with no permissions beyond
-  notifications, alarms, boot-receiver and backup file access. The feature was committed with
-  Phase D (it arrived with local edits) and is intentionally left in place rather than deleted;
-  it is not part of any PRD requirement. To go back to a strictly offline app: drop
-  `ui/ip/`, its `IpStatusBar()` call in `HamdarsNavApp.kt`, and the two permissions in
-  `AndroidManifest.xml`.
+- **Correction — `ui/ip` network strip removed:** an unrequested IP/country strip (calling
+  `https://ipwho.is/`) slipped into the Phase D commit, violating PRD §0 (100% offline, no
+  `INTERNET` permission). Fully removed: the whole `ui/ip/` package, its call site in
+  `HamdarsNavApp.kt`, both manifest permissions, and its ProGuard keep-rule. Verified absent
+  from source, manifest and both APKs. See `TEST_REPORT.md` §Phase E and `report.md` §11.6.
+- **Correction — dead `androidx.work` dependency removed:** `work-runtime-ktx:2.9.0` was
+  declared "for reminders rescheduling" but had **zero** references in `app/src`. It was the
+  dependency that merged `ACCESS_NETWORK_STATE` into the manifest and added an
+  `androidx.startup` `InitializationProvider` to every cold start. All scheduling actually
+  uses `AlarmManager` + `ReminderScheduler`/`BootReceiver`. Removing it leaves the merged
+  manifest with only notification / alarm / boot / FGS / wake-lock permissions.
 
 ## Persian UI terminology (§14.6 — single source of truth)
 | Persian | Meaning | Notes |

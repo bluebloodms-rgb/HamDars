@@ -95,8 +95,10 @@ dependencies {
     // JSON for backup/export (M6)
     implementation("com.google.code.gson:gson:2.10.1")
 
-    // WorkManager (reminders rescheduling)
-    implementation("androidx.work:work-runtime-ktx:2.9.0")
+    // NOTE: WorkManager is intentionally NOT used. All scheduling goes through
+    // AlarmManager + broadcast receivers (ReminderScheduler / BootReceiver), which keeps
+    // the app fully offline: work-runtime would merge ACCESS_NETWORK_STATE into the
+    // manifest and add an androidx.startup InitializationProvider on every cold start.
 
     // Tests
     testImplementation("junit:junit:4.13.2")

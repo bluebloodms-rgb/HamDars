@@ -402,10 +402,13 @@ adb shell dumpsys alarm | grep -i hamdars
    **Android 16**.
 5. **Growth habits vs weekly report:** Chelleh growth habits are excluded from the weekly
    adherence % (the Addendum does not specify) — confirm with the owner.
-6. **`ui/ip` IP/status strip is a PRD §0 deviation** — it needs `INTERNET` +
-   `ACCESS_NETWORK_STATE` and calls `https://ipwho.is/`, while §0 requires a 100% offline app
-   with no permissions beyond notifications/alarms/boot/backup files. Left in place (it came
-   with local edits) and documented in README → "Known deviations from the PRD".
+6. ~~`ui/ip` IP/status strip is a PRD §0 deviation~~ — **removed**: the whole
+   `ui/ip/` package, its call site, and the `INTERNET` + `ACCESS_NETWORK_STATE`
+   permissions were deleted and verified absent from the source and the manifest.
+   **Plus:** the unused `androidx.work:work-runtime-ktx` dependency (0 source references,
+   declared "for reminders rescheduling") was also removed — it was the library that merged
+   `ACCESS_NETWORK_STATE` and attached an `androidx.startup` `InitializationProvider` to
+   cold start. Scheduling is AlarmManager-only.
 7. **Coach marks are centered cards, not spotlight cutouts** — anchor ids are carried in the
    tour data so real highlights can be added later without touching callers.
 8. **Garbage test data in the device DB** — one Chelleh habit is named `لنذخ`, created during
@@ -421,10 +424,10 @@ adb shell dumpsys alarm | grep -i hamdars
 
 1. **Nothing required by the PRD/Addenda is outstanding.** All milestones and phases
    are implemented, on-device verified, tested (53/53), and committed.
-2. **Owner decisions pending (from §11):** (a) keep or remove the `ui/ip` network IP
-   strip (PRD §0 deviation, see §11.6); (b) confirm Chelleh habits stay out of the weekly
-   adherence %; (c) approve the `adb reboot` boot-receiver test on the daily-driver phone;
-   (d) final human review of font/RTL polish, carousel copy, and coach-mark card style.
+2. **Owner decisions pending (from §11):** (a) confirm Chelleh habits stay out of the
+   weekly adherence %; (b) approve the `adb reboot` boot-receiver test on the daily-driver
+   phone; (c) final human review of font/RTL polish, carousel copy, and coach-mark card
+   style.
 3. **Optional / not required:** true spotlight coach marks (anchors already in place),
    instrumented Compose tests for Persian-text flows (§12.3a), Phase-2 hooks that already
    exist (`TaskService.createTask` for an NLU parser, `AppClock` everywhere), and tagging

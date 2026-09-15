@@ -1,196 +1,227 @@
-# HamDars (هم‌درس) — Personal Student Planner for Android
+# HamDars — هم‌درس 📚
 
-A 100% offline, single-user planner for a bioelectric-engineering student in Iran.
-Persian RTL UI, Jalali (Shamsi) calendar, weekly timetable, task management with
-deadline reminders, a deterministic auto-planner, Pomodoro timer, weekly reports,
-and JSON backup/restore.
+**A fully offline, single-user student planner for Android — built in Persian, for a Persian university life.**
+
+HamDars (هم‌درس, *"study buddy"*) is a personal planner designed around the real
+rhythm of an Iranian student's week: Saturday-first weeks, Jalali (Shamsi) dates,
+24-hour times, Persian digits — and a deterministic auto-planner that carves
+study blocks out of the gaps between your classes and daily commitments.
+
+> 🇮🇷 UI is 100% Persian (RTL). Code, comments and this README are English.
+
+---
+
+## Screenshots
+
+| Today (امروز) | Timetable (برنامه هفتگی) | Tasks (تسک‌ها) |
+|:---:|:---:|:---:|
+| ![Today](test-evidence/m5_today_real.png) | ![Timetable](test-evidence/m1_weekly_grid_1.png) | ![Tasks](test-evidence/m6_tasks_real.png) |
+
+| Auto-plan | Pomodoro | Weekly report | Dark mode |
+|:---:|:---:|:---:|:---:|
+| ![Plan](test-evidence/m5_chunk_actions.png) | ![Pomodoro](test-evidence/m6_pomo_running.png) | ![Report](test-evidence/m4_report.png) | ![Dark](test-evidence/m6_dark_today.png) |
+
+*(All screenshots are real captures from a physical Samsung Galaxy A54 via `adb`,
+also used as regression evidence — see `test-evidence/` and `TEST_REPORT.md`.)*
+
+---
+
+## Why it's different
+
+- **🎲 Deterministic auto-planner, zero AI.** Splits tasks into 50-minute chunks,
+  places them into free gaps between classes + fixed commitments, respects
+  deadlines, an 80%-capacity buffer per day, and never stacks more than 2 chunks
+  of the same task back-to-back. Everything it suggests stays editable:
+  pin, move, resize, skip.
+- **⏳ Jalali-native, not Jalali-translated.** The whole domain works in the
+  Iranian calendar (Saturday = day 0, Friday = weekend); Gregorian never leaks
+  into the UI.
+- **🔌 100% offline.** No accounts, no server, no analytics, **no `INTERNET`
+  permission** — verified in the merged manifest and both APKs. The only
+  permissions are notifications, exact alarms, boot-completed and a foreground
+  service for the timer.
+- **🧪 Tested like it matters.** 53 JVM unit tests + a mandatory on-device test
+  loop via ADB with a debug-only fake clock (`SET_FAKE_NOW`), so deadlines,
+  overdue badges and reminder offsets are verified *without* touching the
+  system clock.
+
+## Feature tour
+
+- **Today** — Jalali header, merged day timeline (classes + personal blocks +
+  planned chunks), deadline countdown card («۳ روز مونده» / «امروز!» / red for
+  overdue), habit checklist, one-tap plan generation.
+- **Timetable** — weekly grid, course-colored blocks, distinct lab styling,
+  overlap detection with a non-blocking warning, tap to edit / long-press to delete.
+- **Tasks** — overdue-first sorting, course/type/status filter chips, priority
+  indicators, Jalali date-time picker, inline Persian validation.
+- **Pomodoro** — foreground service with an ongoing countdown notification,
+  survives app kill; each completed work session logs study minutes that feed
+  the weekly report.
+- **Weekly report** — study minutes per course, tasks completed/created/missed,
+  habit adherence % and streaks. Simple, no vanity metrics.
+- **Chelleh (چله)** — a 40-day *growth habit* engine: tiny daily «لقمه» (bites),
+  quantity-based progress, quotas (≤7 special, ≤1 emergency per chelleh),
+  missed-day reset with a grace window until noon, completion bonuses (the last
+  +5 minutes auto-prefill), and a graduation cap when the target is reached.
+- **Backup & restore** — full-DB JSON export (to Downloads + share sheet),
+  schema-validated import with a preview summary, automatic safety export
+  before any restore, and transactional replacement (abort = zero partial writes).
+- **Onboarding** — welcome carousel, per-screen coach tours (replayable from
+  More), and a "what's new" changelog sheet on upgrades.
+- **Design system v2** — Material 3 with a single seed color (`#2D6A4F`),
+  strict tokens (spacing 4–48, radius 12/16/28, Vazirmatn type scale),
+  light + dark tonal schemes, and motion that respects the system
+  "remove animations" accessibility setting.
+
+---
 
 ## Tech stack
 
-| Concern | Choice |
+| | |
 |---|---|
-| Platform | Android, minSdk 26, targetSdk 34 |
-| UI | Kotlin + Jetpack Compose (Material 3), full RTL, Vazirmatn font (OFL) |
-| DI | Hilt 2.50 |
-| Database | Room (SQLite), schema exported to `app/schemas/` |
-| Time | `AppClock` abstraction — **no class calls system time directly** (see §Time testing) |
-| Build | Gradle 8.5 wrapper, AGP 8.2.2, Kotlin 1.9.22 |
+| Language / UI | Kotlin, Jetpack Compose (Material 3), RTL-first |
+| Min / target SDK | 26 (Android 8.0) / 34 |
+| Database | Room (SQLite), schema versioned + exported JSON schemas, non-destructive migrations |
+| DI | Hilt |
+| Scheduling | `AlarmManager` (exact) + `WorkManager`-free — boot receiver re-arms everything |
+| Notifications | 4 channels: deadlines, classes, pomodoro timer, daily summary |
+| Calendar | Standard *jalaali* conversion, own lightweight implementation |
+| Font | [Vazirmatn](https://github.com/rastikerdar/vazirmatn) (OFL) |
+| Backup format | JSON (`version: 2`, with transparent v1 import) |
 
 ## Architecture
 
-Single `:app` module, layered:
-
 ```
-com.hamdars.app
-├── core/            # Pure-Kotlin, UI-free logic (unit-testable)
-│   ├── format/      # PersianDigits — digit conversion & 24h time formatting
-│   ├── model/       # Shared enums (TaskType, PlanSource, ...)
-│   └── time/        # AppClock abstraction + JalaliDate (jalaali-js port)
-├── data/db/         # Room entities + DAOs (one file per aggregate)
-├── di/              # Hilt modules
-├── service/         # Application services (TaskService, later: PlannerService,
-│                    #   ReminderScheduler, PomodoroService, BackupService)
-├── ui/
-│   ├── screens/     # One file per screen (+ shared EmptyState)
-│   ├── theme/       # Colors, dark/light theme, Vazirmatn typography
-│   └── HamdarsNavApp.kt  # 4-tab bottom navigation shell
-└── debug/           # (debug builds only) FakeClockReceiver
+app/src/main/java/com/hamdars/app/
+├── core/            # Pure Kotlin, no Android deps — fully unit-testable
+│   ├── model/       #   enums & domain models
+│   ├── time/        #   AppClock abstraction (the ONLY source of "now")
+│   ├── jalali/      #   Jalali calendar conversion & formatting
+│   ├── format/      #   Persian digits, countdown text, motion scaling
+│   ├── plan/        #   AutoPlanner — the deterministic scheduling algorithm
+│   ├── pomodoro/    #   PomodoroEngine — pure state machine
+│   ├── report/      #   WeeklyReportBuilder
+│   └── chelleh/     #   ChellehEngine — 40-day growth-habit rules
+├── data/
+│   ├── db/          # Room entities, DAOs, migrations (v1→v2→v3)
+│   ├── repo/        # Repositories (settings, etc.)
+│   └── onboarding/  # Onboarding state store
+├── service/         # App-facing orchestration (TaskService, PlanService,
+│                    #   ReminderScheduler, PomodoroService/Controller,
+│                    #   ChellehService, BackupService)
+├── receiver/        # ReminderReceiver + BootReceiver (survive reboot)
+├── ui/              # Compose screens, ui/kit form components, theme tokens
+└── di/              # Hilt modules
+app/src/debug/       # Debug-only broadcast receivers (fake clock, theme,
+                     #   restore, pomodoro, onboarding) — absent from release
 ```
 
-**Data flow:** UI (Compose) → ViewModel (Hilt-injected) → DAO / Service → Room.
-All list data flows through Room `Flow`s, so screens update automatically.
+**Design rules worth stealing:**
 
-## Database schema (v1)
+1. **`AppClock` is the single source of `now()`.** No class touches the system
+   clock directly — that's what makes time-dependent behavior testable.
+2. **Business rules live in `core/`** as pure Kotlin (planner, pomodoro,
+   chelleh, reports). Services only orchestrate DB I/O; UI only renders state.
+3. **Task creation goes through `TaskService.createTask(TaskDraft)`** — a
+   deliberate seam so an on-device NLU parser (Persian quick-add) can be
+   plugged in later without touching any UI.
+4. **All scheduling flows through `ReminderScheduler`**; the boot receiver
+   simply re-runs it, so reminders survive reboots by construction.
 
-| Table | Key columns | Notes |
+## Database schema (v3)
+
+| Table | Purpose | Key columns |
 |---|---|---|
-| `courses` | name, professor, color(hex), credits, notes | |
-| `sessions` | courseId FK→courses CASCADE, dayOfWeek **0=Sat..6=Fri**, startMinute/endMinute (from midnight), type(LECTURE/LAB/TUTORIAL) | |
-| `tasks` | title, type, courseId FK nullable, dueAt (ISO), priority, estimateMinutes, status, createdAt, completedAt | indexed on dueAt/status |
-| `fixed_blocks` | name, dayMask (bit i = day i, 0=Sat), startMinute, endMinute, kind(SLEEP/MEAL/COMMUTE/OTHER) | recurring commitments |
-| `habits` | name, targetPerWeek | |
-| `habit_checks` | habitId FK CASCADE, date (ISO) | |
-| `plan_chunks` | date, startMinute, durationMinutes, taskId FK SET_NULL, source(AUTO/MANUAL), pinned, status, atRisk | planner output |
-| `study_logs` | date, courseId?, taskId?, minutes, source(POMODORO/MANUAL) | |
-| `settings` | single row (id=1): dayStart/dayEnd, pomodoro durations, reminder offsets, persianDigits, semester dates | |
+| `courses` | Subjects | name, professor, color, credits, notes |
+| `sessions` | Weekly class meetings | courseId†, dayOfWeek (0=Sat), start/endMinute, location, type |
+| `tasks` | Deadlines | title, type, courseId, dueAt, priority, estimateMinutes, status, completedAt |
+| `fixed_blocks` | Recurring personal commitments | name, dayMask, start/endMinute, kind |
+| `habits` / `habit_checks` | Simple daily habits + check-offs | targetPerWeek / (habitId, date) |
+| `plan_chunks` | Scheduled work blocks | date, startMinute, duration, taskId, source (AUTO/MANUAL), pinned, status |
+| `study_logs` | Pomodoro/manual study minutes | date, courseId, taskId, minutes, source |
+| `settings` | Single-row app config | dayStart/End, pomodoro lengths, reminder offsets, persianDigits, semester dates |
+| `growth_habits` | Chelleh habits | name, unit, startValue, targetValue, stepValue, direction, targetPerDay |
+| `chellehs` | 40-day journeys | habitId, startDate, status, currentStep, counters (special/emergency) |
+| `daily_bites` | One bite per habit per day | habitId, date, delta, kind, valueAfter |
 
-All dates/times are stored as ISO strings or minutes-from-midnight ints — the
-data layer is locale-agnostic; only the UI formats to Persian/Jalali.
+† `ON DELETE CASCADE`. Migrations `1→2→3` are non-destructive and the JSON
+schemas are exported to `app/schemas/` for diffing.
 
-## Time & clock testing (critical)
-
-Everything time-dependent goes through `AppClock`. Debug builds include a
-receiver to override "now" — release builds never contain it:
-
-```bash
-adb shell am broadcast -n com.hamdars.app/.debug.FakeClockReceiver \
-    -a com.hamdars.app.SET_FAKE_NOW --es iso "2025-09-21T08:00"
-adb shell am broadcast -n com.hamdars.app/.debug.FakeClockReceiver \
-    -a com.hamdars.app.CLEAR_FAKE_NOW
-```
-
-Note: the receiver must be addressed **explicitly** (`-n ...`) because implicit
-broadcasts to manifest receivers are blocked since API 26.
-
-## How to build & test
+## Build & install
 
 ```bash
-./gradlew assembleDebug                      # APK at app/build/outputs/apk/debug/
-./gradlew testDebugUnitTest                  # JVM unit tests (Jalali conversion etc.)
+./gradlew :app:assembleDebug     # debug APK (includes debug receivers)
+./gradlew :app:assembleRelease   # minified release (R8), debug-signed for testing
+./gradlew :app:testDebugUnitTest # 53 JVM unit tests
+
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell pm grant com.hamdars.app android.permission.POST_NOTIFICATIONS
+adb shell appops set com.hamdars.app android:exact_alarm allow
 ```
 
-Toolchain notes for this machine: JDK 17 is vendored in `tooling/` and wired via
-`org.gradle.java.home`; the Android SDK lives at `~/android-sdk` (`local.properties`);
-Google Maven is unreachable, so Aliyun mirrors are configured in
-`settings.gradle.kts` (same setup as the user's other projects).
+First launch shows friendly empty states everywhere — no crash, no blank screens.
 
-## Adding a new feature
+## Testing methodology
 
-1. **Schema change:** edit/add entity in `data/db/`, bump `HamdarsDatabase.version`,
-   add a Migration (schemas are exported to `app/schemas/`), add DAO methods.
-2. **Logic:** keep it pure-Kotlin in `core/` where possible (injected `AppClock`,
-   no Android imports) so it stays unit-testable.
-3. **Screen:** create `ui/screens/XxxScreen.kt` + ViewModel, add a route in
-   `HamdarsNavApp.kt`, and always include a Persian `EmptyState(...)` for empty data.
-4. **Task creation:** always go through `TaskService.createTask(TaskDraft)` — this
-   is the hook where a Phase-2 NLU parser (on-device LLM or local Ollama) will plug in.
+The project follows a strict **"nothing works until it ran on a device"** loop
+(see `TEST_REPORT.md` for the full per-milestone matrix, and `test-evidence/`
+for 76 screenshots).
 
-## Roadmap (milestones)
+- **Unit tests:** planner gap/buffer/pin rules, pomodoro engine, chelleh rules
+  (incl. §17.5 scenarios), report builder, Jalali conversion, countdown text,
+  motion scaling — all with a fake `AppClock`.
+- **On-device (ADB):** every flow driven with `uiautomator` dumps → computed tap
+  coordinates (RTL layouts shift!), crash scans via `logcat --pid`, DB asserts
+  via `run-as` + pulled SQLite (WAL-aware), alarm/notification inspection via
+  `dumpsys`.
+- **Time-dependent tests** use the debug-only clock override instead of
+  changing the system time (device is not rooted):
 
-1. ✅ Data layer + app shell
-2. ✅ Timetable & courses/sessions CRUD
-3. ✅ Tasks CRUD + deadline reminders + boot receiver
-4. ✅ Today timeline, habits, class reminders, daily summary
-5. ✅ Deterministic auto-planner
-6. ✅ Pomodoro (foreground service), weekly report, backup/restore
+```bash
+# Debug builds only — release ignores these entirely
+adb shell am broadcast -a com.hamdars.app.SET_FAKE_NOW --es iso "2026-09-15T08:00"
+adb shell am broadcast -a com.hamdars.app.CLEAR_FAKE_NOW
+adb shell am broadcast -n com.hamdars.app/.debug.ThemeDebugReceiver -a com.hamdars.app.SET_THEME --es scheme dark
+```
 
-### Addendum v2 (§13-§17) status
-- **Phase A — Performance (§13): ✅ done.** Perceived jank was the debug build;
-  release (R8) holds 60fps (0.00% janky scroll, cold start 699ms). Today is a
-  keyed LazyColumn; decorative tab crossfade removed; `core/format/Motion.kt`
-  maps durations through the system animator scale (accessibility-safe).
-  Numbers + residual issues: `TEST_REPORT.md` §Phase A.
-- **Phase B — De-clutter & strings (§14): ✅ done.** Shared `ui/kit/FormKit.kt`
-  (bottom-sheet forms, chips, steppers, «گزینه‌های بیشتر», inline validation +
-  autofocus). Task/Session/Course/FixedBlock → bottom sheet; Habit stays a
-  dialog (≤2 fields) with a stepper. `tooling/audit_strings.py` = 0 Arabic
-  leaks; «تأیید» normalized to «تایید». Terminology table below.
-- **Phase C — Design system v2 (§15): ✅ done.** Single-source design tokens
-  (`ui/theme/DesignTokens.kt`): `Spacing` (4–48), `Radius` (12/16/28), `TypeScale`
-  (Vazirmatn 400–700, line-height 1.6), `Elevation` 0–3, unified `Status` colors
-  and a single `Brand.Seed` (student green #2D6A4F). `Theme.kt` derives the full
-  M3 tonal light+dark role palettes from that seed and builds the typography on
-  the type tokens. Shared components migrated on to tokens: More screen
-  re-grouped into sections («درس‌ها و برنامه» / «تسک‌ها و گزارش» / «تنظیمات» /
-  «درباره»), EmptyState upgraded to a brand-palette flat illustration (§15.5).
-  Motion uses the system animator scale (`Motion.scaled`, §13.3/§15.3);
-  tab switches stay instant per the §13.3 rule (drop any animation that cannot
-  hold 60fps — verified, see TEST_REPORT). Launcher icon already flat/geometric
-  on the brand seed. Light+dark on-device screenshots: `test-evidence/phaseC_*`.
-  Numbers + residual: `TEST_REPORT.md` §Phase C.
-- **Phase D — Chelleh 40-day engine (§17): ✅ done.** Room bumped to **v3** with
-  non-destructive `MIGRATION_1_2` + `MIGRATION_2_3` (exported `1.json`/`2.json`/`3.json`)
-  adding `growth_habits` / `chellehs` / `daily_bites`. Pure, clock-injected engine in
-  `core/chelleh/ChellehEngine.kt` (rules R1–R10: quotas SPECIAL ≤ 7 & EMERGENCY ≤ 1,
-  12:00 grace backfill as SMALL only, missed-day reset, 40-day completion with next-chelleh
-  prefill, graduation capping at `finalValue`), DB orchestration in
-  `service/ChellehService.kt`, wizard + detail screens, Today growth row, `CHANNEL_CHELLEH`
-  nudge notification, backup format v2 with v1 import. 17 engine/wizard unit tests;
-  nudge + suppression verified on-device through the fake clock. Details: `TEST_REPORT.md` §Phase D.
-- **Phase E — Onboarding & guidance (§16): ✅ done.** `data/onboarding/OnboardingStore.kt`
-  (Hilt-injected durable one-shot flags) + `ui/onboarding/`: 5-slide `WelcomeCarousel` with flat-drawn art,
-  per-screen `CoachMarksOverlay` / `CoachGate` (2–4 Persian tips each, «رد کردن» → «بعدی» →
-  «فهمیدم»), a `GuideScreen` replay hub, and the `WhatsNewSheet` upgrade changelog.
-  `LaunchGateDecider` sends fresh installs to the carousel and existing installs to the
-  changelog once per version. 6 gate/tour unit tests; every path driven on-device.
-  Details + the four bugs found on-device: `TEST_REPORT.md` §Phase E.
+- **Backup round-trip** was verified byte-level: export → `pm clear` → restore
+  → SQLite diff identical.
 
-- **Correction — `ui/ip` network strip removed:** an unrequested IP/country strip (calling
-  `https://ipwho.is/`) slipped into the Phase D commit, violating PRD §0 (100% offline, no
-  `INTERNET` permission). Fully removed: the whole `ui/ip/` package, its call site in
-  `HamdarsNavApp.kt`, both manifest permissions, and its ProGuard keep-rule. Verified absent
-  from source, manifest and both APKs. See `TEST_REPORT.md` §Phase E and `report.md` §11.6.
-- **Correction — dead `androidx.work` dependency removed:** `work-runtime-ktx:2.9.0` was
-  declared "for reminders rescheduling" but had **zero** references in `app/src`. It was the
-  dependency that merged `ACCESS_NETWORK_STATE` into the manifest and added an
-  `androidx.startup` `InitializationProvider` to every cold start. All scheduling actually
-  uses `AlarmManager` + `ReminderScheduler`/`BootReceiver`. Removing it leaves the merged
-  manifest with only notification / alarm / boot / FGS / wake-lock permissions.
+## Persian UI terminology (single source of truth)
 
-## Persian UI terminology (§14.6 — single source of truth)
-| Persian | Meaning | Notes |
+| Persian | Meaning | Never use |
 |---|---|---|
-| ذخیره | Save (primary button) | never «حفظ» |
-| انصراف | Cancel (secondary button) | never «إلغاء» |
-| حذف | Delete | destructive only, via ConfirmDialog |
-| ویرایش | Edit | |
-| افزودن | Add (Create) | action verb on new items |
-| بعدی / قبلی | Next / Previous | wizards (Phase D/E) |
-| رد کردن | Skip (pomodoro, coach-marks) | |
-| تایید | Confirm | normalized (no hamza أ) |
-| بازگشت | Back | |
-| گزینه‌های بیشتر | More options (progressive disclosure) | |
-| نیم‌فاصله (ZWNJ) in می‌/نمی/بی compounds | | «می‌خواهم» not «میخواهم» |
-Digits: Persian by default (setting «ارقام فارسی»); times zero-padded ۰۷:۰۰
+| ذخیره | Save | حفظ (Arabic) |
+| انصراف | Cancel | إلغاء (Arabic) |
+| حذف / ویرایش / افزودن | Delete / Edit / Add | — |
+| بعدی / قبلی / رد کردن | Next / Previous / Skip | — |
+| لقمه | One daily bite of a Chelleh | — |
 
-All milestones complete and verified on device (Samsung Galaxy A54,
-SM-A546E, Android 16) — see `TEST_REPORT.md` and `test-evidence/`.
-Debug build also ships harness receivers for on-device testing:
-`SET_FAKE_NOW` / `CLEAR_FAKE_NOW` (fake clock), `SET_POMO_DEBUG` /
-`CLEAR_POMO_DEBUG` (short pomodoro durations), `DEBUG_RESTORE` (scripted
-restore), `SET_THEME` (force dark/light), and `RESET_ONBOARDING` /
-`RESET_CHANGELOG` / `RESET_CAROUSEL` / `RESET_COACH` (re-arm the one-shot §16
-gates without wiping the DB) — all debug-builds only.
+A scripted audit (`tooling/audit_strings.py`) enforces Persian characters
+(ی/ک, ZWNJ), rejects Arabic look-alikes (ي ك إ أ), and runs in CI-able mode.
 
-Targeted debug broadcasts used for verification:
+## Status
 
-```
-adb shell am broadcast -n com.hamdars.app/.debug.FakeClockReceiver      -a com.hamdars.app.SET_FAKE_NOW --es iso "2026-09-15T08:00"
-adb shell am broadcast -n com.hamdars.app/.debug.OnboardingDebugReceiver -a com.hamdars.app.RESET_CHANGELOG
-adb shell am broadcast -n com.hamdars.app/.debug.ThemeDebugReceiver      -a com.hamdars.app.SET_THEME --es "scheme dark"
-```
+- [x] M1 — data layer + app shell
+- [x] M2 — timetable & courses
+- [x] M3 — tasks & reminders
+- [x] M4 — Today screen & notifications
+- [x] M5 — auto-planner
+- [x] M6 — pomodoro, reports, backup
+- [x] Addendum v2: performance (release-build profiling), form de-clutter +
+      string audit, Material 3 design tokens, Chelleh engine, onboarding
+- [ ] *Deliberately deferred (Phase 2 hooks exist):* on-device LLM task entry
+      via `TaskService.createTask(TaskDraft)`, optional Ollama-over-Wi-Fi backend,
+      home-screen widget, multi-semester / sync (out of scope by design)
 
-## License
+## License & credits
 
-App code: private, single user. Vazirmatn font: SIL OFL 1.1.
+- App code: personal project, all rights reserved by the owner.
+- [Vazirmatn font](https://github.com/rastikerdar/vazirmatn) — SIL Open Font License.
+- Jalali conversion follows the well-known *jalaali* algorithm.
+
+---
+
+<div align="center">
+<sub>Built with ❤️ for one specific student — but the architecture welcomes you.</sub>
+</div>

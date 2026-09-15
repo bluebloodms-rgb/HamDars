@@ -129,6 +129,32 @@ Google Maven is unreachable, so Aliyun mirrors are configured in
   hold 60fps — verified, see TEST_REPORT). Launcher icon already flat/geometric
   on the brand seed. Light+dark on-device screenshots: `test-evidence/phaseC_*`.
   Numbers + residual: `TEST_REPORT.md` §Phase C.
+- **Phase D — Chelleh 40-day engine (§17): ✅ done.** Room bumped to **v3** with
+  non-destructive `MIGRATION_1_2` + `MIGRATION_2_3` (exported `1.json`/`2.json`/`3.json`)
+  adding `growth_habits` / `chellehs` / `daily_bites`. Pure, clock-injected engine in
+  `core/chelleh/ChellehEngine.kt` (rules R1–R10: quotas SPECIAL ≤ 7 & EMERGENCY ≤ 1,
+  12:00 grace backfill as SMALL only, missed-day reset, 40-day completion with next-chelleh
+  prefill, graduation capping at `finalValue`), DB orchestration in
+  `service/ChellehService.kt`, wizard + detail screens, Today growth row, `CHANNEL_CHELLEH`
+  nudge notification, backup format v2 with v1 import. 17 engine/wizard unit tests;
+  nudge + suppression verified on-device through the fake clock. Details: `TEST_REPORT.md` §Phase D.
+- **Phase E — Onboarding & guidance (§16): ✅ done.** `data/onboarding/OnboardingStore.kt`
+  (Hilt-injected durable one-shot flags) + `ui/onboarding/`: 5-slide `WelcomeCarousel` with flat-drawn art,
+  per-screen `CoachMarksOverlay` / `CoachGate` (2–4 Persian tips each, «رد کردن» → «بعدی» →
+  «فهمیدم»), a `GuideScreen` replay hub, and the `WhatsNewSheet` upgrade changelog.
+  `LaunchGateDecider` sends fresh installs to the carousel and existing installs to the
+  changelog once per version. 6 gate/tour unit tests; every path driven on-device.
+  Details + the four bugs found on-device: `TEST_REPORT.md` §Phase E.
+
+### Known deviations from the PRD (owner decision needed)
+- **`ui/ip/IpStatusBar.kt` (+ `IpStatusViewModel.kt`)** shows the current public IP / country
+  above the bottom navigation, which requires `INTERNET` + `ACCESS_NETWORK_STATE` and calls
+  `https://ipwho.is/`. PRD §0 says the app is **100% offline** with no permissions beyond
+  notifications, alarms, boot-receiver and backup file access. The feature was committed with
+  Phase D (it arrived with local edits) and is intentionally left in place rather than deleted;
+  it is not part of any PRD requirement. To go back to a strictly offline app: drop
+  `ui/ip/`, its `IpStatusBar()` call in `HamdarsNavApp.kt`, and the two permissions in
+  `AndroidManifest.xml`.
 
 ## Persian UI terminology (§14.6 — single source of truth)
 | Persian | Meaning | Notes |
@@ -151,7 +177,17 @@ SM-A546E, Android 16) — see `TEST_REPORT.md` and `test-evidence/`.
 Debug build also ships harness receivers for on-device testing:
 `SET_FAKE_NOW` / `CLEAR_FAKE_NOW` (fake clock), `SET_POMO_DEBUG` /
 `CLEAR_POMO_DEBUG` (short pomodoro durations), `DEBUG_RESTORE` (scripted
-restore), `SET_THEME` (force dark/light) — all debug-builds only.
+restore), `SET_THEME` (force dark/light), and `RESET_ONBOARDING` /
+`RESET_CHANGELOG` / `RESET_CAROUSEL` / `RESET_COACH` (re-arm the one-shot §16
+gates without wiping the DB) — all debug-builds only.
+
+Targeted debug broadcasts used for verification:
+
+```
+adb shell am broadcast -n com.hamdars.app/.debug.FakeClockReceiver      -a com.hamdars.app.SET_FAKE_NOW --es iso "2026-09-15T08:00"
+adb shell am broadcast -n com.hamdars.app/.debug.OnboardingDebugReceiver -a com.hamdars.app.RESET_CHANGELOG
+adb shell am broadcast -n com.hamdars.app/.debug.ThemeDebugReceiver      -a com.hamdars.app.SET_THEME --es "scheme dark"
+```
 
 ## License
 

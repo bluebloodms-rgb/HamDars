@@ -33,5 +33,15 @@
                 <action android:name="com.hamdars.app.SET_THEME" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name="com.hamdars.app.debug.OnboardingDebugReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.hamdars.app.RESET_ONBOARDING" />
+                <action android:name="com.hamdars.app.RESET_CHANGELOG" />
+                <action android:name="com.hamdars.app.RESET_CAROUSEL" />
+                <action android:name="com.hamdars.app.RESET_COACH" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

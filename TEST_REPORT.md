@@ -219,3 +219,98 @@ Evidence: `test-evidence/phaseC_more_light.png`, `phaseC_more_dark.png`, `phaseC
 Both themes verified rendering on-device. Per-case text-foreground vs surface/background
 AA contrast is captured in the screenshots; subjective final judgment → needs-human-review
 per §12.6.
+## Addendum v2 — Phase D: Chelleh 40-day growth engine (§17)
+
+**Schema v3.** `MIGRATION_1_2` + `MIGRATION_2_3` (`data/db/Migrations.kt`) add the three
+growth tables; exported schemas `1.json` / `2.json` / `3.json` are committed. Pure engine:
+`core/chelleh/ChellehEngine.kt` (no globals — every date/time comes from the injected
+`AppClock`); DB orchestration: `service/ChellehService.kt`; UI: `ChellehWizardScreen` +
+`ChellehDetailScreen` + the Today growth row; notification channel `CHANNEL_CHELLEH`
+(«عادت‌های چله‌ای»); backup format v2 with v1 import.
+
+Engine rules are covered by `core.chelleh.ChellehEngineTest` — **17 tests, 0 failures**:
+
+| Rule (§17.5) | Test cases | Result |
+|---|---|---|
+| R2 — future check-in rejected | `future check-in is always rejected - R2` | PASS (automated) |
+| R3 — quotas (2nd EMERGENCY, 8th SPECIAL blocked) | `second EMERGENCY is blocked - R3`, `eighth SPECIAL is blocked - R3` | PASS (automated) |
+| R4 — a missed day breaks the chelleh | `missed day in chelleh 3 fails with first missed date - R4` | PASS (automated) |
+| R5 — grace window (until 12:00, SMALL only) | `grace open - yesterday unchecked is NOT yet a failure`, `grace backfill at 11_59 is allowed as SMALL only`, `grace after 12_00 is rejected - R5`, `grace disabled rejects yesterday even before noon` | PASS (automated) |
+| R6 — 40 days completes + next-chelleh prefill | `40 checked days completes with correct next-chelleh prefill - R6`, `39 checked days stays Healthy` | PASS (automated) |
+| R7 — graduation cap at `finalValue` | `graduation capping - small 55 final 60 caps next at 60 - R7` | PASS (automated) |
+| Arithmetic | `dayNumber is date minus start plus one`, `fractional values round-trip through roundHalf` | PASS (automated) |
+| Wizard validation | `wizard rejects non-positive values`, `wizard rejects future start date`, `wizard rejects wrong ordering`, `wizard accepts a valid past-dated form` | PASS (automated) |
+
+On-device rows:
+
+| Case | Method | Result |
+|---|---|---|
+| Nudge fires when today has no bite | fake clock → day 2 (2026-09-15) + `FIRE_CHELLEH` → `dumpsys notification` shows «لقمه چله»; `dumpsys alarm` shows self-rearm for `2026-09-15 21:00` (origWhen proves the fake-day path schedules off the injected clock) | PASS (manual-on-device) |
+| No nudge once the day's bite is logged | re-fire `FIRE_CHELLEH` with a bite recorded for that date → no notification, alarm still re-armed | PASS (manual-on-device) |
+| Growth data survives the v2/v3 schema bump | pre-Phase-D `hamdars.db` opened by the v3 build: courses / tasks / study_logs / settings rows still present via `run-as` pull — migration is non-destructive | PASS (manual-on-device, indirect) |
+| Today growth row renders (chelleh #, day n of 40, tap action) | Today UI dump: «چله ۱ • روز ۲ از ۴۰ • ۵ دقیقه — ضربه: ثبت لقمه کوچک» + «جزئیات» | PASS (manual-on-device) |
+| Full unit suite after Phase D | `:app:testDebugUnitTest` — 47/47 at the time; 53/53 today | PASS (automated) |
+
+### Needs human review (Phase D)
+- **Wizard / detail screen polish** (spacing, taps, motion feel). The screens were exercised
+  during the Phase D session, but the final pass could not re-capture screenshots because the
+  owner was actively using the phone (see Phase E note). Evidence gap → needs-human-review per §12.6.
+- **Real 40-day progression** cannot be waited out; only the fake-clock/unit paths above are proven.
+- One Chelleh habit in the test database has a **garbage name** (`لنذخ`) — an artifact of Phase D
+  testing through `adb shell input text`, which cannot send Persian (§12.3). It is data, not code;
+  rename it in the app (Habits → the habit) before real use.
+## Addendum v2 — Phase E: Onboarding & guidance (§16)
+
+**Files.** `data/onboarding/OnboardingStore.kt` (Hilt-injected prefs-backed one-shot
+flags, `commit()` so a force-stop right after dismissing cannot lose them),
+`ui/onboarding/`: `WelcomeCarousel` +
+`OnboardingSlides`/`SlideArtView` (5 slides, flat-drawn art), `CoachMarksOverlay` + `CoachGate`
+(tour content + gate logic kept Compose-free so JVM tests cover them), `GuideScreen` (replay
+hub), `WhatsNewSheet`. Gate: `LaunchGateDecider` → **CAROUSEL** for fresh installs,
+**WHATS_NEW** for existing installs after an update, else NONE.
+
+| Case | Method | Result |
+|---|---|---|
+| 5-slide welcome carousel on a fresh install; «رد کردن» and the final CTA «شروع — افزودن اولین درس» (navigates to Courses) | `pm clear` → launch → drive both buttons | PASS (manual-on-device; `onb_carousel1.png`, `onb_post_carousel.png`, `onb_today_after.png`) |
+| First-visit coach on Today (4 tips) | on-device walk, `coach_today` flag written | PASS |
+| First-visit coach on Timetable (3 tips) | on-device walk, `coach_timetable` flag written | PASS |
+| First-visit coach on More (3 tips) | on-device walk, `coach_more` flag written | PASS |
+| First-visit coach on **Tasks** (3 tips) → «بعدی» ×2 → «فهمیدم»; `coach_tasks=true` persisted | UI dump (`pe_coach_tasks.png`, `pe_tasks_after_coach.png`) | PASS |
+| First-visit coach on **Habits** (3 tips); `coach_habits=true` persisted | UI dump (`pe_coach_habits.png`) | PASS (was unreachable — bug 3 fixed) |
+| Guide hub «راهنما» lists all 5 tours with their tips | UI dump `pe_guide_hub.png` (17 text nodes) | PASS (was dead code — bug 2 fixed) |
+| Replay from the hub opens that tour's overlay | tap «نمایش راهنمای «تسک‌ها»» → overlay (`pe_guide_replay_tasks.png`) | PASS |
+| «تازه‌ها» upgrade sheet for an existing install with data | `RESET_CHANGELOG` + force-stop + relaunch → sheet with the 3 Persian notes | PASS (`pe_whatsnew.png`) |
+| Dismissing the sheet persists `changelog_seen_v=1` and reveals Today | prefs inspection + UI dump | PASS |
+| Onboarding gate + tour content rules | `ui.onboarding.OnboardingGateTest` — 6 tests (tour size 2–4, tab→tour mapping, every screen reachable, 5 slides, changelog length) | PASS (automated) |
+| No crashes across all Phase E flows | logcat FATAL scan = 0 hits (live pid) | PASS |
+| Full unit suite | `:app:testDebugUnitTest` — **53/53**, 0 failures | PASS (automated) |
+| String audit after Phase E | `python3 tooling/audit_strings.py` → `total: 0`, exit 0 | PASS (automated) |
+
+### Bugs found by on-device testing and fixed in Phase E
+1. **«راهنما» was unreachable.** `MoreScreen` used a plain non-scrolling `Column`; once the IP
+   status strip + bottom navigation consumed height, «درباره برنامه» was clipped to 1px and
+   «راهنما» sat entirely off-screen. Fixed with `verticalScroll`; verified tappable at y=1859
+   (`pe_more_scrollable.png`).
+2. **The Guide hub was dead code.** The `"guide"` route existed but nothing navigated to it —
+   «راهنما» replayed only the *More* tour, so no other tour could be re-run. Rewired
+   `onOpenGuide = { navController.navigate("guide") }`; verified the hub + replay.
+3. **The Habits tour could never fire.** `coachKeyForTab` mapped only the four tab routes.
+   Added `"habits"`; the tour now shows on first visit.
+4. **`tooling/audit_strings.py` false positive.** It flagged `ئ` (U+0626) as Arabic although it is
+   correct Persian orthography (جزئیات، مسئله، رئیس); §14.6 only forbids the Arabic yeh/kaf (ي/ك).
+   The tool was corrected (documented in its docstring) — audit is now clean at exit 0.
+
+### New debug harness (§12.4)
+`debug/OnboardingDebugReceiver.kt` (debug builds only) re-arms the one-shot gates without wiping
+user data — needed because `pm clear` also deletes the DB and would hide the §16.3 upgrade path:
+`RESET_ONBOARDING` / `RESET_CHANGELOG` / `RESET_CAROUSEL` / `RESET_COACH`.
+
+### Needs human review (Phase E)
+- **Coach marks are centered cards**, not true spotlight cutouts: the anchor ids
+  (`timeline`, `plan`, `deadlines`, `growth`, `grid`, …) are carried in the tour data so real
+  spotlight highlights can be plugged in later without touching callers. Judgement on whether the
+  card style is good enough is the owner's.
+- Carousel copy tone, illustration feel, and animation polish (screenshots help; final call is human).
+- The **Phase D wizard/detail** screenshots could not be re-captured in the final pass because the
+  owner was actively using the phone (a Home press landed between the focus check and the tap).
+  Device input automation was stopped rather than risk tapping in another app.

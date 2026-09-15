@@ -1,6 +1,9 @@
 package com.hamdars.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
@@ -10,11 +13,20 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.navigation.compose.NavHost
@@ -23,7 +35,19 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 
+import com.hamdars.app.data.db.ChellehDao
+import com.hamdars.app.data.db.CourseDao
+import com.hamdars.app.data.db.HabitDao
+import com.hamdars.app.data.db.TaskDao
 import com.hamdars.app.ui.ip.IpStatusBar
+import com.hamdars.app.ui.onboarding.CoachMarksOverlay
+import com.hamdars.app.ui.onboarding.GuideScreen
+import com.hamdars.app.ui.onboarding.LaunchGate
+import com.hamdars.app.ui.onboarding.LaunchGateDecider
+import com.hamdars.app.ui.onboarding.WelcomeCarousel
+import com.hamdars.app.ui.onboarding.WhatsNewSheet
+import com.hamdars.app.ui.onboarding.coachKeyForTab
+import com.hamdars.app.ui.onboarding.tourIsComplete
 import com.hamdars.app.ui.screens.courses.CourseDetailScreen
 import com.hamdars.app.ui.screens.courses.CoursesScreen
 import com.hamdars.app.ui.screens.chelleh.ChellehDetailScreen
@@ -39,6 +63,12 @@ import com.hamdars.app.ui.screens.TasksScreen
 import com.hamdars.app.ui.screens.TodayScreen
 import com.hamdars.app.ui.screens.pomodoro.PomodoroScreen
 import com.hamdars.app.ui.screens.timetable.TimetableScreen
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 /** Bottom navigation destinations (Iranian-week aware, RTL handled by Compose). */
 sealed class Tab(val route: String, val label: String, val icon: @Composable () -> Unit) {
@@ -50,12 +80,56 @@ sealed class Tab(val route: String, val label: String, val icon: @Composable () 
 
 private val tabs = listOf(Tab.Today, Tab.Timetable, Tab.Tasks, Tab.More)
 
-/** Root scaffold: 4-tab bottom navigation shell. */
+/** Root scaffold: 4-tab bottom navigation shell + onboarding gates (§16). */
 @Composable
 fun HamdarsNavApp() {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
+
+    // Onboarding state: Hilt-provided durable flags (§16.1–§16.3). The DB query
+    // runs in the repositories' already-injected DAO via a Hilt ViewModel so
+    // the UI never builds a second Room instance.
+    val gateVm: GateViewModel = hiltViewModel()
+    val store: com.hamdars.app.data.onboarding.OnboardingStore = gateVm.store
+    var gate by remember { mutableStateOf<LaunchGate?>(null) }
+    var replayTour by remember { mutableStateOf<String?>(null) }
+    var tabCoach by remember { mutableStateOf<String?>(null) }
+
+    // First-launch gate (§16.1 vs §16.3): decide once we know if the DB has
+    // any user data.
+    val gateData by gateVm.dbHasData.collectAsState()
+    LaunchedEffect(gateData) {
+        if (gate != null) return@LaunchedEffect
+        val hasData = gateData ?: return@LaunchedEffect
+        gate = LaunchGateDecider.decide(store, hasData)
+        if (!tourIsComplete()) android.util.Log.w("HamdarsOnboard", "coach tour incomplete")
+    }
+
+    // First-visit coach per tab (§16.2): fire once when the tab becomes current.
+    val tabKey = coachKeyForTab(currentRoute)
+    LaunchedEffect(tabKey) {
+        if (tabKey.isNotEmpty() && !store.coachSeen(tabKey)) tabCoach = tabKey
+    }
+
+    // The gate is decided asynchronously (one DB read). Show a plain
+    // background-tinted frame for that single frame instead of rendering
+    // nothing, so launch never flashes the raw window background (§16).
+    if (gate == null) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+        return
+    }
+    if (gate == LaunchGate.CAROUSEL) {
+        WelcomeCarousel(
+            onSkip = { store.markCarouselSeen(); gate = LaunchGate.NONE },
+            onFinish = {
+                store.markCarouselSeen()
+                gate = LaunchGate.NONE
+                navController.navigate("courses")
+            },
+        )
+        return
+    }
 
     Scaffold(
         bottomBar = {
@@ -100,7 +174,14 @@ fun HamdarsNavApp() {
             composable(Tab.Tasks.route) {
                 TasksScreen(onOpenPomodoro = { id -> navController.navigate("pomodoro?taskId=$id") })
             }
-            composable(Tab.More.route) { MoreScreen(navController) }
+            composable(Tab.More.route) {
+                MoreScreen(
+                    navController,
+                    // §16.2 replay hub: «راهنما» opens the guide page, where every
+                    // tour (Today/Timetable/Tasks/Habits/More) can be re-run.
+                    onOpenGuide = { navController.navigate("guide") },
+                )
+            }
             composable("courses") {
                 CoursesScreen(onOpenCourse = { id -> navController.navigate("course/$id") })
             }
@@ -136,6 +217,67 @@ fun HamdarsNavApp() {
                 val taskId = entry.arguments?.getLong("taskId")?.takeIf { it > 0 }
                 PomodoroScreen(taskId = taskId, onBack = { navController.popBackStack() })
             }
+            // Onboarding replay (§16.2): the Habits tour is reachable from More → راهنما.
+            composable("guide") {
+                GuideScreen(
+                    onReplay = { key -> replayTour = key },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+        }
+
+        // Upgrade changelog (§16.3) renders above the shell, once per update.
+        if (gate == LaunchGate.WHATS_NEW) {
+            WhatsNewSheet(onDismiss = {
+                store.markChangelogSeen(com.hamdars.app.data.onboarding.WhatsNew.CURRENT)
+                gate = LaunchGate.NONE
+            })
+        }
+        // Tab coach + replayed tours render above everything (§16.2).
+        val activeTour = replayTour ?: tabCoach
+        if (activeTour != null) {
+            CoachMarksOverlay(screen = activeTour) {
+                store.markCoachSeen(activeTour)
+                replayTour = null
+                tabCoach = null
+            }
+        }
+    }
+}
+
+/** Any user-authored row counts as "existing install" for the §16.3 gate. */
+private suspend fun dbHasData(
+    courseDao: CourseDao,
+    taskDao: TaskDao,
+    habitDao: HabitDao,
+    chellehDao: ChellehDao,
+): Boolean =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        courseDao.allOrdered().isNotEmpty() ||
+            taskDao.all().isNotEmpty() ||
+            habitDao.all().isNotEmpty() ||
+            chellehDao.allHabits().isNotEmpty()
+    }
+
+/**
+ * One-shot launch gate ViewModel (§16.1 vs §16.3). Reads user data through the
+ * repositories' Hilt-injected DAOs, so composition never touches the database
+ * or builds a second Room instance.
+ */
+@HiltViewModel
+class GateViewModel @Inject constructor(
+    val store: com.hamdars.app.data.onboarding.OnboardingStore,
+    private val courseDao: CourseDao,
+    private val taskDao: TaskDao,
+    private val habitDao: HabitDao,
+    private val chellehDao: ChellehDao,
+) : ViewModel() {
+    private val _dbHasData = MutableStateFlow<Boolean?>(null)
+    val dbHasData: StateFlow<Boolean?> = _dbHasData.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            _dbHasData.value = dbHasData(courseDao, taskDao, habitDao, chellehDao)
         }
     }
 }

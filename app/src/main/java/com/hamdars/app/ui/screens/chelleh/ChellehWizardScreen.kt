@@ -129,7 +129,7 @@ fun ChellehWizardScreen(
             }
             Text("عادت چله‌ای جدید", style = MaterialTheme.typography.headlineSmall)
         }
-        Text("قدم ${PersianDigits.num(step + 1)} از $WIZARD_STEPS", style = MaterialTheme.typography.bodySmall)
+        Text("قدم ${PersianDigits.num(step + 1)} از ${PersianDigits.num(WIZARD_STEPS)}", style = MaterialTheme.typography.bodySmall)
         LinearProgressIndicator(
             progress = { (step + 1) / WIZARD_STEPS.toFloat() },
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -334,7 +334,7 @@ private fun StartBody(startDate: LocalDate, onPickDate: () -> Unit) {
     SectionLabel("تاریخ شروع")
     val txt = try {
         val j = JalaliDate.fromGregorian(startDate)
-        "${JalaliDate.WEEKDAYS[JalaliDate.iranDayOfWeek(startDate)]} ${j.jd} ${j.monthName} ${j.jy}"
+        "${JalaliDate.WEEKDAYS[JalaliDate.iranDayOfWeek(startDate)]} ${PersianDigits.num(j.jd)} ${j.monthName} ${PersianDigits.num(j.jy)}"
     } catch (e: Exception) {
         "نامعتبر"
     }

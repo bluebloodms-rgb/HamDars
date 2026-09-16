@@ -283,7 +283,7 @@ fun ChellehDetailScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             Spacer(Modifier.height(8.dp))
-                            OutlinedButton(onClick = { undo() }) { Text("برگشت ثبت (همون‌روز) — R2") }
+                            OutlinedButton(onClick = { undo() }) { Text("برگشت ثبت (همون‌روز)") }
                         }
                     }
                 }

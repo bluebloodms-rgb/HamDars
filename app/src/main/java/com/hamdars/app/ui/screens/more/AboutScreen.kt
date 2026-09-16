@@ -35,7 +35,7 @@ fun AboutScreen(onBack: () -> Unit = {}) {
         }
         Spacer(Modifier.size(12.dp))
         Text("هم‌درس", style = MaterialTheme.typography.titleLarge)
-        Text("نسخه $version", style = MaterialTheme.typography.bodyMedium)
+        Text("نسخه ${com.hamdars.app.core.format.PersianDigits.num(version)}", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.size(8.dp))
         Text(
             "برنامه‌ریز شخصی دانشجویی؛ کاملاً آفلاین، تک‌کاربره، بدون حساب و بدون سرور. " +

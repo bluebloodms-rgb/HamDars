@@ -1,6 +1,5 @@
 package com.hamdars.app.ui.kit
 
-import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +18,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -147,24 +147,32 @@ fun ValueField(
     isError: Boolean = false,
     supportingText: String? = null,
 ) {
+    // NOTE: must be a Button, NOT a readOnly TextField. A readOnly OutlinedTextField
+    // consumes touch events itself, so an outer Modifier.clickable never fires and
+    // the picker never opens (regression: Chelleh wizard start date).
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.height(4.dp))
-        OutlinedTextField(
-            value = valueText,
-            onValueChange = {},
-            readOnly = true,
-            singleLine = true,
-            isError = isError,
-            supportingText = supportingText?.let { { Text(it) } },
-            trailingIcon = {
-                Icon(
-                    Icons.Filled.KeyboardArrowDown,
-                    contentDescription = "انتخاب",
-                )
-            },
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        )
+        OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                valueText,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (isError) MaterialTheme.colorScheme.error else LocalContentColor.current,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                Icons.Filled.KeyboardArrowDown,
+                contentDescription = "انتخاب",
+                tint = LocalContentColor.current,
+            )
+        }
+        if (supportingText != null) {
+            Text(
+                supportingText,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

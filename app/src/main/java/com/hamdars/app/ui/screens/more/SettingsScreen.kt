@@ -1,5 +1,7 @@
 package com.hamdars.app.ui.screens.more
 
+import com.hamdars.app.core.format.PersianDigits
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -88,12 +90,13 @@ internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> U
 }
 
 @Composable
-internal fun SemesterRow(label: String, iso: String?, onPick: () -> Unit, onClear: () -> Unit) {
+internal fun SemesterRow(label: String, iso: String?, persian: Boolean = true, onPick: () -> Unit, onClear: () -> Unit) {
     val txt = try {
         iso?.let {
             val d = java.time.LocalDate.parse(it)
             val j = JalaliDate.fromGregorian(d)
-            "${JalaliDate.WEEKDAYS[JalaliDate.iranDayOfWeek(d)]} ${j.jd} ${j.monthName} ${j.jy}"
+            val raw = "${JalaliDate.WEEKDAYS[JalaliDate.iranDayOfWeek(d)]} ${j.jd} ${j.monthName} ${j.jy}"
+            if (persian) PersianDigits.toPersian(raw) else raw
         } ?: "انتخاب نشده"
     } catch (e: Exception) { "نامعتبر" }
     androidx.compose.foundation.layout.Row(

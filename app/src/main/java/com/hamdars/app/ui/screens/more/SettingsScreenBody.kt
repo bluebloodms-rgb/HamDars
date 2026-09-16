@@ -96,12 +96,12 @@ fun SettingsBody(
             cur = cur.copy(chellehNudgeTime = it); onEdit(cur)
         }
         SectionTitle("ترم تحصیلی")
-        SemesterRow("شروع ترم", cur.semesterStartDate, onPick = {
+        SemesterRow("شروع ترم", cur.semesterStartDate, persian = cur.persianDigits, onPick = {
             pickDateFor = PickTarget.START
         }, onClear = {
             cur = cur.copy(semesterStartDate = null); onEdit(cur)
         })
-        SemesterRow("پایان ترم", cur.semesterEndDate, onPick = {
+        SemesterRow("پایان ترم", cur.semesterEndDate, persian = cur.persianDigits, onPick = {
             pickDateFor = PickTarget.END
         }, onClear = {
             cur = cur.copy(semesterEndDate = null); onEdit(cur)

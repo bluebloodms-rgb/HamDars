@@ -376,3 +376,14 @@ exists in the app.
 **Not tested / needs human review:** subjective feel of the loading frame (one frame at most on a
 local DB) and whether the empty-state wording for a habit with no active chelleh should instead offer
 a «شروع چله جدید» action.
+
+## Bug fixes — owner-reported + self-audit (post-v2)
+
+| # | Issue | Fix | Verification |
+|---|---|---|---|
+| 1 | Growth (chelleh) habit could not be deleted — no delete control | Delete icon + Persian confirm dialog on each growth row; `HabitsViewModel.deleteGrowth` → `ChellehDao.deleteHabit`; FK cascade removes chellehs + bites | On-device: deleted «لنذخ», list updated, DB shows only «مطالعه», chelleh row gone; 0 FATAL |
+| 2 | Chelleh wizard start-date field did nothing on tap | `ValueField` was a readOnly `OutlinedTextField` (consumes taps; outer `clickable` never fires) → rewritten as `OutlinedButton` like the working `TimeField` | On-device: tap opens Jalali picker («انتخاب تاریخ», ۱۴۰۵ grid) |
+| 3 | Latin digits leaked: «قدم ۱ از 6», «25 شهریور 1405», «نسخه 1.0», semester rows | Wrapped in `PersianDigits.num` / `toPersian` (Settings rows respect the digits toggle) | On-device: «قدم ۱ از ۶», «چهارشنبه ۲۵ شهریور ۱۴۰۵», «نسخه ۱.۰» |
+| 4 | Dev tag leaked into UI: «برگشت ثبت (همون‌روز) — R2» | Removed tag | grep clean; string audit 0 |
+
+Screenshot: `test-evidence/fix_habit_delete_and_datepicker.png`. 53/53 unit tests green.

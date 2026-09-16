@@ -105,6 +105,9 @@ class HabitsViewModel @Inject constructor(
     }
 
     fun delete(id: Long) = viewModelScope.launch { dao.delete(id) }
+
+    /** Delete a GROWTH (chelleh) habit; FK cascade removes its chellehs + daily bites. */
+    fun deleteGrowth(id: Long) = viewModelScope.launch { chellehDao.deleteHabit(id) }
 }
 
 /** Persian suffix shown next to a growth habit that has graduated (§17.7 graduation). */
@@ -126,6 +129,7 @@ fun HabitsScreen(
     var showSimpleForm by remember { mutableStateOf(false) }
     var showKindPicker by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<Habit?>(null) }
+    var deleteGrowthTarget by remember { mutableStateOf<HabitsViewModel.GrowthRow?>(null) }
 
     Scaffold(
         floatingActionButton = {
@@ -208,6 +212,9 @@ fun HabitsScreen(
                             onClick = { onOpenGrowth(g.habit.id) },
                             label = { Text("چله") },
                         )
+                        IconButton(onClick = { deleteGrowthTarget = g }) {
+                            Icon(Icons.Default.Delete, "حذف", tint = MaterialTheme.colorScheme.error)
+                        }
                     }
                     HorizontalDivider()
                 }
@@ -264,6 +271,15 @@ fun HabitsScreen(
             message = "«" + h.name + "» و تاریخچه‌اش حذف بشه؟",
             onConfirm = { viewModel.delete(h.id); deleteTarget = null },
             onDismiss = { deleteTarget = null },
+        )
+    }
+
+    deleteGrowthTarget?.let { g ->
+        ConfirmDialog(
+            title = "حذف عادت چله‌ای",
+            message = "«" + g.habit.name + "» با همهٔ چله‌ها و لقمه‌هاش برای همیشه حذف بشه؟",
+            onConfirm = { viewModel.deleteGrowth(g.habit.id); deleteGrowthTarget = null },
+            onDismiss = { deleteGrowthTarget = null },
         )
     }
 }

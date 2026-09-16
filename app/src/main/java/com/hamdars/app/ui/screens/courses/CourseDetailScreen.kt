@@ -1,5 +1,6 @@
 package com.hamdars.app.ui.screens.courses
 
+import com.hamdars.app.core.format.toLatinDigits
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,7 +62,7 @@ class CourseDetailViewModel @Inject constructor(
     private val scheduler: ReminderScheduler,
 ) : ViewModel() {
 
-    private val courseId: Long = savedStateHandle.get<String>("id")?.toLongOrNull() ?: 0L
+    private val courseId: Long = savedStateHandle.get<String>("id")?.toLatinDigits()?.toLongOrNull() ?: 0L
 
     data class UiState(
         val course: Course? = null,

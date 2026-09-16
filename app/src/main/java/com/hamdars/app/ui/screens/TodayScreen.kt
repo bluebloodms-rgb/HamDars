@@ -1,5 +1,6 @@
 package com.hamdars.app.ui.screens
 
+import com.hamdars.app.core.format.toLatinDigits
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -794,8 +795,8 @@ private fun TimeFieldDialog(
         },
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = {
-                val h = hour.toIntOrNull()
-                val m = minute.toIntOrNull()
+                val h = hour.toLatinDigits().toIntOrNull()
+                val m = minute.toLatinDigits().toIntOrNull()
                 if (h == null || m == null || h !in 0..23 || m !in 0..59) {
                     error = "ساعت نامعتبر است (۰ تا ۲۳:۵۹)"
                 } else {
@@ -834,7 +835,7 @@ private fun DurationFieldDialog(
         },
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = {
-                val v = value.toIntOrNull()
+                val v = value.toLatinDigits().toIntOrNull()
                 if (v == null || v <= 0) error = "مدت باید بیشتر از صفر باشد"
                 else onConfirm(v)
             }) { Text("تایید") }

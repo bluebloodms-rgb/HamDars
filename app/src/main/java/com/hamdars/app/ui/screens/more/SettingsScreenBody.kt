@@ -1,5 +1,6 @@
 package com.hamdars.app.ui.screens.more
 
+import com.hamdars.app.core.format.toLatinDigits
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -148,7 +149,7 @@ private fun NumberRow(label: String, value: Int, onChange: (Int) -> Unit) {
             value = text,
             onValueChange = { t ->
                 text = t.filter { it.isDigit() }.take(3)
-                text.toIntOrNull()?.let { onChange(it) }
+                text.toLatinDigits().toIntOrNull()?.let { onChange(it) }
             },
             modifier = Modifier.size(width = 96.dp, height = 56.dp),
         )

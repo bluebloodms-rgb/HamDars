@@ -36,3 +36,14 @@ object PersianDigits {
         return if (usePersian) toPersian(s) else s
     }
 }
+
+/** Normalizes Persian (۰-۹) and Arabic (٠-٩) digits to Latin so numeric parsing accepts both. */
+fun String.toLatinDigits(): String = buildString {
+    for (ch in this@toLatinDigits) {
+        append(when (ch) {
+            in '\u06F0'..'\u06F9' -> ('0' + (ch - '\u06F0'))
+            in '\u0660'..'\u0669' -> ('0' + (ch - '\u0660'))
+            else -> ch
+        })
+    }
+}

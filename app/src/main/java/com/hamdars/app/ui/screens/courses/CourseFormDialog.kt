@@ -1,5 +1,6 @@
 package com.hamdars.app.ui.screens.courses
 
+import com.hamdars.app.core.format.toLatinDigits
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -60,7 +61,7 @@ fun CourseFormDialog(
                     (existing ?: Course(name = "", color = "")).copy(
                         name = name.trim(),
                         professor = professor.trim().ifEmpty { null },
-                        credits = credits.trim().toIntOrNull(),
+                        credits = credits.trim().toLatinDigits().toIntOrNull(),
                         notes = notes.trim().ifEmpty { null },
                         color = CoursePalette.COLORS[colorIndex],
                     ),
@@ -87,7 +88,7 @@ fun CourseFormDialog(
             Spacer(Modifier.height(8.dp))
             StepperField(
                 label = "تعداد واحد",
-                value = credits.toIntOrNull() ?: 0,
+                value = credits.toLatinDigits().toIntOrNull() ?: 0,
                 onValueChange = { credits = it.toString() },
                 range = 0..24,
                 unit = "واحد",

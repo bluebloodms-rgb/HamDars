@@ -1,5 +1,6 @@
 package com.hamdars.app.ui.screens
 
+import com.hamdars.app.core.format.toLatinDigits
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -95,7 +96,7 @@ fun TaskFormDialog(
                             courseId = courseId,
                             dueAt = due.toString(),
                             priority = priority,
-                            estimateMinutes = estimate.trim().toIntOrNull() ?: 60,
+                            estimateMinutes = estimate.trim().toLatinDigits().toIntOrNull() ?: 60,
                             notes = notes.trim().ifEmpty { null },
                         ),
                     )
@@ -146,7 +147,7 @@ fun TaskFormDialog(
         if (more) {
             StepperField(
                 label = "زمان تخمینی",
-                value = estimate.toIntOrNull() ?: 60,
+                value = estimate.toLatinDigits().toIntOrNull() ?: 60,
                 onValueChange = { estimate = it.toString() },
                 range = 15..240,
                 step = 15,

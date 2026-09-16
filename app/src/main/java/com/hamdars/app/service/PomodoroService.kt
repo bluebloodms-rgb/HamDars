@@ -1,5 +1,6 @@
 package com.hamdars.app.service
 
+import android.os.SystemClock
 import android.app.Service
 import android.content.Intent
 import android.os.IBinder
@@ -33,7 +34,7 @@ class PomodoroService : Service() {
         // finish the phase if its deadline already passed while we were dead.
         val snap = PomodoroState.value
         if (snap.phase != null && snap.running) {
-            if (snap.endAtMillis - System.currentTimeMillis() <= 0) {
+            if (snap.endAtMillis - SystemClock.elapsedRealtime() <= 0) {
                 scope.launch { PomodoroController.finishPhase(this@PomodoroService, scope, ::scheduleTick) }
             } else {
                 scope.launch { PomodoroController.rearmAfterRestart(this@PomodoroService, scope, ::scheduleTick) }
@@ -85,7 +86,7 @@ class PomodoroService : Service() {
             return
         }
         ticker?.cancel()
-        val remaining = endAt - System.currentTimeMillis()
+        val remaining = endAt - SystemClock.elapsedRealtime()
         if (remaining <= 0) {
             scope.launch { PomodoroController.finishPhase(this@PomodoroService, scope, ::scheduleTick) }
             return
@@ -102,7 +103,7 @@ class PomodoroService : Service() {
         val snap = PomodoroState.value
         val phase = snap.phase ?: return
         val remaining = if (snap.running) {
-            (snap.endAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+            (snap.endAtMillis - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
         } else {
             snap.remainingMs
         }

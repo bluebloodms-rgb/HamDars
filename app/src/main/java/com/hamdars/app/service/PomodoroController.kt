@@ -1,5 +1,6 @@
 package com.hamdars.app.service
 
+import android.os.SystemClock
 import android.content.Context
 import com.hamdars.app.core.model.StudySource
 import com.hamdars.app.core.pomodoro.PomodoroEngine
@@ -37,7 +38,7 @@ object PomodoroController {
     private fun startFg(ctx: Context, snap: PomodoroState.Snapshot) {
         val phase = snap.phase ?: return
         val remaining = if (snap.running) {
-            (snap.endAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+            (snap.endAtMillis - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
         } else {
             snap.remainingMs
         }
@@ -108,7 +109,7 @@ object PomodoroController {
         )
         val snap = PomodoroState.Snapshot(
             phase = PomodoroEngine.Phase.WORK,
-            endAtMillis = System.currentTimeMillis() + workMs,
+            endAtMillis = SystemClock.elapsedRealtime() + workMs,
             remainingMs = workMs,
             totalMs = workMs,
             taskId = taskId,
@@ -124,7 +125,7 @@ object PomodoroController {
     fun pause(ctx: Context) {
         val cur = PomodoroState.value
         if (cur.phase == null || !cur.running) return
-        val remaining = (cur.endAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+        val remaining = (cur.endAtMillis - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
         val snap = cur.copy(running = false, remainingMs = remaining)
         PomodoroState.save(ctx, snap)
         startFg(ctx, snap)
@@ -136,7 +137,7 @@ object PomodoroController {
         if (cur.phase == null || cur.running) return
         val snap = cur.copy(
             running = true,
-            endAtMillis = System.currentTimeMillis() + cur.remainingMs,
+            endAtMillis = SystemClock.elapsedRealtime() + cur.remainingMs,
         )
         PomodoroState.save(ctx, snap)
         startFg(ctx, snap)
@@ -224,7 +225,7 @@ object PomodoroController {
         )
         val snap = PomodoroState.Snapshot(
             phase = next,
-            endAtMillis = System.currentTimeMillis() + totalMs,
+            endAtMillis = SystemClock.elapsedRealtime() + totalMs,
             remainingMs = totalMs,
             totalMs = totalMs,
             taskId = cur.taskId,

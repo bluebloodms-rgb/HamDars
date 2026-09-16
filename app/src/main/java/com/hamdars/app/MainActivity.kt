@@ -1,5 +1,6 @@
 package com.hamdars.app
 
+import android.os.SystemClock
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -36,7 +37,7 @@ class MainActivity : ComponentActivity() {
         pomo.restore(this)
         val snap = pomo.value
         if (snap.phase != null && snap.running &&
-            snap.endAtMillis - System.currentTimeMillis() > 0
+            snap.endAtMillis - SystemClock.elapsedRealtime() > 0
         ) {
             com.hamdars.app.service.PomodoroService.rearm(this)
         }

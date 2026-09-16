@@ -1,5 +1,6 @@
 package com.hamdars.app.ui.screens.pomodoro
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -85,7 +86,7 @@ fun PomodoroScreen(taskId: Long? = null, onBack: () -> Unit = {}) {
 
     val phase = snap.phase
     val remainingMs = if (snap.running) {
-        (snap.endAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+        (snap.endAtMillis - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
     } else {
         snap.remainingMs
     }

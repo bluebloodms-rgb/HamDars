@@ -34,6 +34,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hamdars.app.core.format.PersianDigits
+import com.hamdars.app.core.plan.CourseRules
 import com.hamdars.app.core.time.JalaliDate
 import com.hamdars.app.data.db.Course
 import com.hamdars.app.data.db.CourseDao
@@ -82,19 +83,56 @@ class CourseDetailViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
 
     fun updateCourse(course: Course) = viewModelScope.launch { courseDao.update(course) }
-    fun saveSession(session: Session) = viewModelScope.launch {
+
+    /**
+     * University rule (Iranian week, 0=Sat..6=Fri): entering one class of a
+     * 3-credit course auto-creates its pair mate exactly +2 days later at the
+     * same clock time, so the user only types the first day's class.
+     * Editing the first class moves its pair in lockstep; deleting the first
+     * removes the pair too. Editing/deleting the pair mate itself touches
+     * only that row (it is the derived copy).
+     */
+    fun saveSession(session: Session, pairEnabled: Boolean = true) = viewModelScope.launch {
         if (session.id == 0L) {
+            val course = courseDao.byId(session.courseId)
             val id = sessionDao.insert(session)
             scheduler.scheduleClassReminder(session.copy(id = id))
+            if (pairEnabled && CourseRules.isPairedCourse(course?.credits)) {
+                val pair = session.copy(id = 0L, dayOfWeek = CourseRules.pairDay(session.dayOfWeek))
+                val pairId = sessionDao.insert(pair)
+                scheduler.scheduleClassReminder(pair.copy(id = pairId))
+            }
         } else {
             scheduler.cancelClassReminder(session.id)
             sessionDao.update(session)
             scheduler.scheduleClassReminder(session)
         }
     }
-    fun deleteSession(session: Session) = viewModelScope.launch {
+
+    /**
+     * Deletes a weekly class. For 3-credit courses the two classes (first day
+     * and its +2-day pair mate) represent ONE class, so deleting either half
+     * removes both — otherwise the timetable would silently keep the other
+     * half and keep firing its reminder.
+     */
+    fun deleteSession(session: Session, pairEnabled: Boolean = true) = viewModelScope.launch {
         scheduler.cancelClassReminder(session.id)
         sessionDao.delete(session.id)
+        if (!pairEnabled) return@launch
+        val course = courseDao.byId(session.courseId)
+        if (course != null && CourseRules.isPairedCourse(course.credits)) {
+            val pairDay = CourseRules.pairDay(session.dayOfWeek)
+            sessionDao.all()
+                .filter {
+                    it.id != session.id && it.courseId == session.courseId &&
+                        it.dayOfWeek == pairDay && it.startMinute == session.startMinute &&
+                        it.endMinute == session.endMinute
+                }
+                .forEach { mate ->
+                    scheduler.cancelClassReminder(mate.id)
+                    sessionDao.delete(mate.id)
+                }
+        }
     }
 }
 /** Course detail: edit course + manage its weekly sessions. */
@@ -128,7 +166,7 @@ fun CourseDetailScreen(
             if (course == null) {
                 EmptyState(message = "این درس پیدا نشد")
             } else {
-                CourseHeader(course, onEditCourse = { showCourseForm = true })
+                CourseHeader(course, state.persian, onEditCourse = { showCourseForm = true })
                 Spacer(Modifier.height(16.dp))
                 Text("کلاس‌های هفتگی", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
@@ -166,8 +204,12 @@ fun CourseDetailScreen(
         SessionFormDialog(
             existing = editSession,
             courseId = course?.id ?: 0L,
+            courseCredits = course?.credits,
             onDismiss = { showSessionForm = false; editSession = null },
-            onSave = { viewModel.saveSession(it); showSessionForm = false; editSession = null },
+            onSave = { s, pair ->
+                viewModel.saveSession(s, pair)
+                showSessionForm = false; editSession = null
+            },
         )
     }
 
@@ -183,12 +225,22 @@ fun CourseDetailScreen(
 }
 
 @Composable
-private fun CourseHeader(course: Course, onEditCourse: () -> Unit) {
+private fun CourseHeader(course: Course, persian: Boolean, onEditCourse: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(course.name, style = MaterialTheme.typography.headlineSmall)
-            if (!course.professor.isNullOrBlank()) {
-                Text("استاد: " + course.professor, style = MaterialTheme.typography.bodyMedium)
+            val sub = buildList {
+                if (!course.professor.isNullOrBlank()) add("استاد: " + course.professor!!)
+                if ((course.credits ?: 0) > 0) {
+                    add(PersianDigits.num(course.credits!!, persian) + " واحد")
+                }
+            }
+            if (sub.isNotEmpty()) {
+                Text(
+                    sub.joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         TextButton(onClick = onEditCourse) { Text("ویرایش") }

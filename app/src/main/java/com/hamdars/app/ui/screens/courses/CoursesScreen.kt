@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hamdars.app.core.format.PersianDigits
 import com.hamdars.app.data.db.Course
 import com.hamdars.app.data.db.CourseDao
 import com.hamdars.app.data.repo.SettingsRepository
@@ -52,10 +53,15 @@ class CoursesViewModel @Inject constructor(
     settingsRepo: SettingsRepository,
 ) : ViewModel() {
 
-    data class UiState(val courses: List<Course> = emptyList(), val persian: Boolean = true)
+    data class UiState(
+        val courses: List<Course> = emptyList(),
+        val persian: Boolean = true,
+        /** Sum of all course credits (null/blank credits count as 0). */
+        val totalCredits: Int = 0,
+    )
 
     val state = combine(courseDao.observeAll(), settingsRepo.observe()) { c, s ->
-        UiState(c, s.persianDigits)
+        UiState(c, s.persianDigits, c.sumOf { it.credits ?: 0 })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
 
     fun save(course: Course) = viewModelScope.launch { courseDao.insert(course) }
@@ -84,6 +90,15 @@ fun CoursesScreen(
     ) { pad ->
         Column(Modifier.padding(pad).padding(16.dp)) {
             Text("درس‌ها", style = MaterialTheme.typography.headlineSmall)
+            if (state.courses.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                // The total credits the student is taking this semester.
+                Text(
+                    "مجموع واحدها: " + PersianDigits.num(state.totalCredits, state.persian) + " واحد",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Spacer(Modifier.height(8.dp))
             if (state.courses.isEmpty()) {
                 EmptyState(
@@ -93,7 +108,7 @@ fun CoursesScreen(
             } else {
                 LazyColumn {
                     items(state.courses, key = { it.id }) { course ->
-                        CourseRow(course = course, onClick = { onOpenCourse(course.id) })
+                        CourseRow(course = course, persian = state.persian, onClick = { onOpenCourse(course.id) })
                         androidx.compose.material3.HorizontalDivider()
                     }
                 }
@@ -115,7 +130,7 @@ fun CoursesScreen(
 }
 
 @Composable
-private fun CourseRow(course: Course, onClick: () -> Unit) {
+private fun CourseRow(course: Course, persian: Boolean, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -131,8 +146,14 @@ private fun CourseRow(course: Course, onClick: () -> Unit) {
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
             Text(course.name, style = MaterialTheme.typography.titleMedium)
-            if (!course.professor.isNullOrBlank()) {
-                Text("استاد: ${course.professor}", style = MaterialTheme.typography.bodySmall)
+            val sub = buildList {
+                if (!course.professor.isNullOrBlank()) add("استاد: ${course.professor}")
+                if ((course.credits ?: 0) > 0) {
+                    add(PersianDigits.num(course.credits!!, persian) + " واحد")
+                }
+            }
+            if (sub.isNotEmpty()) {
+                Text(sub.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
             }
         }
         Icon(Icons.Default.ChevronLeft, null)

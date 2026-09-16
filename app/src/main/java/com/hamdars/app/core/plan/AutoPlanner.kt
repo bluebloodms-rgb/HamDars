@@ -24,6 +24,13 @@ object AutoPlanner {
         /** HIGH=0, MEDIUM=1, LOW=2 for sorting. */
         val priorityRank: Int,
         val estimateMinutes: Int,
+        /**
+         * Credits of the linked course (0 = none/unknown).
+         * Drives study weight: 3-credit courses need more study time, so their
+         * tasks get a scaled-up estimate (see [effectiveEstimate]) and sort
+         * earlier on ties (see [sortTasks]).
+         */
+        val courseCredits: Int = 0,
     )
 
     /** Busy intervals (sessions + fixed blocks) for a day, minutes from midnight. */
@@ -71,13 +78,28 @@ object AutoPlanner {
         return gaps
     }
 
-    /** Candidate ordering (§5 step 3): overdue first, dueAt asc, priority, estimate asc. */
+    /**
+     * Scaled study estimate: 3-credit courses need more study time, so the
+     * estimate is multiplied by the credit weight (see CourseRules.studyWeight).
+     * 60 min x 3 credits -> 90 min. Unknown/0 credits -> unchanged.
+     */
+    fun effectiveEstimate(task: TaskInput): Int {
+        val w = CourseRules.studyWeight(task.courseCredits)
+        return maxOf(1, (task.estimateMinutes * w).toInt())
+    }
+
+    /**
+     * Candidate ordering (§5 step 3): overdue first, dueAt asc, priority,
+     * then course credits desc (3-credit courses need more study time, so
+     * their tasks go first on ties), then scaled estimate asc.
+     */
     fun sortTasks(tasks: List<TaskInput>, now: LocalDateTime): List<TaskInput> =
         tasks.sortedWith(
             compareBy<TaskInput> { if (it.dueAt.isBefore(now)) 0 else 1 }
                 .thenBy { it.dueAt }
                 .thenBy { it.priorityRank }
-                .thenBy { it.estimateMinutes },
+                .thenByDescending { it.courseCredits }
+                .thenBy { effectiveEstimate(it) },
         )
     /**
      * Plans one or more days. [days] maps each ISO date to its busy + kept intervals.
@@ -94,7 +116,7 @@ object AutoPlanner {
         if (ordered.isEmpty()) return emptyList()
         // Remaining work per task, split into 50-min chunks (last may be shorter).
         val remaining: MutableMap<Long, ArrayDeque<Int>> = ordered.associate { t ->
-            var left = t.estimateMinutes.coerceAtLeast(1)
+            var left = effectiveEstimate(t).coerceAtLeast(1)
             val chunks = ArrayDeque<Int>()
             while (left > 0) {
                 val c = minOf(CHUNK_MINUTES, left)

@@ -34,7 +34,10 @@ fun CourseFormDialog(
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var nameError by remember { mutableStateOf(false) }
     var more by remember {
-        mutableStateOf(existing?.professor != null || existing?.credits != null || existing?.notes != null)
+        mutableStateOf(
+            existing?.professor != null || existing?.notes != null ||
+                ((existing?.credits ?: 0) > 0),
+        )
     }
     val focusRequester = remember { FocusRequester() }
     // Autofocus the first invalid field on failed save (§14.4).
@@ -76,13 +79,14 @@ fun CourseFormDialog(
         SectionLabel("رنگ درس")
         Spacer(Modifier.height(6.dp))
         ColorPickerRow(colorIndex) { colorIndex = it }
-        // §14.3: professor/credits/notes are optional/rare.
+        // §14.3: professor/notes are optional/rare. Credits stay visible: they drive
+        // the paired-session rule (3-credit ⇒ 2 classes) and the planner weight.
         MoreOptionsToggle(expanded = more, onToggle = { more = !more })
         if (more) {
             LabeledField("استاد (اختیاری)", professor, { professor = it })
             Spacer(Modifier.height(8.dp))
             StepperField(
-                label = "واحد (اختیاری)",
+                label = "تعداد واحد",
                 value = credits.toIntOrNull() ?: 0,
                 onValueChange = { credits = it.toString() },
                 range = 0..24,

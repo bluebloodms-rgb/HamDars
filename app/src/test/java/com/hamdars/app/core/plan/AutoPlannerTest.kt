@@ -13,8 +13,8 @@ class AutoPlannerTest {
     private val dayEnd = 23 * 60
 
     private fun task(
-        id: Long, due: LocalDateTime, pri: Int = 1, est: Int = 60,
-    ) = AutoPlanner.TaskInput(id, due, pri, est)
+        id: Long, due: LocalDateTime, pri: Int = 1, est: Int = 60, credits: Int = 0,
+    ) = AutoPlanner.TaskInput(id, due, pri, est, credits)
 
     @Test fun freeGaps_complementOfBusy() {
         val gaps = AutoPlanner.freeGaps(
@@ -133,5 +133,32 @@ class AutoPlannerTest {
             emptyList(), now, dayStart, dayEnd,
         )
         assertTrue(out.isEmpty())
+    }
+
+    @Test fun effectiveEstimate_scalesByCredits() {
+        // 60 min x 3 credits (x1.5) = 90 min; unknown credits unchanged.
+        assertEquals(90, AutoPlanner.effectiveEstimate(task(1, now.plusDays(1), est = 60, credits = 3)))
+        assertEquals(60, AutoPlanner.effectiveEstimate(task(2, now.plusDays(1), est = 60, credits = 0)))
+        assertEquals(75, AutoPlanner.effectiveEstimate(task(3, now.plusDays(1), est = 60, credits = 2)))
+    }
+
+    @Test fun sort_creditsBreakTies() {
+        // Same due + priority: 3-credit task goes first (needs more study time).
+        val low = task(1, now.plusDays(1), pri = 1, credits = 1)
+        val high = task(2, now.plusDays(1), pri = 1, credits = 3)
+        val sorted = AutoPlanner.sortTasks(listOf(low, high), now)
+        assertEquals(listOf(2L, 1L), sorted.map { it.id })
+    }
+
+    @Test fun plan_creditsScaleChunks() {
+        // 60-min estimate on a 3-credit course becomes 90 min = 50 + 40.
+        val t = task(1, now.plusDays(2), est = 60, credits = 3)
+        val t2 = task(2, now.plusDays(2), est = 200)
+        val out = AutoPlanner.plan(
+            mapOf("2026-09-10" to AutoPlanner.DayInput()),
+            listOf(t, t2), now, dayStart, dayEnd,
+        )
+        val first = out.filter { it.taskId == 1L }.map { it.durationMinutes }
+        assertEquals(listOf(50, 40), first)
     }
 }

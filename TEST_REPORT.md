@@ -387,3 +387,15 @@ a «شروع چله جدید» action.
 | 4 | Dev tag leaked into UI: «برگشت ثبت (همون‌روز) — R2» | Removed tag | grep clean; string audit 0 |
 
 Screenshot: `test-evidence/fix_habit_delete_and_datepicker.png`. 53/53 unit tests green.
+
+## Credit-aware courses (user request, post-addendum)
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| C1 | Pair derivation: adding a session to a 3-credit course with «کلاس دوم هم بساز» on creates the +2-day same-time mate | manual-on-device (UI sheet → save → DB via run-as) | PASS — Sun 08:00 → Tue 08:00 row auto-created |
+| C2 | Pair delete: deleting one session of a derived pair removes the mate | manual-on-device (row delete → confirm → DB) | PASS — only original pair remained |
+| C3 | Total credits «مجموع واحدها» renders on Courses screen | manual-on-device (UI dump) | PASS — «مجموع واحدها: ۳ واحد» (Persian digits) |
+| C4 | Planner priorities tasks of higher-credit courses (AutoPlanner sort key) | automated (AutoPlannerTest) | PASS — 59/59 unit tests green |
+| C5 | No crashes during all flows | logcat | PASS — 0 FATAL |
+
+Notes: pair rule (second class exactly 2 days after, same time) implemented in core/plan/CourseRules.kt (pure, unit-tested); deleteSession removes the derived mate to avoid orphans.

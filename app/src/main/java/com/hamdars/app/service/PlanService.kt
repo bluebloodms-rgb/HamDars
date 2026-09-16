@@ -5,6 +5,7 @@ import com.hamdars.app.core.model.PlanStatus
 import com.hamdars.app.core.plan.AutoPlanner
 import com.hamdars.app.core.time.AppClock
 import com.hamdars.app.core.time.JalaliDate
+import com.hamdars.app.data.db.CourseDao
 import com.hamdars.app.data.db.FixedBlockDao
 import com.hamdars.app.data.db.PlanChunk
 import com.hamdars.app.data.db.PlanDao
@@ -33,6 +34,7 @@ data class PlanResult(
 class PlanService @Inject constructor(
     private val clock: AppClock,
     private val sessionDao: SessionDao,
+    private val courseDao: CourseDao,
     private val fixedBlockDao: FixedBlockDao,
     private val planDao: PlanDao,
     private val taskDao: TaskDao,
@@ -56,6 +58,12 @@ class PlanService @Inject constructor(
         val tasks = taskDao.openTasks()
         if (tasks.isEmpty()) return PlanResult(0, 0, emptyTasks = true)
         val sessions = sessionDao.all()
+        // Course credits drive study weight (3-credit ⇒ more study time).
+        val courseCredits = try {
+            courseDao.allOrdered().associate { it.id to (it.credits ?: 0) }
+        } catch (e: Exception) {
+            emptyMap()
+        }
         val blocks = fixedBlockDao.all()
 
         val inputs = dates.associate { date ->
@@ -82,6 +90,8 @@ class PlanService @Inject constructor(
                     "HIGH" -> 0; "LOW" -> 2; else -> 1
                 },
                 estimateMinutes = it.estimateMinutes,
+                // 3-credit courses need more study time: heavier weight + earlier sort.
+                courseCredits = courseCredits[it.courseId] ?: 0,
             )
         }
         val placements = AutoPlanner.plan(

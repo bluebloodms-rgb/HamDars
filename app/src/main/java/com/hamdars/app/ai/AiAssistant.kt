@@ -1,0 +1,100 @@
+package com.hamdars.app.ai
+
+import com.hamdars.app.ai.history.AiHistoryRepository
+import com.hamdars.app.ai.parse.TaskDraftParser
+import com.hamdars.app.ai.parse.TaskDraftResult
+import com.hamdars.app.ai.prompt.PromptTemplates
+import com.hamdars.app.ai.provider.AiCapability
+import com.hamdars.app.ai.provider.AiError
+import com.hamdars.app.ai.provider.AiOutcome
+import com.hamdars.app.ai.provider.AiProvider
+import com.hamdars.app.ai.safety.AiSafetyPolicy
+import com.hamdars.app.core.time.AppClock
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
+
+/** Result the UI renders (AI doc §7): the model draft merged over the rule-based draft. */
+data class TaskDraftResultBundle(
+    val ruleBased: TaskDraftResult.Parsed?,
+    val aiRefined: TaskDraftResult.Parsed?,
+    val aiError: AiError?,
+)
+
+/**
+ * The ONLY AI entry point ViewModels see (AI execution doc §3.2). Handles the
+ * fallback ladder: rule-based parse first (always available, instant), then —
+ * if enabled — the AI refine pass. AI never touches Room or the scheduler.
+ */
+@Singleton
+class AiAssistant @Inject constructor(
+    private val provider: AiProvider,
+    private val safety: AiSafetyPolicy,
+    private val history: AiHistoryRepository,
+    private val clock: AppClock,
+) {
+
+    /** Step 1: instant rule-based parse (PRD §8). Never fails hard. */
+    fun ruleBasedParse(sentence: String): TaskDraftResult.Parsed? =
+        com.hamdars.app.ai.parse.QuickAddParser.parse(sentence, clock.today())
+
+    /**
+     * Step 2: optional AI refine. Cancellable (caller scope), timeout-bound,
+     * logged to ai_history, and the payload is policy-audited before send.
+     */
+    suspend fun refineWithAi(
+        sentence: String,
+        courseNames: List<String>,
+    ): TaskDraftResultBundle {
+        val rule = ruleBasedParse(sentence)
+        val trimmed = safety.sanitizeInput(sentence)
+            ?: return TaskDraftResultBundle(rule, null, AiError.BlockedByPolicy)
+
+        val systemPrompt = PromptTemplates.nlTaskParse(clock.today())
+        val userPrompt = PromptTemplates.nlTaskParseUser(trimmed, courseNames)
+        val request = com.hamdars.app.ai.provider.AiRequest(
+            capability = AiCapability.NL_TASK_PARSE,
+            systemPrompt = systemPrompt,
+            userPrompt = userPrompt,
+            maxTokens = 512,
+            temperature = 0.2,
+            timeoutMs = 60_000,
+        )
+        val started = android.os.SystemClock.elapsedRealtime()
+        val outcome = try {
+            provider.complete(request)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AiOutcome.Failure(AiError.Network)
+        }
+        val elapsed = android.os.SystemClock.elapsedRealtime() - started
+        when (outcome) {
+            is AiOutcome.Success -> {
+                history.record("NL_TASK_PARSE", provider.mode.name, userPrompt, true, null, elapsed)
+                val refined = TaskDraftParser.parse(outcome.text, clock.today())
+                val merged = merge(rule, refined as? TaskDraftResult.Parsed)
+                return TaskDraftResultBundle(rule, merged, null)
+            }
+            is AiOutcome.Failure -> {
+                history.record("NL_TASK_PARSE", provider.mode.name, userPrompt, false, outcome.error::class.simpleName, elapsed)
+                return TaskDraftResultBundle(rule, null, outcome.error)
+            }
+        }
+    }
+
+    /** AI fills what the rule-based pass missed; rule-based values are the floor. */
+    private fun merge(
+        rule: TaskDraftResult.Parsed?,
+        ai: TaskDraftResult.Parsed?,
+    ): TaskDraftResult.Parsed? {
+        if (ai == null) return null
+        if (rule == null) return ai
+        return ai.copy(
+            title = rule.title.ifBlank { ai.title },
+            type = rule.type ?: ai.type,
+            priority = rule.priority ?: ai.priority,
+            estimateMinutes = rule.estimateMinutes ?: ai.estimateMinutes,
+        )
+    }
+}

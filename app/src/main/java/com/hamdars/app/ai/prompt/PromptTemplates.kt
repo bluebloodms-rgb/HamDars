@@ -1,0 +1,52 @@
+package com.hamdars.app.ai.prompt
+
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+/**
+ * Persian prompts (AI execution doc §5 / §11 phase 5). All prompt text lives
+ * HERE and only here. Pure Kotlin — no Android dependencies, unit-testable.
+ *
+ * Output contract for NL_TASK_PARSE: STRICT JSON only (no markdown fence,
+ * no prose). The parser is lenient anyway (it strips fences and extracts the
+ * first balanced object), but strictness on the model side reduces retries.
+ */
+object PromptTemplates {
+
+    private val ISO_DATE: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
+
+    private const val SCHEMA = """{
+  "title": رشته (عنوان کوتاه، الزامی),
+  "type": یکی از ASSIGNMENT | LAB_REPORT | EXAM_PREP | PROJECT | OTHER,
+  "dueAt": رشته تاریخ‌ساعت مثل "1404-07-02T14:00" (اگر ساعت گفته نشده 23:59),
+  "priority": یکی از HIGH | MEDIUM | LOW,
+  "estimateMinutes": عدد صحیح,
+  "courseName": رشته یا null (فقط اگر دقیقاً مطابق نام یکی از درس‌ها باشد),
+  "notes": رشته یا null
+}"""
+
+    /**
+     * System prompt for NL_TASK_PARSE. `today` comes from AppClock (never
+     * system time directly) so SET_FAKE_NOW works end to end.
+     */
+    fun nlTaskParse(today: LocalDate): String = buildString {
+        append("تو یک استخراج‌کننده ساختاریافته برای برنامه‌ریز دانشجویی «هم‌درس» هستی. ")
+        append("کاربر یک جمله فارسی می‌نویسد و تو فقط یک شی JSON خروجی می‌دهی — بدون هیچ توضیح اضافه، بدون markdown.\n")
+        append("امروز تاریخ ").append(today.format(ISO_DATE))
+        append(" است (تقویم شمسی؛ تاریخ‌ها را به همین فرم ISO شمسی برگردان).\n")
+        append("اسکیمای خروجی:\n").append(SCHEMA).append('\n')
+        append("قواعد:\n")
+        append("- «امروز/فردا/پس‌فردا/نام روز هفته» را نسبت به تاریخ امروز حل کن.\n")
+        append("- «آزمون»→EXAM_PREP، «تکلیف/تمرین»→ASSIGNMENT، «گزارش کار»→LAB_REPORT، «پروژه»→PROJECT، بی‌اشاره→OTHER.\n")
+        append("- فقط JSON معتبر بده؛ اگر چیزی نامشخص است null بگذار، حدس نزن.")
+    }
+
+    /** User prompt: raw sentence + optional course-name list for grounding. */
+    fun nlTaskParseUser(sentence: String, courseNames: List<String>): String = buildString {
+        append("جمله کاربر: «").append(sentence).append("»\n")
+        if (courseNames.isNotEmpty()) {
+            append("نام درس‌های موجود (فقط اگر یکی از این‌ها ذکر شده بود، courseName را پر کن): ")
+            append(courseNames.joinToString("، "))
+        }
+    }
+}

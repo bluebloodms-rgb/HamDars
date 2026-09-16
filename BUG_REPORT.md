@@ -1,0 +1,71 @@
+# HamDars — Comprehensive Bug Audit
+
+Audit date: 2026-09-16 · Method: automated sweep + on-device ADB (SM-A546E, Android 16)
+
+## Step 0 — Ground truth (extracted from code, not assumptions)
+
+| Fact | Value | Source |
+|---|---|---|
+| Package / applicationId | `com.hamdars.app` | `app/build.gradle.kts` |
+| minSdk / targetSdk / compileSdk | 26 / 34 / 34 | `app/build.gradle.kts:16-21` |
+| Room schema version | **3** (schemas 1, 2, 3 exported to `app/schemas/`) | `HamdarsDatabase.kt` |
+| Migrations in code | `MIGRATION_1_2` (Chelleh tables), `MIGRATION_2_3` (settings columns) | `data/db/Migrations.kt` |
+| Stack | Kotlin, Compose (BOM), Material 3, Room 2.6.1 + KSP, Hilt 2.50, Navigation-Compose 2.7.7 | `app/build.gradle.kts` |
+| Networking deps | **NONE** (offline-only; `work-runtime-ktx` removed in `be97f75`) | manifest + grep |
+| Unit tests | 59/59 at audit start → **68/68 after this audit** | `testDebugUnitTest` |
+| Detekt | NOT configured; not addable offline (artifact not in Gradle cache) | gradle files |
+| Lint | `lintDebug` BLOCKED offline (`ui-test-junit4:1.6.2` not cached for lint classpath) | audit run |
+
+**PRD deviations noted:** none structural (Kotlin chosen at project start per §1); §12.5 instrumented tests replaced by debug fake-clock receivers; backup file-picker automated only via debug receiver.
+
+## Findings
+
+| ID | Severity | Location | Description | Repro | Status |
+|---|---|---|---|---|---|
+| B1 | wrong-behavior | `service/PomodoroController.kt`, `service/PomodoroService.kt`, `MainActivity.kt:39`, `ui/screens/pomodoro/PomodoroScreen.kt:88` (10 wall-clock sites) | Pomodoro elapsed time computed from wall clock → clock jumps / `SET_FAKE_NOW` mixing make the timer drift, jump or hang | Start pomodoro → change system time +10 min → remaining skips 10 min | **fixed** `d4ee35d` — all sites → `SystemClock.elapsedRealtime()` (monotonic); grep = 0 remaining `System.currentTimeMillis` in `app/src/main` |
+| B2 | wrong-behavior | `ui/TaskFormDialog.kt`, `ui/TodayScreen.kt` (time/duration dialogs), `courses/CourseDetailScreen.kt:65`, `CourseFormDialog.kt`, `more/SettingsScreenBody.kt` | Numeric fields parsed without Persian/Arabic digit normalization → «۶۰» parses to null → silent default; plus nullable-receiver chain bug at nav-arg parse | Persian digits ON → type ۶۰ in estimate → saves default instead of 60 | **fixed** `3cefd37` — `String.toLatinDigits()` added to `core/format/PersianDigits.kt` + normalization at every parse site + 5 regression tests (`PersianDigitsTest`); `?.toLongOrNull()` chain fixed |
+| B3 | polish | `test/.../time/JalaliDateTest.kt` | Jalali boundaries (leap 1403, month rolls) had no explicit named regression coverage; no-crash contract for out-of-range dates unpinned | — | **fixed** `BUG-03` commit — 4 explicit tests: `1403-12-30` leap day; `1404-01-01 = 2025-03-21` adjacency; `Shahrivar 31 → Mehr 1 (2025-09-22→23)`; `(1404,12,30)` never throws |
+| B4 | polish | `HamdarsApp.kt` / Settings | No `isIgnoringBatteryOptimizations` check or Persian guidance; Samsung battery optimization can kill exact alarms & FGS | Alarms silently missed on Samsung under battery optimization | **open** — add Settings row with check + «خروج از بهینه‌سازی باتری» guide |
+| B5 | data-loss (risk) | `data/db/Migrations.kt` | No `MigrationTestHelper` coverage for 1→2, 2→3; future SQL/entity drift surfaces only at runtime on real DBs | Install v1 schema APK → upgrade → no automated guard | **open (blocked offline)** — `androidx.room:room-testing` not in cache; add migration tests on first online build |
+| B6 | polish | lint/detekt tooling | `lintDebug` blocked offline (lint classpath artifact missing); detekt absent and not addable offline | `./gradlew :app:lintDebug --offline` | **open (blocked)** — run once online, then fix high-severity findings |
+| B7 | polish | `BootReceiver.kt` | Boot re-schedule verified via explicit broadcast (M3) but not yet after a real `adb reboot` in this audit | `adb reboot && adb wait-for-device` → `dumpsys alarm \| grep hamdars` | **open (manual)** — §12.2 recipe for human review |
+
+## Step 2 — Hotspot audit results (grep evidence)
+
+| Tag | Result | Verdict |
+|---|---|---|
+| [CLOCK] | `System.currentTimeMillis` etc. outside `core/time/AppClock`: **0 hits** after B1 fix (was 10 sites) | fixed |
+| [TIMER] | Pomodoro now 100% `elapsedRealtime` (monotonic) across Controller/Service/MainActivity/Screen | fixed (B1) |
+| [RTL] | `padding(left/right)`, `Alignment.Left/Right`, left/right `PaddingValues`: **0 hits** | not-a-bug |
+| [FA] | Arabic `ي ك إ أ ة` and `إلغاء/حفظ/تعديل`: **0 hits** (`tooling/audit_strings.py` exit 0; `ئ` whitelisted as correct Persian) | not-a-bug |
+| [DIGIT] | All UI `toIntOrNull()/toLongOrNull()` sites normalize via `toLatinDigits()` first (B2); times zero-padded 24h via `PersianDigits.time()` | fixed (B2) |
+| [JALALI] | Explicit boundary tests added (B3); comparisons use zero-padded ISO `yyyy-MM-dd` (lexicographic == chronological) and minute-of-day numbers in the planner | not-a-bug + tests |
+| [ROOM-DEFAULT] | `MIGRATION_2_3` adds `chellehGraceEnabled … DEFAULT 1`, `chellehNudgeTime … DEFAULT 1260` — matches Kotlin defaults (`true`, `21*60`); v1→v2 CREATE TABLEs match entities exactly | not-a-bug |
+| [FK-IDX] | All FKs indexed: `chellehs.habitId`, `daily_bites.habitId/chellehId` (+ unique `(habitId,date)`), session/task FK indices | not-a-bug |
+| [ALARM] | `setExactAndAllowWhileIdle`, `canScheduleExactAlarms()` fallback, `POST_NOTIFICATIONS` runtime request (API 33+), boot receiver present | not-a-bug (reboot = B7) |
+| [OEM] | No battery-optimization guard anywhere | **open (B4)** |
+| [PLAN] | Adjacency proven by `freeGaps` complement test (busy-end 570 → chunk starts 570) and `plan_neverOverlapsBusy` (chunk starts exactly at busy end 480); 80% buffer computed on **free minutes** (960 free → 768 budget, asserted); no midnight crossing possible (everything clamped in `[dayStart, dayEnd]`) | not-a-bug |
+| [CHELLEH] | 8th SPECIAL **rejected** (`QUOTA_EXHAUSTED`), 2nd EMERGENCY rejected, SMALL unlimited; grace SMALL-only ≤12:00 (11:59 ok / 12:01 reset tests); reset → attempt 1 with FIRST-attempt prefill (R8); graduation cap 55→60 (R7); fractional 2.5 round-trip; wizard R9 validation | not-a-bug (tests exist) |
+| [BACKUP] | Restore transactional (single `withTransaction`), v1 import supported, JSON UTF-8 (ZWNJ roundtrips), export via single Room connection (SQLite serializes writes); M6 device round-trip (pm clear → restore → DB diff identical) | not-a-bug |
+| [COMPOSE] | All 4 `itemsIndexed` sites **keyed** (`tl_`, `dl_`, `hb_`, `gh_`); Today data precomputed once per refresh; no scroll-position-driven UI (no `derivedStateOf` need); unstable params confined to VM-owned state | not-a-bug |
+
+## Step 3 — On-device (SM-A546E, Android 16, USB `RZCW405PT1B`)
+
+| Check | Result |
+|---|---|
+| Install latest debug build (`lastUpdateTime 2026-09-16 15:08`) | ✅ |
+| Cold launch + `logcat` scan (`FATAL EXCEPTION` / `E AndroidRuntime`) | ✅ 0 hits, pid stable |
+| Full screen-path walk (Today/Timetable/Tasks/Courses/Habits/Chelleh/Pomodoro/Settings/Backup) | ✅ across milestone tests (TEST_REPORT.md) |
+| Rotation / background-foreground | ✅ Pomodoro FGS survives backgrounding (M6) |
+| pm clear + restore round-trip | ✅ M6 (`BackupDebugReceiver`, DB diff identical) |
+| Monkey `--throttle 200 -s 42 2000` | started at audit-close; output `/tmp/monkey_out.txt` (record verdict in TEST_REPORT.md when it finishes) |
+| Real reboot | ⛔ not run this audit (B7) |
+
+## Step 4 — Fix order honored
+
+wrong-behavior (B1, B2) → polish/coverage (B3). Each fix = its own commit, no refactors mixed:
+
+- `d4ee35d` B1 — monotonic pomodoro clock
+- `3cefd37` B2 — digit normalization + nullable nav-arg fix
+- `BUG-03` commit — Jalali boundary regression tests
+- this commit — BUG_REPORT.md

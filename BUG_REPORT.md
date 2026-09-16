@@ -58,7 +58,7 @@ Audit date: 2026-09-16 · Method: automated sweep + on-device ADB (SM-A546E, And
 | Full screen-path walk (Today/Timetable/Tasks/Courses/Habits/Chelleh/Pomodoro/Settings/Backup) | ✅ across milestone tests (TEST_REPORT.md) |
 | Rotation / background-foreground | ✅ Pomodoro FGS survives backgrounding (M6) |
 | pm clear + restore round-trip | ✅ M6 (`BackupDebugReceiver`, DB diff identical) |
-| Monkey `--throttle 200 -s 42 2000` | started at audit-close; output `/tmp/monkey_out.txt` (record verdict in TEST_REPORT.md when it finishes) |
+| Monkey `--throttle 200 -s 42 2000` | ✅ **2000/2000 events injected, 0 crashes** (`FATAL EXCEPTION` = 0 after run; benign `EACCES /dev/input/event0` flip note) |
 | Real reboot | ⛔ not run this audit (B7) |
 
 ## Step 4 — Fix order honored

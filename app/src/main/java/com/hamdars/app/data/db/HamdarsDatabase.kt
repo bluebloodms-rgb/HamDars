@@ -2,9 +2,14 @@ package com.hamdars.app.data.db
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import com.hamdars.app.ai.data.AiHistoryRow
+import com.hamdars.app.ai.data.AiRemoteConfig
+import com.hamdars.app.ai.data.AiSettings
+import com.hamdars.app.ai.data.AiLocalModel
+import com.hamdars.app.ai.data.AiSuggestionRow
 
 /**
- * HamDars local database — schema version 1.
+ * HamDars local database — schema version 4.
  * All dates/times are stored as ISO strings ("yyyy-MM-dd", "yyyy-MM-ddTHH:mm")
  * or minutes-from-midnight ints to keep the data layer UI- and locale-agnostic.
  */
@@ -22,8 +27,13 @@ import androidx.room.RoomDatabase
         GrowthHabit::class,
         Chelleh::class,
         DailyBite::class,
+        AiSettings::class,
+        AiRemoteConfig::class,
+        AiLocalModel::class,
+        AiHistoryRow::class,
+        AiSuggestionRow::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class HamdarsDatabase : RoomDatabase() {
@@ -36,6 +46,7 @@ abstract class HamdarsDatabase : RoomDatabase() {
     abstract fun studyLogDao(): StudyLogDao
     abstract fun settingsDao(): SettingsDao
     abstract fun chellehDao(): ChellehDao
+    abstract fun aiDao(): com.hamdars.app.ai.data.AiDao
 
     companion object {
         const val NAME = "hamdars.db"

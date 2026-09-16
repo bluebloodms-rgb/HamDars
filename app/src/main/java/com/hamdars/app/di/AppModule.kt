@@ -7,6 +7,7 @@ import com.hamdars.app.core.time.DefaultAppClock
 import com.hamdars.app.data.db.HamdarsDatabase
 import com.hamdars.app.data.db.MIGRATION_1_2
 import com.hamdars.app.data.db.MIGRATION_2_3
+import com.hamdars.app.data.db.MIGRATION_3_4
 import com.hamdars.app.service.ChellehSettingsStore
 import com.hamdars.app.service.DefaultChellehSettingsStore
 import dagger.Binds
@@ -25,7 +26,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): HamdarsDatabase =
         Room.databaseBuilder(context, HamdarsDatabase::class.java, HamdarsDatabase.NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .fallbackToDestructiveMigrationOnDowngrade()
             .build()
 

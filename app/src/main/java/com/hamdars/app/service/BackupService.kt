@@ -24,6 +24,7 @@ data class BackupSummary(
     val growthHabits: Int,
     val chellehs: Int,
     val dailyBites: Int,
+    val aiSuggestions: Int = 0,
 )
 
 /**
@@ -39,7 +40,7 @@ class BackupService @Inject constructor(
     private val scheduler: ReminderScheduler,
 ) {
     companion object {
-        const val BACKUP_VERSION = 2
+        const val BACKUP_VERSION = 4
         const val LEGACY_VERSION = 1
     }
 
@@ -62,6 +63,11 @@ class BackupService @Inject constructor(
         root.add("chellehs", gson.toJsonTree(db.chellehDao().allChellehs()))
         root.add("daily_bites", gson.toJsonTree(db.chellehDao().allBites()))
         root.add("settings", gson.toJsonTree(db.settingsDao().get()))
+        root.add("ai_settings", gson.toJsonTree(db.aiDao().settings() ?: com.hamdars.app.ai.data.AiSettings()))
+        root.add("ai_remote_config", gson.toJsonTree(db.aiDao().remoteConfig() ?: com.hamdars.app.ai.data.AiRemoteConfig()))
+        root.add("ai_local_model", gson.toJsonTree(db.aiDao().localModel() ?: com.hamdars.app.ai.data.AiLocalModel()))
+        root.add("ai_history", gson.toJsonTree(db.aiDao().recentHistory(100)))
+        root.add("ai_suggestions", gson.toJsonTree(db.aiDao().allSuggestions()))
         return gson.toJson(root)
     }
 
@@ -84,6 +90,7 @@ class BackupService @Inject constructor(
             growthHabits = count("growth_habits"),
             chellehs = count("chellehs"),
             dailyBites = count("daily_bites"),
+            aiSuggestions = count("ai_suggestions"),
         )
     }
 
@@ -106,6 +113,30 @@ class BackupService @Inject constructor(
         val growthHabits = parseList<com.hamdars.app.data.db.GrowthHabit>(root, "growth_habits")
         val chellehs = parseList<com.hamdars.app.data.db.Chelleh>(root, "chellehs")
         val bites = parseList<com.hamdars.app.data.db.DailyBite>(root, "daily_bites")
+        // AI tables (v4): older backups have no AI section — reset to defaults.
+        val aiSettings: com.hamdars.app.ai.data.AiSettings? = try {
+            root.get("ai_settings")?.takeIf { !it.isJsonNull }?.let {
+                gson.fromJson(it, com.hamdars.app.ai.data.AiSettings::class.java)
+            }
+        } catch (e: Exception) {
+            throw IllegalArgumentException("بخش تنظیمات هوش مصنوعی فایل خراب است")
+        }
+        val aiRemote: com.hamdars.app.ai.data.AiRemoteConfig? = try {
+            root.get("ai_remote_config")?.takeIf { !it.isJsonNull }?.let {
+                gson.fromJson(it, com.hamdars.app.ai.data.AiRemoteConfig::class.java)
+            }
+        } catch (e: Exception) {
+            throw IllegalArgumentException("بخش پیکربندی هوش مصنوعی فایل خراب است")
+        }
+        val aiLocal: com.hamdars.app.ai.data.AiLocalModel? = try {
+            root.get("ai_local_model")?.takeIf { !it.isJsonNull }?.let {
+                gson.fromJson(it, com.hamdars.app.ai.data.AiLocalModel::class.java)
+            }
+        } catch (e: Exception) {
+            throw IllegalArgumentException("بخش مدل هوش مصنوعی فایل خراب است")
+        }
+        val aiHistory = parseList<com.hamdars.app.ai.data.AiHistoryRow>(root, "ai_history")
+        val aiSuggestions = parseList<com.hamdars.app.ai.data.AiSuggestionRow>(root, "ai_suggestions")
         val settings: Settings? = try {
             root.get("settings")?.takeIf { !it.isJsonNull }?.let {
                 gson.fromJson(it, Settings::class.java)
@@ -155,6 +186,14 @@ class BackupService @Inject constructor(
             bites.forEach { db.chellehDao().insertBite(it) }
             db.settingsDao().clear()
             db.settingsDao().insert(settings ?: Settings())
+            // AI tables: restored from v4 backups, reset to defaults for v1–v3.
+            db.aiDao().clearSuggestions()
+            db.aiDao().clearHistory()
+            db.aiDao().upsertSettings(aiSettings ?: com.hamdars.app.ai.data.AiSettings())
+            db.aiDao().upsertRemoteConfig(aiRemote ?: com.hamdars.app.ai.data.AiRemoteConfig())
+            db.aiDao().upsertLocalModel(aiLocal ?: com.hamdars.app.ai.data.AiLocalModel())
+            aiHistory.forEach { db.aiDao().insertHistory(it) }
+            aiSuggestions.forEach { db.aiDao().insertSuggestion(it) }
         }
         // Rebuild all alarms to match the restored data (§7).
         scheduler.scheduleAll()

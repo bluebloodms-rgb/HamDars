@@ -1,0 +1,48 @@
+package com.hamdars.app.ai.provider
+
+/**
+ * AI layer contracts (AI Phase — execution doc §3).
+ *
+ * Ground rules (non-negotiable):
+ * - AI suggests; the user decides. Nothing is saved without explicit user action.
+ * - Providers receive strings and return strings — they can NEVER inject Room,
+ *   AppClock, or any repository. Context (course names, today's Jalali date) is
+ *   baked into the prompt as plain text by AiAssistant/PromptBuilder.
+ * - Default mode is NONE (fully offline behavior, AI hidden in the UI).
+ */
+
+/** Where inference happens. */
+enum class AiMode { NONE, LOCAL, REMOTE }
+
+/** Registered AI features (AI Phase MVP registers only NL_TASK_PARSE). */
+enum class AiCapability { NL_TASK_PARSE, TASK_BREAKDOWN, PLAN_SUGGEST, WEEKLY_INSIGHT }
+
+/** One inference request. Pure data — no Android types. */
+data class AiRequest(
+    val capability: AiCapability,
+    val systemPrompt: String,
+    val userPrompt: String,
+    val maxTokens: Int = 512,
+    val temperature: Double = 0.2,
+    val timeoutMs: Long = 60_000,
+)
+
+/** All failure kinds mapped to Persian messages in the UI (AI doc §5.3). */
+sealed class AiError {
+    object NotConfigured : AiError()
+    object ModelNotLoaded : AiError()
+    object Oom : AiError()
+    object Timeout : AiError()
+    object Network : AiError()
+    object Auth : AiError()
+    object RateLimited : AiError()
+    object Server : AiError()
+    object MalformedResponse : AiError()
+    object BlockedByPolicy : AiError()
+    object Cancelled : AiError()
+}
+
+sealed class AiOutcome {
+    data class Success(val text: String, val elapsedMs: Long) : AiOutcome()
+    data class Failure(val error: AiError) : AiOutcome()
+}

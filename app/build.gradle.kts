@@ -52,6 +52,10 @@ android {
     lint {
         checkReleaseBuilds = false
     }
+    // MigrationTestHelper reads the exported schemas (B5).
+    sourceSets {
+        getByName("androidTest").assets.srcDirs("$projectDir/schemas")
+    }
     composeOptions {
         // Compose compiler matched to Kotlin 1.9.22.
         kotlinCompilerExtensionVersion = "1.5.8"
@@ -95,6 +99,9 @@ dependencies {
     // JSON for backup/export (M6)
     implementation("com.google.code.gson:gson:2.10.1")
 
+    // Encrypted API-key storage (AI phase): Keystore-backed SharedPreferences.
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+
     // NOTE: WorkManager is intentionally NOT used. All scheduling goes through
     // AlarmManager + broadcast receivers (ReminderScheduler / BootReceiver), which keeps
     // the app fully offline: work-runtime would merge ACCESS_NETWORK_STATE into the
@@ -107,4 +114,6 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    // Migration guards (B5): runs on device via connectedDebugAndroidTest.
+    androidTestImplementation("androidx.room:room-testing:2.6.1")
 }

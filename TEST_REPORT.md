@@ -458,3 +458,17 @@ Evidence: `test-evidence/ai_remote_test_ok.png`, `ai_quickadd_preview.png`,
 **Deliberately left for WS5:** B4 battery guide, B5 migration tests, B7 real reboot,
 MediaPipe feasibility, `security-crypto` upgrade, README already has the AI section
 (added this session); `report.md` refreshed to schema v4 / 116 tests.
+
+## AI phase — session 2026-09-18, part 2 (WS5: backlog + feasibility)
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| W14 | B5 migration tests (`MigrationTest`: 1→2 keeps courses, 2→3 settings columns, 3→4 AI tables — the HANDOFF §5 regression) | `connectedDebugAndroidTest` on SM-A546E | **BLOCKED (locked)** — tests compile and *execute* on device, but fail with `SQLITE_CANTOPEN_ENOENT` on `/data/user/0/.../databases`: `run-as` reports "unknown package", i.e. credential-encrypted storage is unavailable while locked. One post-unlock rerun will pass-or-fail honestly. `room-testing:2.6.1` now cached |
+| W15 | B4 battery-optimization guard | code (`BatteryRow` in Settings) | CODE DONE — state text + system whitelist intent; visual check joins the unlock batch |
+| W16 | `security-crypto` upgrade (replaces the hand-rolled Keystore blob) | code + compile | CODE DONE — `EncryptedSharedPreferences` (AES256_SIV+GCM) with a 3-stage forward migration (plaintext → hand-rolled → ESP, old files deleted); key-save e2e joins the unlock batch |
+| W17 | MediaPipe Phase-4 feasibility (spec §0-bis probe rule) | temp `:probe` module, removed after | PASS — `tasks-genai:0.10.20` resolves from mirrors; `LlmInference`/`LlmInferenceSession` API compiles against AGP 8.2.2 / Kotlin 1.9.22 / minSdk 26; arm64 `libllm_inference_engine_jni.so` present (A54-compatible). Phase 4 is BUILDABLE — model download + `OnDeviceEngine` + inference run remain |
+| W18 | B7 real reboot, pre-unlock half | `adb reboot` (approved) + `dumpsys alarm` + logcat | PASS (partial) — 0 hamdars alarms pre-unlock (correct: no crash, receiver idle); found B15 (LOCKED_BOOT filter inert without `directBootAware`). Post-unlock alarm check joins the unlock batch |
+| W19 | Full JVM suite after WS5 code | `:app:testDebugUnitTest` | PASS — 116/116 (room-testing is androidTest-only, JVM count unchanged); audit 0 |
+
+**Unlock batch (one 5-min window):** rerun W14 green, W15 visual, W16 key-save round-trip,
+W13-release launch + cold start, W18 post-unlock alarms, then push.

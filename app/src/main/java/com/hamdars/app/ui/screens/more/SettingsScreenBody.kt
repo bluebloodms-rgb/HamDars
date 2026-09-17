@@ -86,6 +86,7 @@ fun SettingsBody(
         SwitchRow("خلاصه روزانه ساعت ۸", cur.dailySummaryEnabled) {
             cur = cur.copy(dailySummaryEnabled = it); onEdit(cur)
         }
+        BatteryRow()
         SectionTitle("نمایش")
         SwitchRow("ارقام فارسی", cur.persianDigits) {
             cur = cur.copy(persianDigits = it); onEdit(cur)
@@ -161,6 +162,56 @@ private fun NumberRow(label: String, value: Int, onChange: (Int) -> Unit) {
 private fun BackRow(onBack: () -> Unit) {
     TextButton(onClick = onBack) { Text("‹ بازگشت") }
     Spacer(Modifier.size(4.dp))
+}
+
+/**
+ * Battery-optimization guard (BUG_REPORT B4): Samsung aggressively kills exact
+ * alarms and the pomodoro service unless the app is whitelisted. One row shows
+ * the current state and opens the system whitelist screen on tap.
+ */
+@Composable
+private fun BatteryRow() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val pkg = ctx.packageName
+    var ignored by remember {
+        mutableStateOf(
+            runCatching {
+                val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+                pm?.isIgnoringBatteryOptimizations(pkg) == true
+            }.getOrDefault(false),
+        )
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                if (ignored) "بهینه‌سازی باتری: خاموش (اعلان‌ها دقیق می‌رسند)"
+                else "بهینه‌سازی باتری: روشن (ممکن است اعلان‌ها دیر برسند)",
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                onClick = {
+                    runCatching {
+                        ctx.startActivity(
+                            android.content.Intent(
+                                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                android.net.Uri.parse("package:$pkg"),
+                            ),
+                        )
+                    }
+                    // Re-read on return; the activity resumes and recomposes.
+                    ignored = runCatching {
+                        ctx.getSystemService(android.os.PowerManager::class.java)
+                            ?.isIgnoringBatteryOptimizations(pkg) == true
+                    }.getOrDefault(ignored)
+                },
+            ) { Text(if (ignored) "مدیریت" else "خاموش کردن") }
+        }
+        Text(
+            "برای رسیدن به‌موقع یادآوری‌ها، هم‌درس را از بهینه‌سازی باتری خارج کن.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @Composable

@@ -21,7 +21,7 @@ object QuickAddParser {
 
     private val WEEKDAYS = mapOf(
         "شنبه" to DayOfWeek.SATURDAY,
-        "یکشنبه" to DayOfWeek.SUNDAY, "يكشنبه" to DayOfWeek.SUNDAY,
+        "یکشنبه" to DayOfWeek.SUNDAY, "یک‌شنبه" to DayOfWeek.SUNDAY,
         "دوشنبه" to DayOfWeek.MONDAY,
         "سه‌شنبه" to DayOfWeek.TUESDAY, "سه شنبه" to DayOfWeek.TUESDAY, "سهشنبه" to DayOfWeek.TUESDAY,
         "چهارشنبه" to DayOfWeek.WEDNESDAY,
@@ -43,7 +43,7 @@ object QuickAddParser {
      * mention stay null (title falls back to the cleaned sentence itself).
      */
     fun parse(sentence: String, today: LocalDate): TaskDraftResult.Parsed? {
-        val cleaned = sentence.trim().toLatinDigits()
+        val cleaned = sentence.trim().replace('\u064a', 'ی').replace('\u0643', 'ک')
         if (cleaned.isEmpty()) return null
         var rest = cleaned
 
@@ -56,7 +56,7 @@ object QuickAddParser {
             rest.contains("فردا") -> { rest = rest.replace("فردا", ""); today.plusDays(1) }
             rest.contains("امروز") -> { rest = rest.replace("امروز", ""); today }
             else -> {
-                val wd = WEEKDAYS.entries.firstOrNull { rest.contains(it.key) }
+                val wd = WEEKDAYS.entries.sortedByDescending { it.key.length }.firstOrNull { rest.contains(it.key) }
                 if (wd != null) {
                     rest = rest.replace(wd.key, "")
                     var d = today.plusDays(1)
@@ -70,11 +70,12 @@ object QuickAddParser {
         var time: LocalTime = LocalTime.of(23, 59)
         val hourRegex = Regex("ساعت\\s*(\\d{1,2})(?::(\\d{2}))?")
         val colonRegex = Regex("(\\d{1,2}):(\\d{2})")
-        val timeMatch = hourRegex.find(rest) ?: colonRegex.find(rest)
+        val normalizedTime = rest.toLatinDigits()
+        val timeMatch = hourRegex.find(normalizedTime) ?: colonRegex.find(normalizedTime)
         timeMatch?.let { m ->
             val h = m.groupValues[1].toIntOrNull()?.takeIf { it in 0..23 } ?: return@let
             val min = m.groupValues[2].toIntOrNull()?.takeIf { it in 0..59 } ?: 0
-            rest = rest.replaceFirst(m.value, "")
+            rest = rest.removeRange(m.range)
             time = LocalTime.of(h, min)
         }
 

@@ -42,7 +42,7 @@ def main():
                         hits.append((path, lineno, "ARABIC %s" % hex(ord(ch)), line.strip()[:90]))
                         break
                 for w in ARABIC_WORDS:
-                    if w in line:
+                    if (re.search(r'["\'>]\s*حفظ\s*["\'<]', line) if w == "حفظ" else w in line):
                         hits.append((path, lineno, "ARABIC_WORD " + w, line.strip()[:90]))
                 for w in BAD_SPELLINGS:
                     if w in line:

@@ -39,6 +39,7 @@ object DatabaseModule {
     @Provides fun studyLogDao(db: HamdarsDatabase) = db.studyLogDao()
     @Provides fun settingsDao(db: HamdarsDatabase) = db.settingsDao()
     @Provides fun chellehDao(db: HamdarsDatabase) = db.chellehDao()
+    @Provides fun aiDao(db: HamdarsDatabase) = db.aiDao()
 }
 
 @Module

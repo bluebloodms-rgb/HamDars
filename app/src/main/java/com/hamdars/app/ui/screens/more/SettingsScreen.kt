@@ -34,7 +34,9 @@ import kotlinx.coroutines.launch
 class SettingsVm @Inject constructor(
     private val repo: SettingsRepository,
     private val scheduler: ReminderScheduler,
+    private val clock: com.hamdars.app.core.time.AppClock,
 ) : ViewModel() {
+    fun today() = clock.today()
     val state = repo.observe()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Settings())
 
@@ -56,6 +58,7 @@ fun SettingsScreen(onBack: () -> Unit = {}, vm: SettingsVm = hiltViewModel()) {
     var msg by remember { mutableStateOf<String?>(null) }
     SettingsBody(
         initial = dirty ?: s,
+        today = vm.today(),
         msg = msg,
         onEdit = { dirty = it; msg = null },
         onSave = { cur ->

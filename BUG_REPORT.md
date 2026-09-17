@@ -29,6 +29,13 @@ Audit date: 2026-09-16 · Method: automated sweep + on-device ADB (SM-A546E, And
 | B5 | data-loss (risk) | `data/db/Migrations.kt` | No `MigrationTestHelper` coverage for 1→2, 2→3; future SQL/entity drift surfaces only at runtime on real DBs | Install v1 schema APK → upgrade → no automated guard | **open (blocked offline)** — `androidx.room:room-testing` not in cache; add migration tests on first online build |
 | B6 | polish | lint/detekt tooling | `lintDebug` blocked offline (lint classpath artifact missing); detekt absent and not addable offline | `./gradlew :app:lintDebug --offline` | **open (blocked)** — run once online, then fix high-severity findings |
 | B7 | polish | `BootReceiver.kt` | Boot re-schedule verified via explicit broadcast (M3) but not yet after a real `adb reboot` in this audit | `adb reboot && adb wait-for-device` → `dumpsys alarm \| grep hamdars` | **open (manual)** — §12.2 recipe for human review |
+| B8 | polish | `ui/screens/ai/QuickAddBar.kt:137` | Arabic «تأیید» in AI quick-add confirm button | — | **fixed 2026-09-17** — «تایید و ویرایش در فرم»; audit 0 |
+| B9 | polish | `tooling/audit_strings.py` | «حفظ» word-match false-positived on the Persian verb in AI settings copy | — | **fixed 2026-09-17** — match now requires quoted-string context |
+| B10 | polish | `ai/parse/QuickAddParser.kt:24` | Arabic `يكشنبه` alias needed audit whitelist | — | **fixed (better) 2026-09-17** — parser normalizes Arabic ي/ك at input; no whitelist needed |
+| B11 | polish | `tooling/audit_strings.py` | audit had never run over the new AI files (3 hits, exit 1) | — | **fixed 2026-09-17** — total: 0, exit 0 |
+| B12 | privacy | `ai/settings/ApiKeyStore.kt` | Remote API key stored as **plaintext** file in filesDir | — | **fixed 2026-09-17** — Android Keystore AES-256-GCM (`noBackupFilesDir` + `AtomicFile`), transparent plaintext migration on first read |
+| B13 | wrong-behavior | `AiSettingsRepository` + consent dialog | REMOTE could be stored without consent ever being accepted (UI-only gate); consent dialog had no required checkbox | — | **fixed 2026-09-17** — `effectiveMode()` degrades unconsented REMOTE to NONE on read, `setMode(REMOTE)` refuses on write, checkbox gate in dialog; 6 unit tests + on-device verified |
+| B14 | policy | 4 sites (`TaskFormDialog`, `BackupVm`, `SettingsScreenBody`×2) called `LocalDate.now()` directly, breaking the AppClock rule (§1.3 rule 1) | — | **fixed 2026-09-17** — all routed through injected `AppClock`; grep = 0 hits |
 
 ## Step 2 — Hotspot audit results (grep evidence)
 

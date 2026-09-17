@@ -399,3 +399,35 @@ Screenshot: `test-evidence/fix_habit_delete_and_datepicker.png`. 53/53 unit test
 | C5 | No crashes during all flows | logcat | PASS — 0 FATAL |
 
 Notes: pair rule (second class exactly 2 days after, same time) implemented in core/plan/CourseRules.kt (pure, unit-tested); deleteSession removes the derived mate to avoid orphans.
+
+## AI phase — session 2026-09-17 (handoff continuation, uncommitted batch + hardening)
+
+Baseline found broken and fixed first (handoff §2.1 had claimed the tree green, but
+`testDebugUnitTest` was not green as left): `TaskDraftParserTest` missing enum imports
+(did not compile), `AiRouterTest` fake delayed `timeoutMs` (raced virtual time),
+`QuickAddParser` applying `toLatinDigits` before keyword matching ate bare «۲» as time
+and the weekday map was not longest-first. Fixes: parser cleanup (Arabic ي/ك normalized
+at input — replaces the whitelisted B10 exception, audit now passes without it), router
+fake uses an explicit `delayMs`, test imports restored, «تأیید»→«تایید» (B8),
+audit-script «حفظ» match tightened to quoted-string contexts (B9).
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| A1 | Clock-policy sweep: zero `LocalDate.now()` outside AppClock | grep | PASS — TaskFormDialog now takes `AppClock` (both call sites wired), BackupVm + SettingsScreenBody routed through injected clock; 0 hits |
+| A2 | API key storage upgraded: plaintext filesDir file → Android Keystore AES-256-GCM (12-byte IV, version byte, `AtomicFile` in `noBackupFilesDir`) with transparent plaintext→encrypted migration on first read | code + unit suite | PASS — `FileApiKeyStore` rewritten, interface unchanged; legacy file deleted after migration |
+| A3 | Key input masked + save feedback; save/delete on Dispatchers.IO with Persian result message | code + build | PASS — `PasswordVisualTransformation`, `keyMessage` surfaced in settings UI |
+| A4 | Consent gate: stored `mode=REMOTE` without current `consentVersion`+timestamp resolves to NONE (read path AND write path: `setMode(REMOTE)` refuses without consent); consent dialog requires explicit checkbox «با فعال‌سازی، موافقم» before «فعال کن» enables | `AiConsentGateTest` (6 tests) + on-device | PASS — 104/104 unit tests; on-device: dialog blocks until tick, remote section only after accept |
+| A5 | AI settings page smoke on device (fresh install, carousel + coach marks skipped) | adb uiautomator | PASS — More → «هوش مصنوعی (خاموش)» opens; mode chips + local placeholder render |
+| A6 | Remote enable flow on device | adb uiautomator + screenshots | PASS — consent shown, confirm disabled until checkbox ticked, remote section (endpoint/key/test-connection) renders after accept; 0 FATAL |
+| A7 | Full suite + build + lint | `:app:testDebugUnitTest :app:assembleDebug :app:lintDebug` | PASS — 104 tests, 0 failures; lint ran once online (cached afterwards; the B6 blockers `androidx.test.ext:junit`, `espresso-core`, `ui-test-junit4` resolved from mirrors) |
+| A8 | String audit + clock grep | `tooling/audit_strings.py`, grep | PASS — total: 0, exit 0; clock grep: 0 hits in app/src/main |
+
+Evidence: `test-evidence/ai_consent_checkbox.png`, `test-evidence/ai_remote_consent_enabled.png`.
+
+**NOT yet verified on device (still open, handoff §6):** the Tasks quick-add bar flow
+(type Persian sentence → rule-based draft preview → «تایید و ویرایش در فرم» opens
+prefilled form) — blocked by `adb shell input text` being unable to send Persian
+(§12.3); needs ADBKeyBoard or an instrumented test. Test-connection against a live
+endpoint (no key/URL configured in this session). Key persistence across process
+restart (unit-covered only). Stored-consent state after app restart was not re-checked
+after the final install.

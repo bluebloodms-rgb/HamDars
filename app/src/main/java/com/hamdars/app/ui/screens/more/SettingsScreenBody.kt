@@ -36,6 +36,7 @@ import java.time.LocalDate
 @Composable
 fun SettingsBody(
     initial: Settings,
+    today: LocalDate,
     msg: String?,
     onEdit: (Settings) -> Unit,
     onSave: (Settings) -> Unit,
@@ -114,8 +115,8 @@ fun SettingsBody(
                 } else {
                     cur.semesterEndDate
                 }
-                iso?.let { LocalDate.parse(it) } ?: LocalDate.now()
-            } catch (e: Exception) { LocalDate.now() }
+                iso?.let { LocalDate.parse(it) } ?: today
+            } catch (e: Exception) { today }
             com.hamdars.app.ui.screens.JalaliDatePickerDialog(
                 initial = base,
                 onDismiss = { pickDateFor = null },

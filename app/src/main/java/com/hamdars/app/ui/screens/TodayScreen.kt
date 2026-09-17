@@ -91,6 +91,8 @@ class TodayViewModel @Inject constructor(
     private val planService: PlanService,
 ) : ViewModel() {
 
+    val appClock: AppClock get() = clock
+
     private val todayIso = clock.today().toString()
 
     private val planMessageFlow =
@@ -715,6 +717,7 @@ fun TodayScreen(
         TaskFormDialog(
             existing = null,
             courses = courses,
+            clock = viewModel.appClock,
             onDismiss = { showTaskForm = false },
             onSave = { viewModel.saveTask(it); showTaskForm = false },
         )

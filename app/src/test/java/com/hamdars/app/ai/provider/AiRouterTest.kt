@@ -11,10 +11,11 @@ class AiRouterTest {
 
     private class FakeProvider(override val mode: AiMode) : AiProvider {
         var ready = true
+        var delayMs = 0L
         var respond: (AiRequest) -> AiOutcome = { AiOutcome.Success("ok", 0) }
         override suspend fun isReady(): Boolean = ready
         override suspend fun complete(request: AiRequest): AiOutcome {
-            delay(request.timeoutMs) // honors virtual time in runTest
+            delay(delayMs)
             return respond(request)
         }
     }
@@ -49,7 +50,7 @@ class AiRouterTest {
 
     @Test
     fun `timeout maps to AiError Timeout`() = runTest {
-        // FakeProvider delays for the FULL timeoutMs → the router's withTimeout fires first.
+        remote.delayMs = 200
         val out = router(AiMode.REMOTE).complete(req.copy(timeoutMs = 100))
         assertTrue(out is AiOutcome.Failure)
         assertEquals(AiError.Timeout, (out as AiOutcome.Failure).error)

@@ -70,6 +70,8 @@ class TasksViewModel @Inject constructor(
     private val clock: AppClock,
 ) : ViewModel() {
 
+    val appClock: AppClock get() = clock
+
     data class RowUi(val task: Task, val course: Course?, val countdown: Countdown.Info)
 
     /** Filter chips (§4.3): empty set = no filter. */
@@ -149,6 +151,8 @@ fun TasksScreen(
     var editTask by remember { mutableStateOf<Task?>(null) }
     var showForm by remember { mutableStateOf(false) }
     var detailTask by remember { mutableStateOf<Task?>(null) }
+    // Smart quick-add draft → prefill the manual form (AI doc §7: nothing auto-saved).
+    var quickPrefill by remember { mutableStateOf<com.hamdars.app.ai.parse.TaskDraftResult.Parsed?>(null) }
 
     Scaffold(
         floatingActionButton = {
@@ -161,6 +165,15 @@ fun TasksScreen(
     ) { pad ->
         Column(Modifier.padding(pad).padding(16.dp)) {
             Text("تسک‌ها", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(8.dp))
+            // Smart quick-add bar: Persian sentence → editable draft (§7, PRD §8).
+            com.hamdars.app.ui.screens.ai.QuickAddBar(
+                courses = state.courses,
+                onConfirm = { parsed ->
+                    quickPrefill = parsed
+                    showForm = true
+                },
+            )
             Spacer(Modifier.height(8.dp))
             // Filter chips: status | type | course (§4.3).
             FlowRow(
@@ -219,11 +232,22 @@ fun TasksScreen(
     }
 
     if (showForm || editTask != null) {
+        // Quick-add prefill: title/type/date/time/priority/course/estimate/notes.
+        // The normal save path (TaskService via viewModel.save) is unchanged.
+        val prefill = if (editTask == null) quickPrefill else null
         TaskFormDialog(
             existing = editTask,
             courses = state.courses,
-            onDismiss = { showForm = false; editTask = null },
-            onSave = { viewModel.save(it); showForm = false; editTask = null },
+            prefillTitle = prefill?.title,
+            prefillType = prefill?.type?.name,
+            prefillDueAt = prefill?.dueAt?.toString(),
+            prefillPriority = prefill?.priority?.name,
+            prefillCourseName = prefill?.courseName,
+            prefillEstimate = prefill?.estimateMinutes,
+            prefillNotes = prefill?.notes,
+            clock = viewModel.appClock,
+            onDismiss = { showForm = false; editTask = null; quickPrefill = null },
+            onSave = { viewModel.save(it); showForm = false; editTask = null; quickPrefill = null },
         )
     }
 }

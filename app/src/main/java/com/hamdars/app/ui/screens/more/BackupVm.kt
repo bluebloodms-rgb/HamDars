@@ -16,7 +16,7 @@ import com.hamdars.app.service.BackupSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import java.time.LocalDate
+import com.hamdars.app.core.time.AppClock
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.asStateFlow
 @HiltViewModel
 class BackupVm @Inject constructor(
     private val backup: BackupService,
+    private val clock: AppClock,
     @ApplicationContext private val appCtx: Context,
 ) : ViewModel() {
 
@@ -46,7 +47,7 @@ class BackupVm @Inject constructor(
     private fun setMessage(m: String?) { flow.value = flow.value.copy(message = m) }
     private fun setPreview(p: Pair<BackupSummary, String>?) { flow.value = flow.value.copy(preview = p) }
 
-    private fun fileName(prefix: String) = "$prefix-${LocalDate.now()}.json"
+    private fun fileName(prefix: String) = "$prefix-${clock.today()}.json"
 
     /** Save full-DB JSON to Downloads/HamDars (§6: save to file). */
     fun exportToDownloads() = viewModelScope.launch {

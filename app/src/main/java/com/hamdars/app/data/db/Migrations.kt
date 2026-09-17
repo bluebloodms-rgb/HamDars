@@ -11,33 +11,42 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 /** Schema v3 → v4: AI-phase tables (AI execution doc §9). Non-destructive. */
 val MIGRATION_3_4 = object : Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {
+        // NOTE: Room validates migrated tables against @Entity TableInfo exactly
+        // (column nullability, PK position, default values). Single-row tables use
+        // plain `id` PK like the CREATE TABLE Room generates — NO CHECK() clause
+        // and NO DEFAULTs (Room's TableInfo ignores model-level defaults;
+        // a wrong DEFAULT text crashes launch with "Migration didn't properly
+        // handle", found on-device 2026-09-17).
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS `ai_settings` (" +
-                "`id` INTEGER PRIMARY KEY CHECK(id = 1), " +
-                "`mode` TEXT NOT NULL DEFAULT 'NONE', " +
-                "`consentVersion` INTEGER NOT NULL DEFAULT 0, " +
-                "`consentAt` INTEGER NULL)"
+                "`id` INTEGER NOT NULL, " +
+                "`mode` TEXT NOT NULL, " +
+                "`consentVersion` INTEGER NOT NULL, " +
+                "`consentAt` INTEGER, " +
+                "PRIMARY KEY(`id`))",
         )
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS `ai_remote_config` (" +
-                "`id` INTEGER PRIMARY KEY CHECK(id = 1), " +
-                "`baseUrl` TEXT NOT NULL DEFAULT '', " +
-                "`model` TEXT NOT NULL DEFAULT '', " +
-                "`timeoutSeconds` INTEGER NOT NULL DEFAULT 60, " +
-                "`maxTokens` INTEGER NOT NULL DEFAULT 512, " +
-                "`temperature` REAL NOT NULL DEFAULT 0.2, " +
-                "`retryMax` INTEGER NOT NULL DEFAULT 2, " +
-                "`sendCourseNames` INTEGER NOT NULL DEFAULT 1)"
+                "`id` INTEGER NOT NULL, " +
+                "`baseUrl` TEXT NOT NULL, " +
+                "`model` TEXT NOT NULL, " +
+                "`timeoutSeconds` INTEGER NOT NULL, " +
+                "`maxTokens` INTEGER NOT NULL, " +
+                "`temperature` REAL NOT NULL, " +
+                "`retryMax` INTEGER NOT NULL, " +
+                "`sendCourseNames` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`))",
         )
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS `ai_local_model` (" +
-                "`id` INTEGER PRIMARY KEY CHECK(id = 1), " +
-                "`displayName` TEXT NOT NULL DEFAULT '', " +
-                "`fileName` TEXT NOT NULL DEFAULT '', " +
-                "`expectedSha256` TEXT NOT NULL DEFAULT '', " +
-                "`sizeBytes` INTEGER NOT NULL DEFAULT 0, " +
-                "`status` TEXT NOT NULL DEFAULT 'NOT_INSTALLED', " +
-                "`sourceUrl` TEXT NULL)"
+                "`id` INTEGER NOT NULL, " +
+                "`displayName` TEXT NOT NULL, " +
+                "`fileName` TEXT NOT NULL, " +
+                "`expectedSha256` TEXT NOT NULL, " +
+                "`sizeBytes` INTEGER NOT NULL, " +
+                "`status` TEXT NOT NULL, " +
+                "`sourceUrl` TEXT, " +
+                "PRIMARY KEY(`id`))",
         )
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS `ai_history` (" +
@@ -55,11 +64,11 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
                 "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                 "`capability` TEXT NOT NULL, " +
                 "`payloadJson` TEXT NOT NULL, " +
-                "`status` TEXT NOT NULL DEFAULT 'PENDING', " +
-                "`targetEntity` TEXT NULL, " +
-                "`targetId` INTEGER NULL, " +
+                "`status` TEXT NOT NULL, " +
+                "`targetEntity` TEXT, " +
+                "`targetId` INTEGER, " +
                 "`createdAt` INTEGER NOT NULL, " +
-                "`decidedAt` INTEGER NULL)"
+                "`decidedAt` INTEGER)",
         )
     }
 }

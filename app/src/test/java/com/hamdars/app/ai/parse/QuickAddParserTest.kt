@@ -1,5 +1,7 @@
 package com.hamdars.app.ai.parse
 
+import com.hamdars.app.core.model.TaskPriority
+import com.hamdars.app.core.model.TaskType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,7 +19,7 @@ class QuickAddParserTest {
     @Test
     fun `farda saat 14 azmoon madar`() {
         val r = parse("فردا ساعت ۱۴ آزمون مدار دارم")
-        assertEquals(LocalDateTime.of(2026, 9, 17, 14, 0), r.dueAt)
+        assertEquals(LocalDateTime.of(2026, 9, 17, 14, 0), r.dueAt!!)
         assertEquals(TaskType.EXAM_PREP, r.type)
         assertTrue(r.title.contains("مدار"))
     }
@@ -25,23 +27,23 @@ class QuickAddParserTest {
     @Test
     fun `emrooz defaults to today late evening`() {
         val r = parse("امروز تکلیف آمار")
-        assertEquals(today, r.dueAt.toLocalDate())
-        assertEquals(LocalDateTime.of(2026, 9, 16, 23, 59), r.dueAt)
+        assertEquals(today, r.dueAt!!.toLocalDate())
+        assertEquals(LocalDateTime.of(2026, 9, 16, 23, 59), r.dueAt!!)
         assertEquals(TaskType.ASSIGNMENT, r.type)
     }
 
     @Test
     fun `weekday name resolves to next occurrence`() {
         val r = parse("شنبه ساعت ۱۰:۳۰ گزارش کار فیزیک")
-        assertEquals(DayOfWeek.SATURDAY, r.dueAt.dayOfWeek)
-        assertEquals(LocalDateTime.of(2026, 9, 19, 10, 30), r.dueAt)
+        assertEquals(DayOfWeek.SATURDAY, r.dueAt!!.dayOfWeek)
+        assertEquals(LocalDateTime.of(2026, 9, 19, 10, 30), r.dueAt!!)
         assertEquals(TaskType.LAB_REPORT, r.type)
     }
 
     @Test
     fun `posfarda works with ZWNJ`() {
         val r = parse("پس‌فردا پروژه شبکه")
-        assertEquals(today.plusDays(2), r.dueAt.toLocalDate())
+        assertEquals(today.plusDays(2), r.dueAt!!.toLocalDate())
         assertEquals(TaskType.PROJECT, r.type)
     }
 
@@ -55,7 +57,7 @@ class QuickAddParserTest {
     fun `bare number in title is not eaten as time`() {
         val r = parse("خواندن فصل ۲ کتاب")
         assertTrue(r.title.contains("فصل ۲"))
-        assertEquals(LocalDateTime.of(2026, 9, 16, 23, 59), r.dueAt)
+        assertEquals(LocalDateTime.of(2026, 9, 16, 23, 59), r.dueAt!!)
     }
 
     @Test
@@ -72,7 +74,7 @@ class QuickAddParserTest {
     @Test
     fun `next sunday from wednesday`() {
         val r = parse("یکشنبه جلسه با استاد")
-        assertEquals(DayOfWeek.SUNDAY, r.dueAt.dayOfWeek)
-        assertEquals(LocalDate.of(2026, 9, 20), r.dueAt.toLocalDate())
+        assertEquals(DayOfWeek.SUNDAY, r.dueAt!!.dayOfWeek)
+        assertEquals(LocalDate.of(2026, 9, 20), r.dueAt!!.toLocalDate())
     }
 }

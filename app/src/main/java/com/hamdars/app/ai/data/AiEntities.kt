@@ -137,3 +137,50 @@ interface AiDao {
     @Query("DELETE FROM ai_suggestions")
     suspend fun clearSuggestions()
 }
+
+/** UI-friendly view of [AiSettings] (mode enum + derived consent flag). */
+data class AiSettingsUi(
+    val mode: com.hamdars.app.ai.provider.AiMode = com.hamdars.app.ai.provider.AiMode.NONE,
+    val consentOk: Boolean = false,
+)
+
+/** Maps the stored row to UI state; unknown mode strings fall back to NONE. */
+fun AiSettings.toUi(): AiSettingsUi = AiSettingsUi(
+    mode = com.hamdars.app.ai.settings.AiSettingsRepository.effectiveMode(this),
+    consentOk = consentVersion == com.hamdars.app.ai.settings.AiSettingsRepository.CONSENT_VERSION &&
+        consentAt != null,
+)
+
+/** UI-friendly view of [AiRemoteConfig] (privacy toggle as Boolean). */
+data class AiRemoteConfigUi(
+    val baseUrl: String = "",
+    val model: String = "",
+    val timeoutSeconds: Int = 60,
+    val maxTokens: Int = 512,
+    val temperature: Double = 0.2,
+    val retryMax: Int = 2,
+    val sendCourseNames: Boolean = true,
+)
+
+/** Maps the stored row to UI state. */
+fun AiRemoteConfig.toUi(): AiRemoteConfigUi = AiRemoteConfigUi(
+    baseUrl = baseUrl,
+    model = model,
+    timeoutSeconds = timeoutSeconds,
+    maxTokens = maxTokens,
+    temperature = temperature,
+    retryMax = retryMax,
+    sendCourseNames = sendCourseNames != 0,
+)
+
+/** Maps edited UI state back to the stored row. */
+fun AiRemoteConfigUi.toEntity(): AiRemoteConfig = AiRemoteConfig(
+    baseUrl = baseUrl,
+    model = model,
+    timeoutSeconds = timeoutSeconds,
+    maxTokens = maxTokens,
+    temperature = temperature,
+    retryMax = retryMax,
+    sendCourseNames = if (sendCourseNames) 1 else 0,
+)
+

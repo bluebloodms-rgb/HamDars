@@ -16,11 +16,18 @@ import javax.inject.Singleton
 class AiSettingsRepository @Inject constructor(private val dao: AiDao) {
 
     companion object {
-        const val CONSENT_VERSION = 1 // bump → consent asked again
+        const val CONSENT_VERSION = 2
+
+        fun effectiveMode(settings: AiSettings?): AiMode {
+            val mode = AiMode.entries.firstOrNull { it.name == settings?.mode } ?: AiMode.NONE
+            return if (mode == AiMode.REMOTE &&
+                (settings?.consentVersion != CONSENT_VERSION || settings.consentAt == null)
+            ) AiMode.NONE else mode
+        }
     }
 
     fun observeMode(): Flow<AiMode> =
-        dao.observeSettings().map { it?.mode?.let { m -> AiMode.valueOf(m) } ?: AiMode.NONE }
+        dao.observeSettings().map { effectiveMode(it) }
 
     suspend fun mode(): AiMode = observeMode().first()
 
@@ -36,6 +43,7 @@ class AiSettingsRepository @Inject constructor(private val dao: AiDao) {
 
     suspend fun setMode(mode: AiMode) {
         val s = dao.settings() ?: AiSettings()
+        if (mode == AiMode.REMOTE && !hasValidConsent()) return
         dao.upsertSettings(s.copy(mode = mode.name))
     }
 
@@ -48,7 +56,7 @@ class AiSettingsRepository @Inject constructor(private val dao: AiDao) {
 
     suspend fun hasValidConsent(): Boolean {
         val s = dao.settings() ?: return false
-        return s.consentVersion >= CONSENT_VERSION && s.consentAt != null
+        return s.consentVersion == CONSENT_VERSION && s.consentAt != null
     }
 
     suspend fun saveRemoteConfig(value: AiRemoteConfig) = dao.upsertRemoteConfig(value)

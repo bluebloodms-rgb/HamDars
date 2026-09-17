@@ -1,5 +1,7 @@
 package com.hamdars.app.ai.parse
 
+import com.hamdars.app.core.model.TaskPriority
+import com.hamdars.app.core.model.TaskType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

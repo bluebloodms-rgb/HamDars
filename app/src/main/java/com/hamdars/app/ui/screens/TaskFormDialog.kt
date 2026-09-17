@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.hamdars.app.core.format.PersianDigits
 import com.hamdars.app.core.model.TaskPriority
 import com.hamdars.app.core.model.TaskType
+import com.hamdars.app.core.time.AppClock
 import com.hamdars.app.core.time.JalaliDate
 import com.hamdars.app.data.db.Course
 import com.hamdars.app.data.db.Task
@@ -40,13 +41,31 @@ fun TaskFormDialog(
     courses: List<Course>,
     onDismiss: () -> Unit,
     onSave: (Task) -> Unit,
+    clock: AppClock,
+    prefillTitle: String? = null,
+    prefillType: String? = null,
+    prefillDueAt: String? = null,
+    prefillPriority: String? = null,
+    prefillCourseName: String? = null,
+    prefillEstimate: Int? = null,
+    prefillNotes: String? = null,
 ) {
-    var title by remember { mutableStateOf(existing?.title ?: "") }
-    var type by remember { mutableStateOf(existing?.type ?: TaskType.ASSIGNMENT.name) }
-    var courseId by remember { mutableStateOf(existing?.courseId) }
-    var priority by remember { mutableStateOf(existing?.priority ?: TaskPriority.MEDIUM.name) }
-    var estimate by remember { mutableStateOf(existing?.estimateMinutes?.toString() ?: "60") }
-    var notes by remember { mutableStateOf(existing?.notes ?: "") }
+    // Resolve the prefilled course name to an id (exact match only — never guess).
+    val prefillCourseId = remember(prefillCourseName) {
+        prefillCourseName?.let { name -> courses.firstOrNull { it.name == name }?.id }
+    }
+    var title by remember(prefillTitle) { mutableStateOf(existing?.title ?: prefillTitle ?: "") }
+    var type by remember(prefillType) {
+        mutableStateOf(existing?.type ?: prefillType ?: TaskType.ASSIGNMENT.name)
+    }
+    var courseId by remember(prefillCourseId) { mutableStateOf(existing?.courseId ?: prefillCourseId) }
+    var priority by remember(prefillPriority) {
+        mutableStateOf(existing?.priority ?: prefillPriority ?: TaskPriority.MEDIUM.name)
+    }
+    var estimate by remember(prefillEstimate) {
+        mutableStateOf(existing?.estimateMinutes?.toString() ?: prefillEstimate?.toString() ?: "60")
+    }
+    var notes by remember(prefillNotes) { mutableStateOf(existing?.notes ?: prefillNotes ?: "") }
     var titleError by remember { mutableStateOf(false) }
     var dateError by remember { mutableStateOf<String?>(null) }
     var more by remember { mutableStateOf(existing?.notes != null) }
@@ -55,18 +74,22 @@ fun TaskFormDialog(
     LaunchedEffect(titleError) {
         if (titleError) focusRequester.requestFocus()
     }
-    // Default due: tomorrow 18:00.
-    val defaultDue = remember { LocalDate.now().plusDays(1) }
-    var dueDate by remember {
+    // Default due: tomorrow 18:00 (overridden by quick-add prefill when present).
+    val defaultDue = remember(clock) { clock.today().plusDays(1) }
+    var dueDate by remember(prefillDueAt) {
         mutableStateOf(
             existing?.dueAt?.let {
+                try { LocalDateTime.parse(it).toLocalDate() } catch (e: Exception) { null }
+            } ?: prefillDueAt?.let {
                 try { LocalDateTime.parse(it).toLocalDate() } catch (e: Exception) { null }
             } ?: defaultDue,
         )
     }
-    var dueMinute by remember {
+    var dueMinute by remember(prefillDueAt) {
         mutableStateOf(
             existing?.dueAt?.let {
+                try { val t = LocalDateTime.parse(it); t.hour * 60 + t.minute } catch (e: Exception) { 18 * 60 }
+            } ?: prefillDueAt?.let {
                 try { val t = LocalDateTime.parse(it); t.hour * 60 + t.minute } catch (e: Exception) { 18 * 60 }
             } ?: 18 * 60,
         )

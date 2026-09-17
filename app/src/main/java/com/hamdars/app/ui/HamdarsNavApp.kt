@@ -204,6 +204,12 @@ fun HamdarsNavApp() {
             composable("backup") { BackupScreen(onBack = { navController.popBackStack() }) }
             composable("about") { AboutScreen(onBack = { navController.popBackStack() }) }
             composable("settings") { SettingsScreen(onBack = { navController.popBackStack() }) }
+            // AI settings (§6/§10): master switch, endpoint, key, consent, test.
+            composable("ai-settings") {
+                com.hamdars.app.ui.screens.ai.AiSettingsScreen(
+                    onBack = { navController.popBackStack() },
+                )
+            }
             // Pomodoro (§4.5): opened from More or from a task. Optional task id.
             composable(
                 route = "pomodoro?taskId={taskId}",

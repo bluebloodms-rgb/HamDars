@@ -57,6 +57,7 @@ class QuickAddViewModel @Inject constructor(
     private val settings: AiSettingsRepository,
     private val courseDao: CourseDao,
     private val clock: AppClock,
+    private val history: com.hamdars.app.ai.history.AiHistoryRepository,
 ) : ViewModel() {
 
     data class Ui(
@@ -80,11 +81,17 @@ class QuickAddViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Ui())
 
     private var job: Job? = null
+    private val _suggestionId = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
+
+    /** The PENDING suggestion backing the visible preview (null once decided). */
+    val suggestionId: kotlinx.coroutines.flow.StateFlow<Long?> = _suggestionId
 
     /** Instant rule-based parse on every keystroke-safe submit. */
     fun parseNow(sentence: String) {
         _aiError.value = null
-        _parsed.value = assistant.ruleBasedParse(sentence)
+        val parsed = assistant.ruleBasedParse(sentence)
+        _parsed.value = parsed
+        trackSuggestion(parsed, "RULE")
     }
 
     /** Optional AI refine pass (cancellable, timeout-bound in the router). */
@@ -96,8 +103,10 @@ class QuickAddViewModel @Inject constructor(
             try {
                 val courses = courseDao.allOrdered().map { it.name }
                 val bundle: TaskDraftResultBundle = assistant.refineWithAi(sentence, courses)
-                _parsed.value = bundle.aiRefined ?: bundle.ruleBased
+                val refined = bundle.aiRefined ?: bundle.ruleBased
+                _parsed.value = refined
                 _aiError.value = bundle.aiError
+                if (bundle.aiRefined != null) trackSuggestion(refined, "AI")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -118,5 +127,71 @@ class QuickAddViewModel @Inject constructor(
         _busy.value = false
         _parsed.value = null
         _aiError.value = null
+        _suggestionId.value = null
+    }
+
+    /**
+     * Every shown draft is logged as a PENDING ai_suggestion (§7/§9). A superseded
+     * preview is DISMISSED so the log stays truthful. Decisions (ACCEPTED with the
+     * created task id, REJECTED, DISMISSED) land in [formSaved], [userRejected] and
+     * [formDismissed] — never silently.
+     */
+    private fun trackSuggestion(parsed: TaskDraftResult.Parsed?, source: String) {
+        viewModelScope.launch {
+            _suggestionId.value?.let { prev ->
+                if (history.suggestionStatus(prev) == "PENDING") history.markDismissed(prev)
+            }
+            _suggestionId.value = parsed?.let {
+                history.addSuggestion("NL_TASK_PARSE", suggestionPayload(it, source))
+            }
+        }
+    }
+
+    /** «بی‌خیال» on the preview: the suggestion is REJECTED, nothing is saved. */
+    fun userRejected() {
+        viewModelScope.launch {
+            _suggestionId.value?.let {
+                if (history.suggestionStatus(it) == "PENDING") history.markRejected(it)
+            }
+            clear()
+        }
+    }
+
+    /** Prefilled form saved: ACCEPTED with the created task id (PENDING only). */
+    fun formSaved(suggestionId: Long?, taskId: Long) {
+        if (suggestionId == null) return
+        viewModelScope.launch {
+            if (history.suggestionStatus(suggestionId) == "PENDING") {
+                history.markAccepted(suggestionId, taskId)
+            }
+            if (_suggestionId.value == suggestionId) _suggestionId.value = null
+        }
+    }
+
+    /** Prefilled form dismissed without saving: DISMISSED (PENDING only). */
+    fun formDismissed(suggestionId: Long?) {
+        if (suggestionId == null) return
+        viewModelScope.launch {
+            if (history.suggestionStatus(suggestionId) == "PENDING") {
+                history.markDismissed(suggestionId)
+            }
+            if (_suggestionId.value == suggestionId) _suggestionId.value = null
+        }
+    }
+
+    companion object {
+        /** Minimal stable payload: editable draft fields only, no raw prompt text. */
+        fun suggestionPayload(p: TaskDraftResult.Parsed, source: String): String =
+            com.google.gson.Gson().toJson(
+                mapOf(
+                    "source" to source,
+                    "title" to p.title,
+                    "type" to p.type?.name,
+                    "dueAt" to p.dueAt?.toString(),
+                    "priority" to p.priority?.name,
+                    "estimateMinutes" to p.estimateMinutes,
+                    "courseName" to p.courseName,
+                ),
+            )
     }
 }

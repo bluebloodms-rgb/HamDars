@@ -40,7 +40,20 @@ internal fun RemoteSection(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewModel) 
         label = { Text("نشانی پایه (مثل https://api.openai.com/v1)") },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
+        isError = vm.endpointError != null,
     )
+    if (com.hamdars.app.ai.provider.RemoteAiProvider.isInsecureHttp(baseUrl)) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "این آدرس امن نیست و داده‌ها بدون رمز منتقل می‌شوند",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+    vm.endpointError?.let {
+        Spacer(Modifier.height(4.dp))
+        com.hamdars.app.ui.kit.InlineError(it)
+    }
     Spacer(Modifier.height(8.dp))
     OutlinedTextField(
         value = model,

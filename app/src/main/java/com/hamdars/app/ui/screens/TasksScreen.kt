@@ -68,9 +68,16 @@ class TasksViewModel @Inject constructor(
     courseDao: CourseDao,
     settingsRepo: SettingsRepository,
     private val clock: AppClock,
+    private val onboarding: com.hamdars.app.data.onboarding.OnboardingStore,
 ) : ViewModel() {
 
     val appClock: AppClock get() = clock
+
+    /** One-shot AI coach (§7): shown once inside Tasks after the first AI enablement. */
+    fun aiCoachSeen(): Boolean =
+        onboarding.coachSeen(com.hamdars.app.data.onboarding.CoachScreens.AI_QUICKADD)
+    fun markAiCoachSeen() =
+        onboarding.markCoachSeen(com.hamdars.app.data.onboarding.CoachScreens.AI_QUICKADD)
 
     data class RowUi(val task: Task, val course: Course?, val countdown: Countdown.Info)
 
@@ -118,9 +125,9 @@ class TasksViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
 
-    fun save(task: Task) = viewModelScope.launch {
+    fun save(task: Task, onCreated: (Long) -> Unit = {}) = viewModelScope.launch {
         if (task.id == 0L) {
-            taskService.createTask(
+            val id = taskService.createTask(
                 com.hamdars.app.service.TaskDraft(
                     title = task.title,
                     type = com.hamdars.app.core.model.TaskType.valueOf(task.type),
@@ -131,6 +138,7 @@ class TasksViewModel @Inject constructor(
                     notes = task.notes,
                 ),
             )
+            onCreated(id)
         } else {
             taskService.updateTask(task)
         }
@@ -153,6 +161,15 @@ fun TasksScreen(
     var detailTask by remember { mutableStateOf<Task?>(null) }
     // Smart quick-add draft → prefill the manual form (AI doc §7: nothing auto-saved).
     var quickPrefill by remember { mutableStateOf<com.hamdars.app.ai.parse.TaskDraftResult.Parsed?>(null) }
+    // PENDING ai_suggestion backing the prefilled form (null for manual/FAB forms).
+    var pendingSuggId by remember { mutableStateOf<Long?>(null) }
+    val quickVm: com.hamdars.app.ui.screens.ai.QuickAddViewModel = hiltViewModel()
+    val quickUi by quickVm.ui.collectAsState()
+    // One-shot AI coach: first Tasks visit with a provider enabled (§7 coach mark).
+    var showAiCoach by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(quickUi.aiOn) {
+        showAiCoach = quickUi.aiOn && !viewModel.aiCoachSeen()
+    }
 
     Scaffold(
         floatingActionButton = {
@@ -169,8 +186,10 @@ fun TasksScreen(
             // Smart quick-add bar: Persian sentence → editable draft (§7, PRD §8).
             com.hamdars.app.ui.screens.ai.QuickAddBar(
                 courses = state.courses,
+                vm = quickVm,
                 onConfirm = { parsed ->
                     quickPrefill = parsed
+                    pendingSuggId = quickVm.suggestionId.value
                     showForm = true
                 },
             )
@@ -246,9 +265,23 @@ fun TasksScreen(
             prefillEstimate = prefill?.estimateMinutes,
             prefillNotes = prefill?.notes,
             clock = viewModel.appClock,
-            onDismiss = { showForm = false; editTask = null; quickPrefill = null },
-            onSave = { viewModel.save(it); showForm = false; editTask = null; quickPrefill = null },
+            onDismiss = {
+                quickVm.formDismissed(pendingSuggId)
+                showForm = false; editTask = null; quickPrefill = null; pendingSuggId = null
+            },
+            onSave = {
+                val sid = pendingSuggId
+                viewModel.save(it) { taskId -> quickVm.formSaved(sid, taskId) }
+                showForm = false; editTask = null; quickPrefill = null; pendingSuggId = null
+            },
         )
+    }
+
+    // AI coach renders above everything (§16.2 pattern).
+    if (showAiCoach) {
+        com.hamdars.app.ui.onboarding.CoachMarksOverlay(
+            com.hamdars.app.data.onboarding.CoachScreens.AI_QUICKADD,
+        ) { viewModel.markAiCoachSeen(); showAiCoach = false }
     }
 }
 

@@ -78,12 +78,12 @@ fun QuickAddBar(
                 onRefine = { vm.refine(text) },
                 onCancel = { vm.cancel() },
                 onConfirm = {
+                    onConfirm(p)
                     vm.clear()
                     showPreview = false
                     text = ""
-                    onConfirm(p)
                 },
-                onDismiss = { vm.clear(); showPreview = false },
+                onDismiss = { vm.userRejected(); showPreview = false },
             )
         } else if (showPreview) {
             Spacer(Modifier.height(4.dp))

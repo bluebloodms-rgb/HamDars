@@ -431,3 +431,30 @@ prefilled form) — blocked by `adb shell input text` being unable to send Persi
 endpoint (no key/URL configured in this session). Key persistence across process
 restart (unit-covered only). Stored-consent state after app restart was not re-checked
 after the final install.
+
+## AI phase — session 2026-09-18 (WS1–WS4: remote transport, quick-add, suggestions, docs)
+
+Supersedes the "NOT yet verified" block above — all of it is now verified.
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| W1 | `INTERNET` + `usesCleartextTraffic` added as a documented, user-approved deviation (manifest comments + README + changelog note) | code + `assembleDebug` | PASS — merged manifest contains `INTERNET`; default mode still NONE |
+| W2 | Remote provider hardening: `Dispatchers.IO`, cancel-during-connect/write/read via `invokeOnCompletion{disconnect}`, `SocketTimeoutException`→`Timeout`, 1 MiB body cap, `instanceFollowRedirects=false`, endpoint validation (scheme/host/userinfo/query/fragment), `Authorization` header intact | code review + `RemoteEndpointTest` (8 tests) | PASS |
+| W3 | Test-connection end-to-end against `tooling/mock_openai.py` over `adb reverse` | on-device (SM-A546E) | PASS — mock `ok` → «اتصال موفق بود ✅»; mock `auth` (401) → «ناموفق: کلید نامعتبر است (۴۰۱/۴۰۳)»; same pid, 0 FATAL |
+| W4 | `http://` warning + endpoint validation UX | on-device | PASS — «این آدرس امن نیست و داده‌ها بدون رمز منتقل می‌شوند» renders under the URL field; invalid URLs rejected with Persian inline errors (valid ones unit-covered) |
+| W5 | Key-leak grep | `adb logcat -d` full + `--pid` filter | PASS — 0 hits in the app process; the only full-log hit is the test harness's own `ADB_INPUT_TEXT` broadcast echo in `adbd` (typing method artifact, not an app leak) |
+| W6 | Key/settings/consent persistence across force-stop + relaunch | on-device | PASS — REMOTE mode, URL, and masked key all survive; key label «کلید ذخیره شده» |
+| W7 | Persian quick-add golden flow (ADBKeyBoard IME; quoting lesson: wrap `--es msg` in single quotes for the device shell, else spaces split args) | on-device | PASS — «فردا ساعت ۱۴ آزمون مدار دارم» → preview («مدار دارم» + confirm/dismiss, no AI button in NONE) → prefilled «تسک جدید» → saved → task in list; 0 FATAL |
+| W8 | Reject path | on-device + DB pull | PASS — «بی‌خیال» → no task row; DB: suggestion REJECTED |
+| W9 | Suggestion decision log in the real DB (WAL-aware pull, host-side sqlite) | on-device + `sqlite3` | PASS — `ai_suggestions`: `REJECTED/NULL`, `ACCEPTED/2→task«آمار»`, `PENDING`; payload keeps draft fields only |
+| W10 | AI coach mark after first enablement | on-device | PASS — overlay with the 3 quick-add tips fires on Tasks; walks through; one-shot persisted (no reshow); 0 FATAL. Bug found & fixed: overlay was composed *before* the Scaffold (invisible underneath) — moved last per the §16.2 "above everything" rule |
+| W11 | Backup v4 with AI data (export on device → pull JSON) | on-device + JSON assert | PASS — `version: 4`, all `ai_*` tables present with all 3 suggestion statuses; **no key material** (`test-key-123` absent, no `apiKey` field); settings row round-trips |
+| W12 | Full suite + build + audit + clock grep | `:app:testDebugUnitTest :app:assembleDebug` offline | PASS — **116/116, 0 failures** (incl. new `RemoteEndpointTest`, `AiSuggestionFlowTest`); audit 0; clock grep 0 |
+| W13 | Release build with the log-strip proguard rule | `:app:assembleRelease` | PASS (build) — `app-release.apk` 2.13 MB rebuilt with `-assumenosideeffects` Log strip. Launch/cold-start measurement BLOCKED: the approved `adb reboot` left the device locked and locked-state `am start` cannot resolve any activity (debug APK fails identically — not a build issue). Pending a 2-min unlock window, batched with B7 below |
+
+Evidence: `test-evidence/ai_remote_test_ok.png`, `ai_quickadd_preview.png`,
+`ai_quickadd_prefilled_form.png`, `ai_coach_quickadd.png` (+ earlier consent shots).
+
+**Deliberately left for WS5:** B4 battery guide, B5 migration tests, B7 real reboot,
+MediaPipe feasibility, `security-crypto` upgrade, README already has the AI section
+(added this session); `report.md` refreshed to schema v4 / 116 tests.

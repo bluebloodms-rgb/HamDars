@@ -28,19 +28,22 @@ also used as regression evidence — see `test-evidence/` and `TEST_REPORT.md`.)
 
 ## Why it's different
 
-- **🎲 Deterministic auto-planner, zero AI.** Splits tasks into 50-minute chunks,
+- **🎲 Deterministic auto-planner.** Splits tasks into 50-minute chunks,
   places them into free gaps between classes + fixed commitments, respects
   deadlines, an 80%-capacity buffer per day, and never stacks more than 2 chunks
   of the same task back-to-back. Everything it suggests stays editable:
-  pin, move, resize, skip.
+  pin, move, resize, skip. The planner never calls AI — it stays the sole writer
+  of plan chunks by construction.
 - **⏳ Jalali-native, not Jalali-translated.** The whole domain works in the
   Iranian calendar (Saturday = day 0, Friday = weekend); Gregorian never leaks
   into the UI.
-- **🔌 100% offline.** No accounts, no server, no analytics, **no `INTERNET`
-  permission** — verified in the merged manifest and both APKs. The only
-  permissions are notifications, exact alarms, boot-completed and a foreground
-  service for the timer.
-- **🧪 Tested like it matters.** 53 JVM unit tests + a mandatory on-device test
+- **🔌 Offline-first.** No accounts, no server, no analytics. AI is **off by
+  default** and the app is fully usable without it. The opt-in remote-AI mode is
+  the only feature that uses the network (explicit endpoint + consent + encrypted
+  on-device key); everything else never leaves the phone. Permissions:
+  notifications, exact alarms, boot-completed, a foreground service for the
+  timer, and `INTERNET` (remote-AI only).
+- **🧪 Tested like it matters.** 116 JVM unit tests + a mandatory on-device test
   loop via ADB with a debug-only fake clock (`SET_FAKE_NOW`), so deadlines,
   overdue badges and reminder offsets are verified *without* touching the
   system clock.
@@ -53,7 +56,9 @@ also used as regression evidence — see `test-evidence/` and `TEST_REPORT.md`.)
 - **Timetable** — weekly grid, course-colored blocks, distinct lab styling,
   overlap detection with a non-blocking warning, tap to edit / long-press to delete.
 - **Tasks** — overdue-first sorting, course/type/status filter chips, priority
-  indicators, Jalali date-time picker, inline Persian validation.
+  indicators, Jalali date-time picker, inline Persian validation, plus a smart
+  quick-add bar: type «فردا ساعت ۱۴ آزمون مدار دارم» → instant rule-based draft
+  → optional AI refine → prefilled form (nothing auto-saved, ever).
 - **Pomodoro** — foreground service with an ongoing countdown notification,
   survives app kill; each completed work session logs study minutes that feed
   the weekly report.
@@ -87,7 +92,7 @@ also used as regression evidence — see `test-evidence/` and `TEST_REPORT.md`.)
 | Notifications | 4 channels: deadlines, classes, pomodoro timer, daily summary |
 | Calendar | Standard *jalaali* conversion, own lightweight implementation |
 | Font | [Vazirmatn](https://github.com/rastikerdar/vazirmatn) (OFL) |
-| Backup format | JSON (`version: 2`, with transparent v1 import) |
+| Backup format | JSON (`version: 4`, transparent v1–v3 import; AI settings included, API key never) |
 
 ## Architecture
 
@@ -127,6 +132,36 @@ app/src/debug/       # Debug-only broadcast receivers (fake clock, theme,
    plugged in later without touching any UI.
 4. **All scheduling flows through `ReminderScheduler`**; the boot receiver
    simply re-runs it, so reminders survive reboots by construction.
+
+## AI assistant (opt-in, off by default)
+
+```
+UI (QuickAddBar, AiSettingsScreen)
+ → ViewModel → AiAssistant.parseTaskDraft / refineWithAi   (the ONLY entry point)
+ → AiRouter (mode delegation + withTimeout + never swallows cancel)
+ → LOCAL (seam only — MediaPipe artifact unfetchable, see below)
+  | REMOTE (OpenAI-compatible POST {baseUrl}/chat/completions, HttpURLConnection)
+  | NONE (rule-based parser only)
+ → TaskDraftParser (lenient JSON) → prefilled TaskFormDialog → user confirms
+ → TaskService.createTask(TaskDraft)                        (the normal seam)
+```
+
+Rules: AI suggests, the user decides — nothing is ever auto-saved. Providers take
+strings and return strings; they cannot touch Room, `AppClock`, or the planner.
+Every shown draft is logged to `ai_suggestions` (PENDING → ACCEPTED with the
+created task id / REJECTED / DISMISSED); `ai_history` keeps digests only.
+
+| Decision | Choice |
+|---|---|
+| Default mode | `NONE` — AI UI hidden, app fully usable |
+| Remote transport | `INTERNET` permission, user-configured endpoint only; `http://` allowed for Ollama-on-LAN with an in-app unencrypted warning (deliberate deviation from the old offline-only stance) |
+| Consent | Versioned, checkbox-gated, enforced in the repository (unconsented `REMOTE` degrades to `NONE` on read *and* write) |
+| API key | Android Keystore AES-256-GCM in `noBackupFilesDir`; never in Room, backups, or logs |
+| Local model | Deferred — no MediaPipe GenAI artifact in the Maven mirrors; `LocalAiProvider` is a wired seam (`OnDeviceEngine` slots in without touching callers) |
+| Models actually tested | Mock OpenAI server over `adb reverse` only (ok + 401 paths on device); no real model has been run yet |
+
+Adding a capability: extend `AiCapability`, add a `PromptTemplates` builder + parser,
+call it from `AiAssistant`, register the suggestion status — no provider changes needed.
 
 ## Database schema (v3)
 
@@ -210,8 +245,12 @@ A scripted audit (`tooling/audit_strings.py`) enforces Persian characters
 - [x] M6 — pomodoro, reports, backup
 - [x] Addendum v2: performance (release-build profiling), form de-clutter +
       string audit, Material 3 design tokens, Chelleh engine, onboarding
-- [ ] *Deliberately deferred (Phase 2 hooks exist):* on-device LLM task entry
-      via `TaskService.createTask(TaskDraft)`, optional Ollama-over-Wi-Fi backend,
+- [x] *Shipped (AI phase):* Persian quick-add via `TaskService.createTask(TaskDraft)`
+      (rule-based always-on + optional AI refine), OpenAI-compatible remote backend
+      with consent gate, encrypted key store, suggestion decision log, one-shot AI
+      coach mark
+- [ ] *Deliberately deferred:* on-device LLM (MediaPipe — artifact unfetchable, see
+      TEST_REPORT), weekly-insight / goal-breakdown capabilities (v2),
       home-screen widget, multi-semester / sync (out of scope by design)
 
 ## License & credits

@@ -73,8 +73,10 @@ object CoachScreens {
     const val TASKS = "tasks"
     const val HABITS = "habits"
     const val MORE = "more"
+    /** Shown once inside Tasks after the first AI provider enablement (§7 coach mark). */
+    const val AI_QUICKADD = "ai_quickadd"
 
-    val all = listOf(TODAY, TIMETABLE, TASKS, HABITS, MORE)
+    val all = listOf(TODAY, TIMETABLE, TASKS, HABITS, MORE, AI_QUICKADD)
 }
 
 /** One highlight of a coach tour: anchor id + short Persian helper text. */
@@ -108,6 +110,11 @@ object CoachTours {
         CoachTip("backup", "پیش از هر تغییر بزرگ، از «پشتیبان‌گیری» خروجی بگیر؛ بازیابی اول نسخه امن می‌سازد."),
         CoachTip("guide", "«راهنما» این تورها را هر وقت بخواهی دوباره نشان می‌دهد."),
     )
+    val aiQuickAdd = listOf(
+        CoachTip("quickadd", "جمله‌ات را اینجا بنویس و «تجزیه» را بزن؛ پیش‌نویس فوری ساخته می‌شود، بدون هوش مصنوعی هم کار می‌کند."),
+        CoachTip("refine", "«بهبود با AI» همان پیش‌نویس را با مدل دقیق‌تر می‌کند؛ لغو همیشه در دسترس است."),
+        CoachTip("confirm", "هیچ‌چیز خودکار ذخیره نمی‌شود؛ «تایید و ویرایش در فرم» فرم همیشگی را باز می‌کند و تو ذخیره می‌کنی."),
+    )
 
     fun forScreen(screen: String): List<CoachTip> = when (screen) {
         CoachScreens.TODAY -> today
@@ -115,6 +122,7 @@ object CoachTours {
         CoachScreens.TASKS -> tasks
         CoachScreens.HABITS -> habits
         CoachScreens.MORE -> more
+        CoachScreens.AI_QUICKADD -> aiQuickAdd
         else -> emptyList()
     }
 }

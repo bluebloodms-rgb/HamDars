@@ -34,7 +34,10 @@ class OnboardingGateTest {
 
     @Test fun `every coach screen is reachable from some route`() {
         val reachable = CoachScreens.all.map { key ->
-            listOf("today", "timetable", "tasks", "more", "habits")
+            // ai_quickadd has no tab of its own: it fires conditionally on the
+            // tasks route after the first AI enablement (§7 coach mark).
+            if (key == CoachScreens.AI_QUICKADD) "tasks"
+            else listOf("today", "timetable", "tasks", "more", "habits")
                 .firstOrNull { coachKeyForTab(it) == key }
         }
         assertTrue("unreachable tours: $reachable", reachable.none { it == null })

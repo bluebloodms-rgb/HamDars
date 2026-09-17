@@ -58,6 +58,11 @@ class AiHistoryRepository @Inject constructor(
     suspend fun markRejected(id: Long) =
         dao.decideSuggestion(id, "REJECTED", null, clock.now().toEpochSecond(java.time.ZoneOffset.UTC) * 1000)
 
+    suspend fun markDismissed(id: Long) =
+        dao.decideSuggestion(id, "DISMISSED", null, clock.now().toEpochSecond(java.time.ZoneOffset.UTC) * 1000)
+
+    suspend fun suggestionStatus(id: Long): String? = dao.suggestion(id)?.status
+
     suspend fun clearAll() {
         dao.clearHistory()
         dao.clearSuggestions()

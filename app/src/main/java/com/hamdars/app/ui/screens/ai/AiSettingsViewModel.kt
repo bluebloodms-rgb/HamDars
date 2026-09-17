@@ -74,6 +74,16 @@ class AiSettingsViewModel @Inject constructor(
     }
 
     fun saveEndpoint(baseUrl: String, model: String, sendCourseNames: Boolean) {
+        val problem = com.hamdars.app.ai.provider.RemoteAiProvider.validateEndpoint(baseUrl)
+        if (problem != null) {
+            endpointError = endpointFa(problem)
+            return
+        }
+        if (model.isBlank()) {
+            endpointError = "نام مدل خالی است"
+            return
+        }
+        endpointError = null
         viewModelScope.launch {
             val uiState = settings.remoteConfig().toUi()
             settings.saveRemoteConfig(
@@ -86,6 +96,9 @@ class AiSettingsViewModel @Inject constructor(
             )
         }
     }
+
+    var endpointError: String? by mutableStateOf(null)
+        private set
 
     var keyMessage: String? by mutableStateOf(null)
         private set
@@ -140,6 +153,14 @@ class AiSettingsViewModel @Inject constructor(
     }
 
     private var testJob: Job? = null
+}
+
+/** Persian text for endpoint validation failures (§5.4) — no raw English in the UI. */
+internal fun endpointFa(p: com.hamdars.app.ai.provider.EndpointProblem): String = when (p) {
+    com.hamdars.app.ai.provider.EndpointProblem.EMPTY -> "نشانی پایه خالی است"
+    com.hamdars.app.ai.provider.EndpointProblem.BAD_SCHEME -> "نشانی باید با http:// یا https:// شروع شود"
+    com.hamdars.app.ai.provider.EndpointProblem.BAD_HOST -> "نشانی معتبر نیست"
+    com.hamdars.app.ai.provider.EndpointProblem.EXTRA_PARTS -> "نشانی نباید نام کاربری، عبارت جست‌وجو یا لنگر داشته باشد"
 }
 
 /** Persian mapping for every AiError (§5.3) — no raw English in the UI. */

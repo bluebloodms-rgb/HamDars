@@ -1,7 +1,7 @@
 # HamDars (همدرس) — Project Status Report
 
 > Status: Addendum v2 **COMPLETE** — Milestones M1–M6 + Phases A–E all implemented,
-> verified on-device, and **committed on `master`** (final commit: Phase E, 53/53 unit
+> verified on-device, and **committed on `master`** (final commit: AI phase WS1–WS4 — see §13, 116/116 unit
 > tests green). See §6 for the per-phase summary and §9 for git history.
 
 > Generated to describe the finished Addendum v2 state: what the app is, how it is
@@ -11,16 +11,16 @@
 
 ## 1. TL;DR
 
-HamDars is a **100% offline, single-user Persian RTL personal student planner** for
+HamDars is an **offline-first, single-user Persian RTL personal student planner** for
 Android. All 6 original milestones (M1–M6) are **complete, committed, and verified
 on a real Samsung Galaxy A54 over USB/ADB**. Under Addendum v2, **all five phases are
 implemented, verified, and committed**: the performance pass (§13), UI de-cluttering +
 string audit (§14), the design-token system v2 (§15), the **Chelleh 40-day habit engine
 (§17)**, and **onboarding & guidance (§16)** — all on `master`, working tree clean.
 
-- **Stack:** Kotlin + Jetpack Compose (Material 3) + Room (SQLite, schema v3) + Hilt.
+- **Stack:** Kotlin + Jetpack Compose (Material 3) + Room (SQLite, schema v4) + Hilt.
 - **UI:** Persian RTL, Jalali (Shamsi) calendar, forced RTL app-wide, Vazirmatn font.
-- **Tests:** 53 unit tests, 0 failures.
+- **Tests:** 116 unit tests, 0 failures.
 - **Branch:** `master` — Phase A/B/C/D **and** Phase E committed, working tree clean.
   (`git status --short` empty after the Phase E commit.)
 
@@ -35,7 +35,7 @@ string audit (§14), the design-token system v2 (§15), the **Chelleh 40-day hab
 | DI | Hilt 2.50 + KSP |
 | Database | Room 2.6.1 (SQLite), schema exported to `app/schemas/` |
 | Time | `AppClock` abstraction — **no class calls system time directly** (§12.4) |
-| Persistence extras | Gson (backup JSON), WorkManager (`work-runtime-ktx`) for reminders |
+| Persistence extras | Gson (backup JSON v4), Encrypted Keystore file (remote-AI key, never in backups) |
 | Async | kotlinx-coroutines-android 1.7.3 |
 | Build | Gradle 8.5 wrapper, AGP 8.2.2, Kotlin 1.9.22, Compose compiler 1.5.8 |
 
@@ -88,7 +88,7 @@ clock changes are ever attempted (device is not rooted).
 
 ---
 
-## 4. Data Model (Room schema v1)
+## 4. Data Model (Room schema v4)
 
 Exported schema: `app/schemas/com.hamdars.app.data.db.HamdarsDatabase/1.json` (20 KB).
 
@@ -251,7 +251,7 @@ Delivery order mandated: **A** §13 perf → **B** §14 de-clutter → **C** §1
   `RESET_CHANGELOG` / `RESET_CAROUSEL` / `RESET_COACH`) re-arms the one-shot gates without
   wiping the DB — needed because `pm clear` would also erase the DB and hide the §16.3 path.
 - **Tests:** `OnboardingGateTest` — 6 tests (tour size 2–4, route→tour mapping, every screen
-  reachable, 5 slides, changelog bounds). Full suite **53/53**.
+  reachable, 5 slides, changelog bounds). Full suite **116/116** (after the AI phase).
 ---
 
 ## 7. Source File Inventory
@@ -325,7 +325,7 @@ phaseC_* + onb_* + pe_*), plus `day5_seed.json` (Chelleh fake-clock fixture).
 | `21b9a63` | **Phase C (§15)** design tokens v2 — DesignTokens, M3 seed palettes, More regrouping, EmptyState brand illustration, README/TEST_REPORT |
 | `dec542a` | evidence: final restored-state screenshot |
 | `a6701dc` | **Milestone 6** Pomodoro, Backup/Restore, Settings/About, fixes |
-| *(Phase E commit)* | **Phase E (§16)** onboarding & guidance — carousel, coach tours, replay hub, changelog, `GateViewModel` Hilt wiring, fixes, 53/53 tests, on-device verified |
+| *(Phase E commit)* | **Phase E (§16)** onboarding & guidance — carousel, coach tours, replay hub, changelog, `GateViewModel` Hilt wiring, fixes, 116/116 tests (after AI phase), on-device verified |
 | `6626b75` | TEST_REPORT: Milestone 5 results |
 | `1aa3a8d` | **Milestone 5** auto-planner |
 | `03e8557` | TEST_REPORT: Milestone 4 results |
@@ -434,7 +434,7 @@ adb shell dumpsys alarm | grep -i hamdars
 ## 12. What Remains (ordered)
 
 1. **Nothing required by the PRD/Addenda is outstanding.** All milestones and phases
-   are implemented, on-device verified, tested (53/53), and committed.
+   are implemented, on-device verified, tested (116/116), and committed.
 2. **Owner decisions pending (from §11):** (a) confirm Chelleh habits stay out of the
    weekly adherence %; (b) approve the `adb reboot` boot-receiver test on the daily-driver
    phone; (c) final human review of font/RTL polish, carousel copy, and coach-mark card

@@ -34,6 +34,7 @@ sealed class AiError {
     object Oom : AiError()
     object Timeout : AiError()
     object Network : AiError()
+    object BadEndpoint : AiError()
     object Auth : AiError()
     object RateLimited : AiError()
     object Server : AiError()

@@ -510,3 +510,12 @@ verified on device); router telemetry crash (B16, fixed + regression test).
 | Q1 | 16KB page-size system warning on debug launch (`libllm_inference_engine_jni.so` unaligned in 0.10.20) | on-device dialog + ELF inspection | Upgraded to `tasks-genai:0.10.35` (arm64 ELF is 0x4000-aligned, API-compatible, suite still green) + `ndk.abiFilters arm64-v8a` (APK 137 MB → ~46 MB, one `.so`). Residual: AGP 8.2 does not 16KB-align the `.so` *inside* the APK zip ("Uncompressed library not aligned" dialog persists on debug launch). Benign on this 4 KB-page A54 and for sideloading; fix path on 16KB devices/Play = rebuild with AGP 8.5+ (BUG_REPORT B17, toolchain upgrade deliberately deferred) |
 | Q2 | B15 fix (drop inert `LOCKED_BOOT_COMPLETED` filter) | code + build | PASS — manifest comment + receiver guard; suite green |
 | Q3 | Final suite | `:app:testDebugUnitTest` | PASS — 127/127 |
+
+## Connection-error diagnosis — 2026-09-18 (user report: «connection error»)
+
+| # | Finding | Evidence |
+|---|---|---|
+| D1 | App side healthy: `INTERNET` granted, router/provider stack reaches the server and maps errors to Persian correctly | `dumpsys package` (granted=true); mock ok/401 paths still green |
+| D2 | Root cause #1 (fixed on the spot): no `adb reverse` for the user's port — `http://localhost:20128/v1` on the phone went nowhere | `adb reverse --list` was empty; added `tcp:20128`. **Note: the forward dies on adb restart — re-run `adb reverse tcp:20128 tcp:20128` whenever the tunnel drops** |
+| D3 | Root cause #2 (needs owner): the saved key is rejected (`invalid_api_key`) and the configured model `oc/muse-spark-1.3-contributor-free` does not exist on that server (it serves `ba/*`, `openrouter/*`, `as/*` — e.g. `ba/gpt-5-mini`) | host-side probes: keyless → `Missing API key`; saved key → `Invalid API key`; `/v1/models` lists only `ba/*` etc. Fix in-app: correct key in کلید API + real model id in نام مدل, then تست اتصال |
+| D4 | Message gap fixed while here: HTTP 404 mapped to generic «خطای شبکه»; spec §5.3 wants «آدرس یا نام مدل درست نیست» | new `AiError.BadEndpoint` + Persian text; 127/127 green, installed on device |

@@ -70,6 +70,7 @@ class RemoteAiProvider @Inject constructor(
                             parseSuccess(text, started)
                         }
                         401, 403 -> AiOutcome.Failure(AiError.Auth)
+                        404 -> AiOutcome.Failure(AiError.BadEndpoint)
                         429 -> AiOutcome.Failure(AiError.RateLimited)
                         in 500..599 -> AiOutcome.Failure(AiError.Server)
                         else -> AiOutcome.Failure(AiError.Network)

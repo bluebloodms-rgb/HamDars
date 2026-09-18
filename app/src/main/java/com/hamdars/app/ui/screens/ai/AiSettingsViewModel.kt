@@ -270,6 +270,7 @@ internal fun errorFa(e: AiError): String = when (e) {
     AiError.Oom -> "حافظه کافی نیست"
     AiError.Timeout -> "مهلت تمام شد"
     AiError.Network -> "خطای شبکه"
+    AiError.BadEndpoint -> "آدرس یا نام مدل درست نیست (۴۰۴)"
     AiError.Auth -> "کلید نامعتبر است (۴۰۱/۴۰۳)"
     AiError.RateLimited -> "محدودیت نرخ (۴۲۹) — کمی بعد تلاش کن"
     AiError.Server -> "خطای سرور (۵xx)"

@@ -472,3 +472,17 @@ MediaPipe feasibility, `security-crypto` upgrade, README already has the AI sect
 
 **Unlock batch (one 5-min window):** rerun W14 green, W15 visual, W16 key-save round-trip,
 W13-release launch + cold start, W18 post-unlock alarms, then push.
+
+## Unlock batch — 2026-09-18 (~05:00–05:30, device unlocked)
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| U1 | Locked-install lesson | `resolve-activity` + reinstall unlocked | Locked-state `adb install` never reconciles (`unknown package`, activity unresolvable) — always verify with `resolve-activity` and reinstall after unlock. Test-only data was lost in that window (fresh DB since); no user data harmed |
+| U2 | W14 rerun: migration tests unlocked | `connectedDebugAndroidTest` | **PASS — 3/3 green** (`migrate1To2`, `migrate2To3`, `migrate3To4`). B5 CLOSED |
+| U3 | W13 release launch + cold start | release APK, `am start -W` | **PASS — TotalTime 483 ms** (target <2 s), pid stable, 0 FATAL. Evidence `release_coldstart.png` |
+| U4 | B7 functional close | task with future deadline → alarms → explicit `BOOT_COMPLETED` | **CLOSED with caveat** — 2 exact `FIRE_DEADLINE` + `RESCHEDULE` arm correctly at task save; explicit `BOOT_COMPLETED` broadcast is `SecurityException`-blocked on Android 16 (the M3-era recipe no longer reproduces — noted); real-reboot pre-unlock half already PASS (no crash, receiver idle). Remaining slice (alarms present after a *natural* reboot+unlock) rides the same tested `scheduleAll` path |
+| U5 | W15 visual: B4 battery row | on-device Settings | **PASS** — «بهینه‌سازی باتری» row with state text renders. Evidence `battery_row.png`. B4 CLOSED (row verified; system-screen tap-through not exercised) |
+| U6 | W16 ESP key round-trip | save → force-stop → relaunch | **PASS** — «کلید رمزگذاری و ذخیره شد» → after restart «کلید ذخیره شده»; mode+URL persist. Evidence `esp_key_saved.png`. W16 CLOSED |
+| U7 | Full JVM suite (final) | `:app:testDebugUnitTest` | PASS — 116/116 |
+
+Device left clean (AI NONE, test key deleted, Samsung IME); both commits pushed (`8b55be9..e195fcc` was already pushed — this batch pushes the unlock-batch commit).

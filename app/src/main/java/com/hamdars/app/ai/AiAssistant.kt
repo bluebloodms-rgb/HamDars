@@ -88,18 +88,31 @@ class AiAssistant @Inject constructor(
     }
 
     /** AI fills what the rule-based pass missed; rule-based values are the floor. */
-    private fun merge(
+    internal fun merge(
         rule: TaskDraftResult.Parsed?,
         ai: TaskDraftResult.Parsed?,
-    ): TaskDraftResult.Parsed? {
-        if (ai == null) return null
-        if (rule == null) return ai
-        return ai.copy(
-            title = rule.title.ifBlank { ai.title },
-            type = rule.type ?: ai.type,
-            priority = rule.priority ?: ai.priority,
-            estimateMinutes = rule.estimateMinutes ?: ai.estimateMinutes,
-        )
+    ): TaskDraftResult.Parsed? = mergeDrafts(rule, ai)
+
+    companion object {
+        /**
+         * Pure merge (unit-testable without an instance). Rule-based values
+         * are the floor — including dueAt: on-device runs proved small models
+         * hallucinate dates (2025, 2647) while the rule parser nails them.
+         */
+        internal fun mergeDrafts(
+            rule: TaskDraftResult.Parsed?,
+            ai: TaskDraftResult.Parsed?,
+        ): TaskDraftResult.Parsed? {
+            if (ai == null) return null
+            if (rule == null) return ai
+            return ai.copy(
+                title = rule.title.ifBlank { ai.title },
+                type = rule.type ?: ai.type,
+                dueAt = rule.dueAt ?: ai.dueAt,
+                priority = rule.priority ?: ai.priority,
+                estimateMinutes = rule.estimateMinutes ?: ai.estimateMinutes,
+            )
+        }
     }
 }
 

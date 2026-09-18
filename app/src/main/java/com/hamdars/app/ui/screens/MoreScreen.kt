@@ -55,6 +55,7 @@ fun MoreScreen(
         SectionHeader("تنظیمات")
         MoreItem("تنظیمات") { navController?.navigate("settings") }
         MoreItem("هوش مصنوعی (خاموش)") { navController?.navigate("ai-settings") }
+        MoreItem("کار با مرورگر رایانه") { navController?.navigate("webremote") }
         MoreItem("پشتیبان‌گیری و بازیابی") { navController?.navigate("backup") }
 
         SectionHeader("درباره")

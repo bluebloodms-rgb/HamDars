@@ -81,5 +81,17 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Pomodoro timer keeps counting while the app is in the background" />
         </service>
+
+        <!-- Web remote (کار با مرورگر): user-toggled local HTTP server. The
+             foreground service keeps the socket alive; the notification's
+             خاموش action stops the server and burns the access token. -->
+        <service
+            android:name=".webremote.WebRemoteService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Local web server for controlling the app from the user's own computer browser" />
+        </service>
     </application>
 </manifest>

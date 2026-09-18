@@ -519,3 +519,17 @@ verified on device); router telemetry crash (B16, fixed + regression test).
 | D2 | Root cause #1 (fixed on the spot): no `adb reverse` for the user's port — `http://localhost:20128/v1` on the phone went nowhere | `adb reverse --list` was empty; added `tcp:20128`. **Note: the forward dies on adb restart — re-run `adb reverse tcp:20128 tcp:20128` whenever the tunnel drops** |
 | D3 | Root cause #2 (needs owner): the saved key is rejected (`invalid_api_key`) and the configured model `oc/muse-spark-1.3-contributor-free` does not exist on that server (it serves `ba/*`, `openrouter/*`, `as/*` — e.g. `ba/gpt-5-mini`) | host-side probes: keyless → `Missing API key`; saved key → `Invalid API key`; `/v1/models` lists only `ba/*` etc. Fix in-app: correct key in کلید API + real model id in نام مدل, then تست اتصال |
 | D4 | Message gap fixed while here: HTTP 404 mapped to generic «خطای شبکه»; spec §5.3 wants «آدرس یا نام مدل درست نیست» | new `AiError.BadEndpoint` + Persian text; 127/127 green, installed on device |
+
+## Web remote (کار با مرورگر) — 2026-09-18
+
+| # | Check | Result |
+|---|---|---|
+| W1 | 137/137 unit tests (10 new RouterTest), audit 0 | green |
+| W2 | On-device toggle: More → کار با مرورگر رایانه → روشن; token + LAN IP shown, notification with خاموش | pass |
+| W3 | `adb forward tcp:51216 tcp:51216` → `/` 200, Vazirmatn woff2 200 (50KB) | pass |
+| W4 | Auth: no/wrong token → 401 «کلید دسترسی درست نیست»; unknown path → 404 | pass |
+| W5 | Round-trip: course+task+habit create, rule parse («فردا ساعت ۸ ریاضی» → dueAt next 08:00), done toggle, habit check, report counts, backup 3.3KB download, all DELETEs | pass |
+| W6 | Pomodoro: start returns running:true immediately (2s settle poll), pause/skip/reset, idle guards («تایمر خاموش است») | pass, fixed stale-response race found in testing |
+| W7 | Stop: socket closed, notification gone; restart rotates token (old → 401) | pass |
+| W8 | `adb reverse` does NOT work for this (device port is held by the server itself) — screen hint uses `adb forward`; TEST lesson recorded | fixed before ship |
+| W9 | 0 FATAL across the session; test rows deleted, server left OFF | clean |

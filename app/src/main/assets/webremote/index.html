@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>هم‌درس — کار با مرورگر</title>
+<style>
+  @font-face { font-family: 'Vazirmatn'; src: url('fonts/Vazirmatn-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Vazirmatn'; src: url('fonts/Vazirmatn-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+  @font-face { font-family: 'Vazirmatn'; src: url('fonts/Vazirmatn-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+  @font-face { font-family: 'Vazirmatn'; src: url('fonts/Vazirmatn-ExtraBold.woff2') format('woff2'); font-weight: 800; font-display: swap; }
+  :root {
+    --accent: hsl(36 88% 58%);
+    --bg: #141219;
+    --surface: #201d28;
+    --surface2: #282433;
+    --ink: #f2ede3;
+    --dim: #a79fb2;
+    --radius: 14px;
+    --pad: 18px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Vazirmatn', Tahoma, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 15px;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .5;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background: radial-gradient(480px 300px at 85% -80px, hsl(36 88% 58% / .13), transparent 70%);
+  }
+  #app { position: relative; z-index: 1; display: flex; min-height: 100vh; }
+  /* ---------- sidebar ---------- */
+  nav.side {
+    width: 188px; flex-shrink: 0;
+    border-left: 1px solid hsl(0 0% 100% / .08);
+    padding: 18px 12px;
+    display: flex; flex-direction: column; gap: 4px;
+    position: sticky; top: 0; height: 100vh;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; }
+  .brand .logo {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), hsl(36 88% 35%));
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 18px; color: #14100a;
+  }
+  .brand b { font-size: 16px; }
+  .brand small { display: block; font-size: 11px; color: var(--dim); font-weight: 400; }
+  nav.side a {
+    font-size: 14px; padding: 9px 12px; border-radius: 10px;
+    color: var(--dim); text-decoration: none; cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+  }
+  nav.side a:hover { background: hsl(0 0% 100% / .04); color: var(--ink); }
+  nav.side a.on { background: var(--surface2); color: var(--ink); font-weight: 700; }
+  nav.side .conn { margin-top: auto; font-size: 11px; color: var(--dim); padding: 8px; display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #57d977; box-shadow: 0 0 8px #57d977; flex-shrink: 0; }
+  .dot.off { background: #e05c5c; box-shadow: 0 0 8px #e05c5c; }
+  /* ---------- main ---------- */
+  main { flex: 1; padding: var(--pad); display: flex; flex-direction: column; gap: 14px; min-width: 0; max-width: 980px; }
+  .hero h2 { font-size: 24px; font-weight: 800; line-height: 1.7; }
+  .hero h2 em { font-style: normal; color: var(--accent); }
+  .hero p { font-size: 13px; color: var(--dim); margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: 1fr 210px; gap: 14px; align-items: start; }
+  .card {
+    background: var(--surface);
+    border: 1px solid hsl(0 0% 100% / .08);
+    border-radius: var(--radius);
+    padding: 15px;
+  }
+  .card h4 { font-size: 13px; color: var(--dim); font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .card h4 .sp { margin-inline-start: auto; }
+  .anim { animation: rise .45s cubic-bezier(.2,.8,.25,1) both; }
+  .anim.d1 { animation-delay: .07s; } .anim.d2 { animation-delay: .14s; } .anim.d3 { animation-delay: .21s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  /* ---------- rows ---------- */
+  .row { display: flex; align-items: center; gap: 10px; padding: 9px 2px; font-size: 14px; border-bottom: 1px dashed hsl(0 0% 100% / .09); }
+  .row:last-child { border-bottom: none; }
+  .box { width: 20px; height: 20px; border-radius: 7px; border: 1.5px solid var(--dim); cursor: pointer; flex-shrink: 0; background: none; padding: 0; }
+  .box.done { background: var(--accent); border-color: var(--accent); }
+  .row.done .t { text-decoration: line-through; opacity: .55; }
+  .t { flex: 1; min-width: 0; }
+  .t small { display: block; font-size: 12px; color: var(--dim); }
+  .pill { font-size: 11px; background: var(--surface2); border-radius: 20px; padding: 2px 10px; color: var(--dim); white-space: nowrap; }
+  .pill.warn { background: hsl(0 60% 40% / .35); color: #f0a0a0; }
+  .pill.ok { background: hsl(140 45% 30% / .4); color: #a8e6b8; }
+  .icon-btn { background: none; border: none; color: var(--dim); cursor: pointer; font-family: inherit; font-size: 12px; padding: 4px 6px; border-radius: 6px; }
+  .icon-btn:hover { color: var(--ink); background: hsl(0 0% 100% / .06); }
+  .icon-btn.danger:hover { color: #f08a8a; }
+  /* ---------- buttons / forms ---------- */
+  .btn {
+    background: var(--accent); color: #14100a; border: none; cursor: pointer;
+    font-family: inherit; font-weight: 700; font-size: 13px;
+    border-radius: 999px; padding: 9px 24px;
+  }
+  .btn.ghost { background: var(--surface2); color: var(--ink); }
+  .btn.small { padding: 6px 16px; font-size: 12px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .seg { display: flex; background: var(--surface); border-radius: 999px; padding: 3px; border: 1px solid hsl(0 0% 100% / .08); }
+  .seg button { background: none; border: none; color: var(--dim); font-family: inherit; font-size: 12px; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+  .seg button.on { background: var(--surface2); color: var(--ink); font-weight: 700; }
+  dialog {
+    background: var(--surface); color: var(--ink); border: 1px solid hsl(0 0% 100% / .1);
+    border-radius: 18px; padding: 22px; width: min(440px, 92vw);
+    font-family: inherit;
+  }
+  dialog::backdrop { background: rgb(0 0 0 / .55); }
+  dialog h3 { font-size: 16px; margin-bottom: 14px; }
+  dialog label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--dim); margin-bottom: 10px; }
+  dialog input, dialog select, dialog textarea {
+    font-family: inherit; font-size: 14px; color: var(--ink);
+    background: var(--surface2); border: 1px solid hsl(0 0% 100% / .1);
+    border-radius: 10px; padding: 9px 12px; width: 100%;
+  }
+  dialog input:focus, dialog select:focus, dialog textarea:focus { outline: 1px solid var(--accent); }
+  .frow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .dactions { display: flex; gap: 8px; margin-top: 6px; }
+  /* ---------- pomo ---------- */
+  .pomo { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .pomo svg { width: 132px; height: 132px; }
+  .pomo .time { font-size: 26px; font-weight: 800; letter-spacing: 1px; }
+  .pomo .phase { font-size: 13px; color: var(--dim); }
+  .pomo .ops { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  /* ---------- command bar ---------- */
+  #cmdbar {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface); border: 1px solid hsl(36 88% 58% / .4);
+    border-radius: var(--radius); padding: 12px 15px;
+    position: sticky; bottom: 14px;
+  }
+  #cmdbar input {
+    flex: 1; background: none; border: none; color: var(--ink);
+    font-family: inherit; font-size: 14px; outline: none; min-width: 0;
+  }
+  #cmdbar kbd {
+    font-size: 12px; background: var(--surface2); border-radius: 6px;
+    padding: 1px 9px; color: var(--accent); font-family: inherit;
+  }
+  #draft { display: none; }
+  #draft.show { display: block; }
+  /* ---------- report bars ---------- */
+  .bar-row { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 5px 0; }
+  .bar-row .n { width: 130px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-track { flex: 1; height: 9px; border-radius: 6px; background: var(--surface2); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 6px; background: linear-gradient(-90deg, var(--accent), hsl(36 88% 40%)); }
+  .bar-row .v { width: 90px; text-align: left; color: var(--dim); font-size: 12px; flex-shrink: 0; }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat { background: var(--surface2); border-radius: 12px; padding: 12px; text-align: center; }
+  .stat b { font-size: 22px; display: block; color: var(--accent); }
+  .stat span { font-size: 12px; color: var(--dim); }
+  /* ---------- gate / toast ---------- */
+  #gate {
+    position: fixed; inset: 0; z-index: 10; display: none;
+    align-items: center; justify-content: center;
+    background: rgb(10 8 14 / .82); backdrop-filter: blur(6px);
+  }
+  #gate.show { display: flex; }
+  #gate .box-card { background: var(--surface); border-radius: 20px; padding: 30px; width: min(380px, 90vw); text-align: center; border: 1px solid hsl(0 0% 100% / .1); }
+  #gate h2 { font-size: 19px; margin-bottom: 8px; }
+  #gate p { font-size: 13px; color: var(--dim); margin-bottom: 16px; line-height: 2; }
+  #gate input {
+    width: 100%; font-family: inherit; font-size: 15px; text-align: center; letter-spacing: 1px;
+    background: var(--surface2); border: 1px solid hsl(0 0% 100% / .12); color: var(--ink);
+    border-radius: 12px; padding: 11px; margin-bottom: 12px; direction: ltr;
+  }
+  #gate .err { color: #f08a8a; font-size: 12px; min-height: 20px; margin-top: 8px; }
+  #toast {
+    position: fixed; bottom: 24px; right: 50%; transform: translateX(50%) translateY(20px);
+    background: var(--surface2); border: 1px solid hsl(0 0% 100% / .12);
+    padding: 10px 22px; border-radius: 999px; font-size: 13px;
+    opacity: 0; transition: all .25s; z-index: 20; pointer-events: none;
+  }
+  #toast.show { opacity: 1; transform: translateX(50%) translateY(0); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 12px; background: var(--surface2); border-radius: 999px; padding: 5px 13px; cursor: pointer; border: 1px solid transparent; font-family: inherit; color: var(--ink); }
+  .chip.on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  @media (max-width: 760px) {
+    nav.side { display: none; }
+    .grid { grid-template-columns: 1fr; }
+    #mnav { display: flex !important; }
+  }
+  #mnav { display: none; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  #mnav a { font-size: 13px; padding: 7px 13px; border-radius: 999px; background: var(--surface); color: var(--dim); white-space: nowrap; cursor: pointer; text-decoration: none; }
+  #mnav a.on { background: var(--surface2); color: var(--accent); font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="gate">
+  <div class="box-card">
+    <h2>کلید دسترسی</h2>
+    <p>کلیدی که گوشی نشان می‌دهد را اینجا وارد کن.<br>فقط همین یک‌بار لازم است.</p>
+    <input id="gateKey" placeholder="— — —" autocomplete="off" spellcheck="false">
+    <button class="btn" id="gateGo" style="width:100%">وارد شو</button>
+    <div class="err" id="gateErr"></div>
+  </div>
+</div>
+<div id="app">
+  <nav class="side" id="sidenav"></nav>
+  <main>
+    <div id="mnav"></div>
+    <div id="view"></div>
+    <div id="draft"></div>
+    <div id="cmdbar">
+      <kbd>/</kbd>
+      <input id="cmdInput" placeholder="بنویس بساز… مثلاً: فردا ساعت ۸ ریاضی" autocomplete="off">
+      <button class="btn small" id="cmdGo">بساز</button>
+    </div>
+  </main>
+</div>
+<div id="toast"></div>
+<dialog id="dlg"><div id="dlgBody"></div></dialog>
+<script>
+'use strict';
+/* ================= utils ================= */
+const FA_D = '۰۱۲۳۴۵۶۷۸۹';
+const fa = x => String(x).replace(/[0-9]/g, c => FA_D[+c]);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const J_MONTHS = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+const J_WDAYS = ['شنبه','یک‌شنبه','دو‌شنبه','سه‌شنبه','چهار‌شنبه','پنج‌شنبه','جمعه'];
+// compact Gregorian -> Jalali (jalaali-js algorithm, integers)
+function toJalali(gy, gm, gd) {
+  const g_d_m = [0,31,59,90,120,151,181,212,243,273,304,334];
+  let jy = gy <= 1600 ? 0 : 979; let gy2 = gy <= 1600 ? gy - 621 : gy - 1600;
+  const gy2m = gm > 2 ? gy2 + 1 : gy2;
+  let days = 365*gy2 + ((gy2m+3)/4|0) - ((gy2m+99)/100|0) + ((gy2m+399)/400|0) - 80 + gd + g_d_m[gm-1];
+  jy += 33 * (days/12053|0); days %= 12053;
+  jy += 4 * (days/1461|0); days %= 1461;
+  if (days > 365) { jy += ((days-1)/365|0); days = (days-1)%365; }
+  const jm = days < 186 ? 1 + (days/31|0) : 7 + ((days-186)/30|0);
+  const jd = 1 + (days < 186 ? days%31 : (days-186)%30);
+  return [jy, jm, jd];
+}
+function jalaliStr(isoDate) {
+  const p = isoDate.split('-'); if (p.length < 3) return isoDate;
+  const [jy, jm, jd] = toJalali(+p[0], +p[1], +p[2]);
+  return `${jd} ${J_MONTHS[jm-1]} ${jy}`;
+}
+function jalaliDateTime(iso) {
+  if (!iso) return '';
+  const [d, t] = iso.split('T');
+  const hm = (t || '').slice(0, 5);
+  return jalaliStr(d) + (hm ? ' ساعت ' + hm : '');
+}
+function fmtMin(m) { m = Math.round(m/60*10)/10; return `${m} دقیقه`; }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200);
+}
+/* ================= api ================= */
+function key() { return localStorage.getItem('hamdars-key') || ''; }
+async function api(method, path, body) {
+  let res;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key() },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch { showGate('به گوشی وصل نشدم. مطمئن شو روشن است و نشانی درست است.'); throw new Error('net'); }
+  if (res.status === 401) { showGate('این کلید درست نیست. از روی گوشی دوباره نگاهش کن.'); throw new Error('auth'); }
+  if (path === '/api/backup') {
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'hamdars-backup.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    return {};
+  }
+  const j = await res.json();
+  if (!j.ok) { toast(j.error || 'نشد'); throw new Error(j.error || 'err'); }
+  return j.data;
+}
+const GET = p => api('GET', p), POST = (p, b) => api('POST', p, b),
+      PATCH = (p, b) => api('PATCH', p, b), DEL = p => api('DELETE', p);
+/* ================= labels ================= */
+const TYPE_FA = { ASSIGNMENT: 'تکلیف', LAB_REPORT: 'گزارش کار', EXAM_PREP: 'آمادگی آزمون', PROJECT: 'پروژه', OTHER: 'سایر' };
+const PRI_FA = { HIGH: 'مهم', MEDIUM: 'معمولی', LOW: 'کم‌اهمیت' };
+const BITE_FA = { SMALL: 'لقمه کوچک', SPECIAL: 'لقمه ویژه', EMERGENCY: 'لقمه اضطراری' };
+const PHASE_FA = { WORK: 'تمرکز', SHORT_BREAK: 'استراحت کوتاه', LONG_BREAK: 'استراحت طولانی' };
+const DOW_FA = ['شنبه','یک‌شنبه','دو‌شنبه','سه‌شنبه','چهار‌شنبه','پنج‌شنبه','جمعه'];
+const SES_FA = { LECTURE: 'کلاس', LAB: 'آزمایشگاه', TUTORIAL: 'حل تمرین' };
+/* ================= shell ================= */
+const NAV = [
+  ['today', 'امروز'], ['tasks', 'کارها'], ['courses', 'درس‌ها'], ['habits', 'عادت‌ها'],
+  ['growth', 'چله'], ['pomo', 'تمرکز'], ['report', 'کارنامه'], ['backup', 'پشتیبان'],
+];
+let view = 'today';
+let cache = { courses: [] };
+function shell() {
+  const nav = NAV.map(([k, l]) => `<a data-v="${k}" class="${view === k ? 'on' : ''}">${l}</a>`).join('');
+  document.getElementById('sidenav').innerHTML =
+    `<div class="brand"><span class="logo">هـ</span><div><b>هم‌درس</b><small>کار با مرورگر</small></div></div>${nav}
+     <div class="conn"><span class="dot" id="connDot"></span><span id="connTxt">وصل</span></div>`;
+  document.getElementById('mnav').innerHTML = nav;
+  document.querySelectorAll('[data-v]').forEach(a => a.onclick = () => go(a.dataset.v));
+}
+function markConn(ok) {
+  const d = document.getElementById('connDot'), t = document.getElementById('connTxt');
+  if (d) d.classList.toggle('off', !ok);
+  if (t) t.textContent = ok ? 'وصل' : 'قطع';
+}
+function go(v) { view = v; shell(); render(); }
+function showGate(msg) {
+  document.getElementById('gate').classList.add('show');
+  if (msg) document.getElementById('gateErr').textContent = msg;
+  markConn(false);
+}
+function hideGate() { document.getElementById('gate').classList.remove('show'); markConn(true); }
+document.getElementById('gateGo').onclick = async () => {
+  const v = document.getElementById('gateKey').value.trim();
+  if (!v) return;
+  localStorage.setItem('hamdars-key', v);
+  document.getElementById('gateErr').textContent = '';
+  try { await GET('/api/status'); hideGate(); boot(); }
+  catch { /* gate message already set */ }
+};
+/* ================= views ================= */
+const viewEl = () => document.getElementById('view');
+async function render() {
+  try {
+    if (view === 'today') return vToday();
+    if (view === 'tasks') return vTasks();
+    if (view === 'courses') return vCourses();
+    if (view === 'habits') return vHabits();
+    if (view === 'growth') return vGrowth();
+    if (view === 'pomo') return vPomo();
+    if (view === 'report') return vReport();
+    if (view === 'backup') return vBackup();
+  } catch (e) { /* toast/gate handled in api() */ }
+}
+async function boot() {
+  try {
+    const [st, courses] = await Promise.all([GET('/api/status'), GET('/api/courses')]);
+    cache.courses = courses; cache.status = st;
+    hideGate(); shell(); render();
+  } catch (e) { /* gate shown */ }
+}
+function courseName(id) { const c = cache.courses.find(c => c.id === id); return c ? c.name : ''; }
+function taskRow(t, showCourse) {
+  const overdue = !t.done && t.dueAt && t.dueAt.slice(0, 10) < todayIso();
+  return `<div class="row ${t.done ? 'done' : ''}">
+    <button class="box ${t.done ? 'done' : ''}" data-done="${t.id}|${t.done ? 0 : 1}" aria-label="انجام"></button>
+    <div class="t">${esc(t.title)}
+      <small>${showCourse && t.courseName ? esc(t.courseName) + ' • ' : ''}${t.dueAt ? esc(jalaliDateTime(t.dueAt)) : ''}${t.estimateMinutes ? ' • ' + fa(t.estimateMinutes) + ' دقیقه' : ''}</small>
+    </div>
+    ${overdue ? '<span class="pill warn">عقب‌افتاده</span>' : (t.done ? '<span class="pill ok">تمام شد</span>' : `<span class="pill">${PRI_FA[t.priority] || ''}</span>`)}
+    <button class="icon-btn" data-edit="${t.id}">ویرایش</button>
+    <button class="icon-btn danger" data-del="${t.id}">حذف</button>
+  </div>`;
+}
+function todayIso() { return cache.status ? cache.status.todayIso : new Date().toISOString().slice(0, 10); }
+function bindTaskRows(root) {
+  root.querySelectorAll('[data-done]').forEach(b => b.onclick = async () => {
+    const [id, v] = b.dataset.done.split('|');
+    await PATCH(`/api/tasks/${id}`, { done: v === '1' });
+    toast(v === '1' ? 'تمام شد' : 'برگرداندمش به کارها');
+    render();
+  });
+  root.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!confirm('حذفش کنم؟')) return;
+    await DEL(`/api/tasks/${b.dataset.del}`);
+    toast('حذف شد'); render();
+  });
+  root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => taskDialog(+b.dataset.edit));
+}
+async function vToday() {
+  const d = await GET('/api/today');
+  const openCount = d.tasks.length;
+  const mins = d.chunks.reduce((a, c) => a + (c.durationMinutes || 0), 0);
+  viewEl().innerHTML = `
+    <div class="hero anim"><h2>امروز، <em>${esc(d.weekdayFa)}</em> — ${openCount ? fa(openCount) + ' کار داری' : 'کاری نداری'}</h2>
+      <p>${esc(jalaliStr(d.todayIso))}${mins ? ' • ' + fa(mins) + ' دقیقه برنامه' : ''}</p></div>
+    <div class="grid">
+      <div class="card anim d1"><h4>کارهای امروز
+        <span class="sp"><button class="btn small ghost" id="planDay">خودکار بچین</button></span></h4>
+        <div id="tlist">${d.tasks.length ? d.tasks.map(t => taskRow(t, true)).join('') : '<p style="color:var(--dim);font-size:13px">چیز عقب‌افتاده‌ای نیست. روزت بخیر.</p>'}</div>
+      </div>
+      <div class="card pomo anim d2"><h4>تمرکز</h4>${pomoHtml(d.pomodoro)}</div>
+    </div>
+    ${d.chunks.length ? `<div class="card anim d3"><h4>برنامه‌ی امروز</h4>${d.chunks.map(c => `
+      <div class="row"><div class="t">${esc(c.taskTitle || '—')}<small>${fa(String(Math.floor(c.startMinute / 60)).padStart(2, '0') + ':' + String(c.startMinute % 60).padStart(2, '0'))} • ${fa(c.durationMinutes)} دقیقه</small></div>
+      ${c.atRisk ? '<span class="pill warn">دیر می‌شود</span>' : ''}</div>`).join('')}</div>` : ''}
+    ${d.sessions.length ? `<div class="card anim d3"><h4>کلاس‌های امروز</h4>${d.sessions.map(s => `
+      <div class="row"><div class="t">${esc(s.courseName || '')}<small>${s.location ? esc(s.location) + ' • ' : ''}${fa(String(Math.floor(s.startMinute / 60)).padStart(2, '0') + ':' + String(s.startMinute % 60).padStart(2, '0'))}</small></div></div>`).join('')}</div>` : ''}`;
+  bindTaskRows(viewEl());
+  bindPomo(viewEl());
+  document.getElementById('planDay').onclick = async () => {
+    const r = await POST('/api/plan/generate', { scope: 'day' });
+    toast(r.emptyTasks ? 'کاری برای چیدن نیست' : fa(r.placed) + ' تکه چیده شد');
+    render();
+  };
+}
+/* ---------- tasks ---------- */
+let taskFilter = 'open';
+async function vTasks() {
+  const [list] = await Promise.all([GET(`/api/tasks?status=${taskFilter}`)]);
+  const seg = [['open', 'باز'], ['done', 'تمام‌شده'], ['all', 'همه']]
+    .map(([k, l]) => `<button class="${taskFilter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('');
+  viewEl().innerHTML = `
+    <div class="hero anim"><h2>کارها</h2></div>
+    <div class="toolbar anim d1"><div class="seg">${seg}</div>
+      <span style="flex:1"></span><button class="btn small" id="newTask">کار تازه</button></div>
+    <div class="card anim d2">${list.length ? list.map(t => taskRow(t, true)).join('') : '<p style="color:var(--dim);font-size:13px">اینجا خالی است.</p>'}</div>`;
+  viewEl().querySelectorAll('[data-f]').forEach(b => b.onclick = () => { taskFilter = b.dataset.f; render(); });
+  document.getElementById('newTask').onclick = () => taskDialog(null);
+  bindTaskRows(viewEl());
+}
+function taskDialog(idOrNull) {
+  const dlg = document.getElementById('dlg'), body = document.getElementById('dlgBody');
+  const fill = idOrNull == null ? null : cache._editCache?.[idOrNull];
+  const courseOpts = `<option value="">بدون درس</option>` + cache.courses.map(c =>
+    `<option value="${c.id}" ${fill && fill.courseId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+  body.innerHTML = `<h3>${fill ? 'ویرایش کار' : 'کار تازه'}</h3>
+    <label>عنوان<input id="f_title" value="${esc(fill?.title || '')}"></label>
+    <div class="frow">
+      <label>درس<select id="f_course">${courseOpts}</select></label>
+      <label>ماهیت<select id="f_type">${Object.entries(TYPE_FA).map(([k, l]) =>
+        `<option value="${k}" ${fill?.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    </div>
+    <div class="frow">
+      <label>موعد<input type="datetime-local" id="f_due" value="${esc(fill?.dueAt || '')}" style="direction:ltr"></label>
+      <label>اهمیت<select id="f_pri">${Object.entries(PRI_FA).map(([k, l]) =>
+        `<option value="${k}" ${fill?.priority === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    </div>
+    <div class="frow">
+      <label>زمان تقریبی (دقیقه)<input type="number" id="f_est" min="1" value="${fill?.estimateMinutes ?? 60}"></label>
+      <label>توضیح<input id="f_notes" value="${esc(fill?.notes || '')}"></label>
+    </div>
+    <div class="dactions"><button class="btn" id="f_save">${fill ? 'ذخیره' : 'بساز'}</button>
+    <button class="btn ghost" id="f_no">بی‌خیال</button></div>`;
+  dlg.showModal();
+  document.getElementById('f_no').onclick = () => dlg.close();
+  document.getElementById('f_save').onclick = async () => {
+    const title = document.getElementById('f_title').value.trim();
+    if (!title) { toast('عنوان کار را بنویس'); return; }
+    const payload = {
+      title,
+      courseId: document.getElementById('f_course').value ? +document.getElementById('f_course').value : null,
+      type: document.getElementById('f_type').value,
+      dueAt: document.getElementById('f_due').value || undefined,
+      priority: document.getElementById('f_pri').value,
+      estimateMinutes: +document.getElementById('f_est').value || 60,
+      notes: document.getElementById('f_notes').value.trim() || null,
+    };
+    try {
+      if (fill) { await PATCH(`/api/tasks/${fill.id}`, payload); toast('ذخیره شد'); }
+      else {
+        if (!payload.dueAt) { toast('موعد کار را مشخص کن'); return; }
+        const created = await POST('/api/tasks', payload); toast('ساخته شد');
+        hideDraft();
+      }
+      dlg.close(); render();
+    } catch (e) { /* toast shown */ }
+  };
+  if (idOrNull != null && !fill) {
+    GET('/api/tasks?status=all').then(all => {
+      cache._editCache = Object.fromEntries(all.map(t => [t.id, t]));
+      dlg.close(); taskDialog(idOrNull);
+    });
+  }
+}
+/* ---------- courses ---------- */
+async function vCourses() {
+  const courses = await GET('/api/courses');
+  cache.courses = courses;
+  const cards = await Promise.all(courses.map(async c => {
+    const sessions = await GET(`/api/courses/${c.id}/sessions`);
+    return `<div class="card anim"><h4><span style="width:10px;height:10px;border-radius:50%;background:${esc(c.color)};display:inline-block"></span>${esc(c.name)}
+      <span class="sp"><button class="icon-btn" data-cs="${c.id}">ویرایش</button><button class="icon-btn danger" data-cd="${c.id}">حذف</button></span></h4>
+      ${c.professor ? `<p style="font-size:12px;color:var(--dim)">${esc(c.professor)}${c.credits ? ' • ' + fa(c.credits) + ' واحد' : ''}</p>` : ''}
+      ${sessions.map(s => `<div class="row"><div class="t">${DOW_FA[s.dayOfWeek]}<small>${SES_FA[s.type] || ''}${s.location ? ' • ' + esc(s.location) : ''} • ${fa(String(Math.floor(s.startMinute / 60)).padStart(2, '0') + ':' + String(s.startMinute % 60).padStart(2, '0'))}</small></div>
+        <button class="icon-btn danger" data-sd="${s.id}">حذف</button></div>`).join('')}
+      <button class="btn small ghost" data-sn="${c.id}" style="margin-top:8px">کلاس تازه</button></div>`;
+  }));
+  viewEl().innerHTML = `<div class="hero anim"><h2>درس‌ها</h2></div>
+    <div class="toolbar anim d1"><button class="btn small" id="newCourse">درس تازه</button></div>
+    ${cards.join('') || '<div class="card">هنوز درسی نداری.</div>'}`;
+  document.getElementById('newCourse').onclick = () => courseDialog(null);
+  viewEl().querySelectorAll('[data-cd]').forEach(b => b.onclick = async () => {
+    if (!confirm('این درس و کلاس‌هایش حذف شود؟')) return;
+    await DEL(`/api/courses/${b.dataset.cd}`); toast('حذف شد'); render();
+  });
+  viewEl().querySelectorAll('[data-cs]').forEach(b => b.onclick = () => courseDialog(+b.dataset.cs));
+  viewEl().querySelectorAll('[data-sd]').forEach(b => b.onclick = async () => {
+    if (!confirm('این کلاس حذف شود؟')) return;
+    await DEL(`/api/sessions/${b.dataset.sd}`); toast('حذف شد'); render();
+  });
+  viewEl().querySelectorAll('[data-sn]').forEach(b => b.onclick = () => sessionDialog(+b.dataset.sn));
+}
+function courseDialog(idOrNull) {
+  const dlg = document.getElementById('dlg'), body = document.getElementById('dlgBody');
+  const c = idOrNull == null ? null : cache.courses.find(x => x.id === idOrNull);
+  body.innerHTML = `<h3>${c ? 'ویرایش درس' : 'درس تازه'}</h3>
+    <label>نام درس<input id="c_name" value="${esc(c?.name || '')}"></label>
+    <div class="frow"><label>استاد<input id="c_prof" value="${esc(c?.professor || '')}"></label>
+    <label>واحد<input type="number" id="c_cr" min="0" value="${c?.credits ?? ''}"></label></div>
+    <div class="frow"><label>رنگ<input type="color" id="c_col" value="${esc(c?.color || '#4a7fa5')}" style="height:42px;padding:4px"></label>
+    <label>توضیح<input id="c_notes" value="${esc(c?.notes || '')}"></label></div>
+    <div class="dactions"><button class="btn" id="c_save">${c ? 'ذخیره' : 'بساز'}</button>
+    <button class="btn ghost" id="c_no">بی‌خیال</button></div>`;
+  dlg.showModal();
+  document.getElementById('c_no').onclick = () => dlg.close();
+  document.getElementById('c_save').onclick = async () => {
+    const name = document.getElementById('c_name').value.trim();
+    if (!name) { toast('نام درس را بنویس'); return; }
+    const p = {
+      name, professor: document.getElementById('c_prof').value.trim() || null,
+      credits: document.getElementById('c_cr').value ? +document.getElementById('c_cr').value : null,
+      color: document.getElementById('c_col').value,
+      notes: document.getElementById('c_notes').value.trim() || null,
+    };
+    try { c ? await PATCH(`/api/courses/${c.id}`, p) : await POST('/api/courses', p); dlg.close(); toast(c ? 'ذخیره شد' : 'ساخته شد'); render(); }
+    catch (e) { /* toast */ }
+  };
+}
+function sessionDialog(courseId) {
+  const dlg = document.getElementById('dlg'), body = document.getElementById('dlgBody');
+  body.innerHTML = `<h3>کلاس تازه</h3>
+    <div class="frow"><label>روز<select id="s_dow">${DOW_FA.map((l, i) => `<option value="${i}">${l}</option>`).join('')}</select></label>
+    <label>نوع<select id="s_type">${Object.entries(SES_FA).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label></div>
+    <div class="frow"><label>از ساعت<input type="time" id="s_from" value="08:00" style="direction:ltr"></label>
+    <label>تا ساعت<input type="time" id="s_to" value="10:00" style="direction:ltr"></label></div>
+    <label>کجا؟<input id="s_loc" placeholder="مثلاً: دانشکده، کلاس ۲۰۴"></label>
+    <div class="dactions"><button class="btn" id="s_save">بساز</button>
+    <button class="btn ghost" id="s_no">بی‌خیال</button></div>`;
+  dlg.showModal();
+  document.getElementById('s_no').onclick = () => dlg.close();
+  document.getElementById('s_save').onclick = async () => {
+    const mm = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+    try {
+      await POST(`/api/courses/${courseId}/sessions`, {
+        dayOfWeek: +document.getElementById('s_dow').value,
+        type: document.getElementById('s_type').value,
+        startMinute: mm(document.getElementById('s_from').value),
+        endMinute: mm(document.getElementById('s_to').value),
+        location: document.getElementById('s_loc').value.trim() || null,
+      });
+      dlg.close(); toast('ساخته شد'); render();
+    } catch (e) { /* toast shows server message e.g. ساعت پایان */ }
+  };
+}
+/* ---------- habits ---------- */
+async function vHabits() {
+  const list = await GET('/api/habits');
+  viewEl().innerHTML = `<div class="hero anim"><h2>عادت‌ها</h2><p>تیک امروز را همین‌جا بزن.</p></div>
+    <div class="toolbar anim d1"><button class="btn small" id="newHabit">عادت تازه</button></div>
+    <div class="card anim d2">${list.length ? list.map(h => `
+      <div class="row ${h.doneToday ? 'done' : ''}">
+        <button class="box ${h.doneToday ? 'done' : ''}" data-h="${h.id}|${h.doneToday ? 0 : 1}"></button>
+        <div class="t">${esc(h.name)}<small>هفته‌ای ${fa(h.targetPerWeek)} بار</small></div>
+        <button class="icon-btn danger" data-hd="${h.id}">حذف</button>
+      </div>`).join('') : '<p style="color:var(--dim);font-size:13px">هنوز عادتی نساخته‌ای.</p>'}</div>`;
+  document.getElementById('newHabit').onclick = () => {
+    const dlg = document.getElementById('dlg'), body = document.getElementById('dlgBody');
+    body.innerHTML = `<h3>عادت تازه</h3>
+      <label>نام عادت<input id="h_name" placeholder="مثلاً: نیم ساعت کتاب"></label>
+      <label>هفته‌ای چند بار؟<input type="number" id="h_t" min="1" max="7" value="7"></label>
+      <div class="dactions"><button class="btn" id="h_save">بساز</button>
+      <button class="btn ghost" id="h_no">بی‌خیال</button></div>`;
+    dlg.showModal();
+    document.getElementById('h_no').onclick = () => dlg.close();
+    document.getElementById('h_save').onclick = async () => {
+      const name = document.getElementById('h_name').value.trim();
+      if (!name) { toast('نام عادت را بنویس'); return; }
+      try { await POST('/api/habits', { name, targetPerWeek: +document.getElementById('h_t').value || 7 }); dlg.close(); toast('ساخته شد'); render(); }
+      catch (e) { /* toast */ }
+    };
+  };
+  viewEl().querySelectorAll('[data-h]').forEach(b => b.onclick = async () => {
+    const [id, v] = b.dataset.h.split('|');
+    await POST(`/api/habits/${id}/check`, { done: v === '1' }); render();
+  });
+  viewEl().querySelectorAll('[data-hd]').forEach(b => b.onclick = async () => {
+    if (!confirm('این عادت حذف شود؟')) return;
+    await DEL(`/api/habits/${b.dataset.hd}`); toast('حذف شد'); render();
+  });
+}
+/* ---------- growth (چله) ---------- */
+async function vGrowth() {
+  const list = await GET('/api/growth');
+  viewEl().innerHTML = `<div class="hero anim"><h2>چله</h2><p>لقمه‌ی امروزت را ثبت کن. ساختن چله‌ی تازه با گوشی است.</p></div>
+    ${list.length ? list.map(g => `
+    <div class="card anim"><h4>${esc(g.emoji || '')} ${esc(g.name)}</h4>
+      ${!g.hasActive ? '<p style="font-size:13px;color:var(--dim)">الان چله‌ی فعالی ندارد.</p>' : g.todayBite ? `
+        <div class="row"><div class="t">${BITE_FA[g.todayBite] || g.todayBite}<small>امروز ثبت شده</small></div>
+        <button class="icon-btn danger" data-gu="${g.id}">پاک کن</button></div>` : `
+        <div class="chips">${Object.entries(BITE_FA).map(([k, l]) => `<button class="chip" data-g="${g.id}|${k}">${l}</button>`).join('')}</div>`}
+    </div>`).join('') : '<div class="card">هنوز چله‌ای نداری.</div>'}`;
+  viewEl().querySelectorAll('[data-g]').forEach(b => b.onclick = async () => {
+    const [id, kind] = b.dataset.g.split('|');
+    try { await POST(`/api/growth/${id}/checkin`, { kind }); toast('ثبت شد'); render(); }
+    catch (e) { /* server message e.g. سهمیه */ }
+  });
+  viewEl().querySelectorAll('[data-gu]').forEach(b => b.onclick = async () => {
+    try { await DEL(`/api/growth/${b.dataset.gu}/checkin`); toast('پاک شد'); render(); }
+    catch (e) { /* toast */ }
+  });
+}
+/* ---------- pomodoro ---------- */
+function pomoHtml(p) {
+  const C = 2 * Math.PI * 52;
+  const frac = p.totalMs ? 1 - (p.remainingMs / p.totalMs) : 0;
+  const s = Math.ceil((p.remainingMs || 0) / 1000);
+  const mm = String(Math.floor(s / 60)).padStart(2, '0'), ss = String(s % 60).padStart(2, '0');
+  return `<svg viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="52" fill="none" stroke="#3a3444" stroke-width="9"/>
+      <circle cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" stroke-width="9"
+        stroke-linecap="round" transform="rotate(-90 60 60)"
+        stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - frac)).toFixed(1)}"/></svg>
+    <div class="phase">${p.phase ? PHASE_FA[p.phase] || '' : 'آماده‌ای؟'}</div>
+    <div class="time" id="pomoClock">${fa(mm + ':' + ss)}</div>
+    <div class="ops">
+      ${!p.phase ? '<button class="btn small" data-pa="start">شروع</button>' : `
+        ${p.running
+          ? '<button class="btn small" data-pa="pause">مکث</button>'
+          : '<button class="btn small" data-pa="resume">ادامه</button>'}
+        <button class="btn small ghost" data-pa="skip">رد شو</button>
+        <button class="btn small ghost" data-pa="reset">از اول</button>`}
+    </div>`;
+}
+async function vPomo() {
+  const p = await GET('/api/pomodoro');
+  const tasks = await GET('/api/tasks?status=open');
+  viewEl().innerHTML = `<div class="hero anim"><h2>تمرکز</h2><p>تایمر گوشی و اینجا یکی است.</p></div>
+    <div class="card pomo anim d1" style="max-width:340px">${pomoHtml(p)}</div>
+    ${!p.phase ? `<div class="card anim d2"><h4>به کدام کار وصل باشد؟</h4>
+      <select id="pomoTask" style="font-family:inherit;font-size:14px;background:var(--surface2);color:var(--ink);border:1px solid hsl(0 0% 100% / .1);border-radius:10px;padding:9px 12px;width:100%">
+      <option value="">بدون کار</option>${tasks.map(t => `<option value="${t.id}">${esc(t.title)}</option>`).join('')}</select></div>` : ''}`;
+  bindPomo(viewEl());
+}
+function bindPomo(root) {
+  root.querySelectorAll('[data-pa]').forEach(b => b.onclick = async () => {
+    const a = b.dataset.pa;
+    const sel = document.getElementById('pomoTask');
+    await POST('/api/pomodoro', { action: a, taskId: sel && sel.value ? +sel.value : null });
+    render();
+  });
+}
+/* ---------- report ---------- */
+async function vReport() {
+  const r = await GET('/api/report');
+  const maxM = Math.max(1, ...r.minutesByCourse.map(x => x.minutes));
+  viewEl().innerHTML = `<div class="hero anim"><h2>کارنامه‌ی هفته</h2><p>${esc(jalaliStr(r.from))} تا ${esc(jalaliStr(r.to))}</p></div>
+    <div class="stat-grid anim d1">
+      <div class="stat"><b>${fa(r.minutesTotal)}</b><span>دقیقه خواندی</span></div>
+      <div class="stat"><b>${fa(r.tasksCompleted)}</b><span>کار تمام شد</span></div>
+      <div class="stat"><b>${fa(r.tasksMissed)}</b><span>جا ماند</span></div>
+    </div>
+    <div class="card anim d2"><h4>به تفکیک درس</h4>
+      ${r.minutesByCourse.length ? r.minutesByCourse.map(x => `
+        <div class="bar-row"><span class="n">${esc(x.courseName)}</span>
+        <span class="bar-track"><span class="bar-fill" style="display:block;width:${Math.round(x.minutes / maxM * 100)}%"></span></span>
+        <span class="v">${fa(x.minutes)} دقیقه</span></div>`).join('') : '<p style="color:var(--dim);font-size:13px">هنوز چیزی ثبت نشده.</p>'}
+    </div>
+    ${r.habitPercent.length ? `<div class="card anim d3"><h4>عادت‌ها</h4>${r.habitPercent.map(h => `
+      <div class="bar-row"><span class="n">${esc(h.name)}</span>
+      <span class="bar-track"><span class="bar-fill" style="display:block;width:${h.percent}%"></span></span>
+      <span class="v">${fa(h.percent)}٪</span></div>`).join('')}</div>` : ''}`;
+}
+/* ---------- backup ---------- */
+function vBackup() {
+  viewEl().innerHTML = `<div class="hero anim"><h2>پشتیبان</h2><p>همه‌ی اطلاعاتت را یک‌جا بگیر و نگه دار.</p></div>
+    <div class="card anim d1"><h4>دریافت فایل</h4>
+      <p style="font-size:13px;color:var(--dim);margin-bottom:12px">فایل JSON کامل برنامه دانلود می‌شود؛ همان که از گوشی هم می‌گیری.</p>
+      <button class="btn" id="dlBackup">دریافت فایل</button></div>`;
+  document.getElementById('dlBackup').onclick = async () => { await GET('/api/backup'); toast('دانلود شد'); };
+}
+/* ---------- command bar (parse, no save until confirm) ---------- */
+document.getElementById('cmdGo').onclick = runCmd;
+document.getElementById('cmdInput').addEventListener('keydown', e => { if (e.key === 'Enter') runCmd(); });
+async function runCmd() {
+  const inp = document.getElementById('cmdInput');
+  const sentence = inp.value.trim();
+  if (!sentence) return;
+  try {
+    const r = await POST('/api/parse', { sentence });
+    if (!r.draft) { toast('از این جمله چیزی نفهمیدم'); return; }
+    showDraft(sentence, r);
+  } catch (e) { /* toast/gate */ }
+}
+function showDraft(sentence, r) {
+  const d = r.draft, box = document.getElementById('draft');
+  box.className = 'card anim show';
+  box.innerHTML = `<h4>این را بسازم؟ ${r.aiUsed ? '<span class="pill ok">با هوش مصنوعی</span>' : '<span class="pill">ساده</span>'}</h4>
+    <div class="row"><div class="t">${esc(d.title)}<small>${d.courseName ? esc(d.courseName) + ' • ' : ''}${d.dueAt ? esc(jalaliDateTime(d.dueAt)) : 'بی‌موعد'}${d.estimateMinutes ? ' • ' + fa(d.estimateMinutes) + ' دقیقه' : ''}</small></div></div>
+    ${r.aiError ? `<p style="font-size:12px;color:var(--dim)">${esc(r.aiError)} — همان برداشت ساده را نشان می‌دهم.</p>` : ''}
+    <div class="dactions"><button class="btn small" id="d_yes">بسازش</button>
+    <button class="btn small ghost" id="d_edit">ویرایش</button>
+    <button class="btn small ghost" id="d_no">بی‌خیال</button></div>`;
+  document.getElementById('d_no').onclick = hideDraft;
+  document.getElementById('d_yes').onclick = async () => {
+    try {
+      await POST('/api/tasks', {
+        title: d.title, type: d.type || 'OTHER',
+        courseId: await courseIdByName(d.courseName),
+        dueAt: d.dueAt || undefined, priority: d.priority || 'MEDIUM',
+        estimateMinutes: d.estimateMinutes || 60, notes: d.notes || null,
+      });
+      document.getElementById('cmdInput').value = '';
+      hideDraft(); toast('ساخته شد'); render();
+    } catch (e) { /* toast: e.g. موعد */ }
+  };
+  document.getElementById('d_edit').onclick = async () => {
+    const all = await GET('/api/tasks?status=all');
+    cache._editCache = cache._editCache || {};
+    hideDraft();
+    taskDialogPrefill(d);
+  };
+}
+async function courseIdByName(name) {
+  if (!name) return null;
+  const c = cache.courses.find(x => x.name === name);
+  return c ? c.id : null;
+}
+function taskDialogPrefill(d) {
+  taskDialog(null);
+  setTimeout(() => {
+    const set = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+    set('f_title', d.title);
+    if (d.dueAt) set('f_due', d.dueAt.slice(0, 16));
+    if (d.estimateMinutes) set('f_est', d.estimateMinutes);
+    if (d.notes) set('f_notes', d.notes);
+    if (d.type) set('f_type', d.type);
+    if (d.priority) set('f_pri', d.priority);
+    courseIdByName(d.courseName).then(cid => { if (cid) set('f_course', cid); });
+  }, 50);
+}
+function hideDraft() { const b = document.getElementById('draft'); b.className = ''; b.innerHTML = ''; }
+/* ================= live refresh ================= */
+setInterval(async () => {
+  if (!key() || document.getElementById('gate').classList.contains('show')) return;
+  try {
+    const st = await GET('/api/status');
+    cache.status = st; markConn(true);
+    if (view === 'pomo' || view === 'today') {
+      const clock = document.getElementById('pomoClock');
+      if (clock && st.pomodoro) {
+        const s = Math.ceil((st.pomodoro.remainingMs || 0) / 1000);
+        clock.textContent = fa(String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'));
+      }
+    }
+  } catch (e) { /* next tick */ }
+}, 5000);
+/* ================= start ================= */
+if (!key()) showGate('');
+else boot();
+</script>
+</body>
+</html>

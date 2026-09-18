@@ -204,6 +204,12 @@ fun HamdarsNavApp() {
             composable("backup") { BackupScreen(onBack = { navController.popBackStack() }) }
             composable("about") { AboutScreen(onBack = { navController.popBackStack() }) }
             composable("settings") { SettingsScreen(onBack = { navController.popBackStack() }) }
+            // Web remote (کار با مرورگر رایانه): toggle + addresses + access token.
+            composable("webremote") {
+                com.hamdars.app.ui.screens.more.WebRemoteScreen(
+                    onBack = { navController.popBackStack() },
+                )
+            }
             // AI settings (§6/§10): master switch, endpoint, key, consent, test.
             composable("ai-settings") {
                 com.hamdars.app.ui.screens.ai.AiSettingsScreen(

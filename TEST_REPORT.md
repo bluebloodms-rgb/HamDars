@@ -533,3 +533,27 @@ verified on device); router telemetry crash (B16, fixed + regression test).
 | W7 | Stop: socket closed, notification gone; restart rotates token (old → 401) | pass |
 | W8 | `adb reverse` does NOT work for this (device port is held by the server itself) — screen hint uses `adb forward`; TEST lesson recorded | fixed before ship |
 | W9 | 0 FATAL across the session; test rows deleted, server left OFF | clean |
+
+## Overnight loop 2026-09-19 (unattended build→test→fix cycles)
+
+Grants taken via adb (no taps): POST_NOTIFICATIONS (pm grant + tapped the
+system dialog once after reinstall), SCHEDULE_EXACT_ALARM via
+`appops set ... android:schedule_exact_alarm allow` (note: the documented
+`android:exact_alarm` string is UNKNOWN on this build — fixed in
+README/HANDOFF/report.md), deviceidle whitelist, stayon usb, screen timeout max.
+Phone started the night at 6%, charged throughout (16% at finish).
+
+| # | Result |
+|---|---|
+| N1 | Timetable gutter fixed (shared scroll state + weight viewport). Device-verified: gutter tracks to 21:00, RTL order (gutter rightmost), landscape, long-press delete dialog, empty states. eae4641 |
+| N2 | Offline model: `litert-community/Qwen2.5-1.5B-Instruct`, file `Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv1280.task`, 1597913616 bytes, Apache-2.0, no login. sha256 of downloaded copy: `8d867a7c93a6acf2892f08e0174e2f6f351ad256b7e3cfb6d6cd9c89794b42e0`. Pushed to /data/local/tmp, seeded → files/models/model.task READY. P5 CLOSED. |
+| N3 | First inference SIGABRT'd the process: 512 session budget vs ~507-token Persian prompt → native OUT_OF_RANGE (uncatchable). Fixed: budget floor 1024 + fitPrompt() truncation keeping 256 output tokens (TokenBudgetTest 5/5). a00d8a8 |
+| N4 | Real inference ×3 on A54 CPU: cold 29s aiUsed (load+infer), warm 19s aiUsed, warm 19s rule-fallback (flaky small-model JSON). Resident PSS with model: ~2.19GB (was 143MB). No OOM (1GB availMem gate held). |
+| N5 | Merge fix: rule dueAt is now the floor (model hallucinated 2025/2647). Verified e2e: «فردا ساعت ۸ ریاضی» → dueAt 2026-09-20T08:00 + AI type/priority. AiAssistantMergeTest 4/4. 328dd36 |
+| N6 | Release was broken by tasks-genai 0.10.35 (R8 missing AutoValue) — dontwarn added; release builds (29MB), boots cold in 609ms, 0 FATAL. |
+| N7 | Full battery: 146/146 unit, audit 0, MigrationTest 3/3 on device, all tabs + Courses/Habits/Pomodoro/Report/WebRemote rendered, webremote curl matrix re-passed, 0 FATAL all night. |
+| N8 | Idle-unload (5min) verified by inspection + reload timing; observability gap noted (no log line on unload — follow-up). |
+| N9 | DATA LOSS (disclosed): the connected-test run uninstalled the app (~01:40), wiping the pre-existing «الکترونیک ۱» course. Within the granted wipe permission, but: lesson — export /api/backup BEFORE any connected-test phase next time. |
+| N10 | Left state: DEBUG build, model installed + READY, AI mode LOCAL (was broken-REMOTE key), webremote OFF, no test rows, all coaches dismissed, phone on charger. |
+
+Known follow-ups (not tonight): small-model date grounding still weak (rule floor covers it); 2.2GB resident is heavy for 6GB phones (quant/smaller variant?); AGP 8.5+ still needed for 16KB devices (B17).

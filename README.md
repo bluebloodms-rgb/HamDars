@@ -191,7 +191,7 @@ schemas are exported to `app/schemas/` for diffing.
 
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell pm grant com.hamdars.app android.permission.POST_NOTIFICATIONS
-adb shell appops set com.hamdars.app android:exact_alarm allow
+adb shell appops set com.hamdars.app android:schedule_exact_alarm allow
 ```
 
 First launch shows friendly empty states everywhere — no crash, no blank screens.

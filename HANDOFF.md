@@ -47,7 +47,7 @@ adb logcat -d --pid=$(adb shell pidof -s com.hamdars.app) | grep -E 'FATAL|Andro
 - Grant after every `pm clear` / reinstall:
   ```bash
   adb shell pm grant com.hamdars.app android.permission.POST_NOTIFICATIONS
-  adb shell appops set com.hamdars.app android:exact_alarm allow
+  adb shell appops set com.hamdars.app android:schedule_exact_alarm allow
   ```
 - **UI driving:** always take a *fresh* `uiautomator dump` and derive tap coordinates from it.
   **Never hardcode coordinates** — the app is RTL and layouts shift. A useful helper script

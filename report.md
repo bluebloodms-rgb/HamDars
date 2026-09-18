@@ -373,7 +373,7 @@ adb shell am broadcast -n com.hamdars.app/.debug.OnboardingDebugReceiver \
 
 # Permissions after fresh install / pm clear
 adb shell pm grant com.hamdars.app android.permission.POST_NOTIFICATIONS
-adb shell appops set com.hamdars.app android:exact_alarm allow
+adb shell appops set com.hamdars.app android:schedule_exact_alarm allow
 
 # Inspect app DB / alarms. Room uses WAL, so a plain db pull shows a STALE
 # (header-only) snapshot — pull the WAL too, and DELETE the copied -shm first

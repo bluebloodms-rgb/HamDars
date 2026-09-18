@@ -41,6 +41,8 @@ class AiSettingsRepository @Inject constructor(private val dao: AiDao) {
     fun observeLocalModel(): Flow<AiLocalModel> =
         dao.observeLocalModel().map { it ?: AiLocalModel() }
 
+    suspend fun localModel(): AiLocalModel = dao.localModel() ?: AiLocalModel()
+
     suspend fun setMode(mode: AiMode) {
         val s = dao.settings() ?: AiSettings()
         if (mode == AiMode.REMOTE && !hasValidConsent()) return

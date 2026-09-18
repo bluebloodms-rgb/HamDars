@@ -60,7 +60,7 @@ class AiAssistant @Inject constructor(
             temperature = 0.2,
             timeoutMs = 60_000,
         )
-        val started = android.os.SystemClock.elapsedRealtime()
+        val started = nowMs()
         val outcome = try {
             provider.complete(request)
         } catch (e: CancellationException) {
@@ -68,16 +68,20 @@ class AiAssistant @Inject constructor(
         } catch (e: Exception) {
             AiOutcome.Failure(AiError.Network)
         }
-        val elapsed = android.os.SystemClock.elapsedRealtime() - started
+        val elapsed = nowMs() - started
+        // The injected provider is the router, whose .mode throws by design —
+        // resolve the active mode for the telemetry label instead.
+        val modeName = (provider as? com.hamdars.app.ai.provider.AiRouter)?.activeMode()?.name
+            ?: provider.mode.name
         when (outcome) {
             is AiOutcome.Success -> {
-                history.record("NL_TASK_PARSE", provider.mode.name, userPrompt, true, null, elapsed)
+                history.record("NL_TASK_PARSE", modeName, userPrompt, true, null, elapsed)
                 val refined = TaskDraftParser.parse(outcome.text, clock.today())
                 val merged = merge(rule, refined as? TaskDraftResult.Parsed)
                 return TaskDraftResultBundle(rule, merged, null)
             }
             is AiOutcome.Failure -> {
-                history.record("NL_TASK_PARSE", provider.mode.name, userPrompt, false, outcome.error::class.simpleName, elapsed)
+                history.record("NL_TASK_PARSE", modeName, userPrompt, false, outcome.error::class.simpleName, elapsed)
                 return TaskDraftResultBundle(rule, null, outcome.error)
             }
         }
@@ -98,3 +102,6 @@ class AiAssistant @Inject constructor(
         )
     }
 }
+
+/** Monotonic elapsed clock (JVM-compatible; satisfies the B1 no-wall-clock policy). */
+private fun nowMs(): Long = System.nanoTime() / 1_000_000

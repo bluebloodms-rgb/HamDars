@@ -36,12 +36,15 @@
             </intent-filter>
         </activity>
 
+        <!-- BOOT_COMPLETED only: LOCKED_BOOT_COMPLETED was dropped (B15) — it is
+             never delivered without directBootAware, and pre-unlock the
+             credential-encrypted Room DB is unreadable anyway. Alarms resume on
+             first unlock after reboot; verified in TEST_REPORT (B7). -->
         <receiver
             android:name=".receiver.BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
 

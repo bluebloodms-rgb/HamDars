@@ -43,5 +43,19 @@
                 <action android:name="com.hamdars.app.RESET_COACH" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name="com.hamdars.app.debug.AiSelfTestReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.hamdars.app.AI_SELF_TEST" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="com.hamdars.app.debug.AiSeedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.hamdars.app.AI_SEED_MODEL" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

@@ -31,6 +31,9 @@ class AiRouter @Inject constructor(
 
     override val mode: AiMode get() = throw UnsupportedOperationException("use activeMode flow")
 
+    /** The currently selected mode (for telemetry labels like ai_history). */
+    suspend fun activeMode(): AiMode = currentMode()
+
     override suspend fun isReady(): Boolean = when (currentMode()) {
         AiMode.LOCAL -> local.isReady()
         AiMode.REMOTE -> remote.isReady()

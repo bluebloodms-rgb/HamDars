@@ -121,21 +121,62 @@ internal fun RemoteSection(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewModel) 
     }
 }
 
-/** Local model placeholder until the MediaPipe artifact is fetchable (§4). */
+/** On-device model: SAF import, verify, status, delete (§4.3/§10). */
 @Composable
-internal fun LocalPlaceholder() {
-    var msg by remember { mutableStateOf<String?>(null) }
+internal fun LocalPlaceholder(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewModel) {
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+    ) { uri -> if (uri != null) vm.importModel(uri) }
+    val m = ui.local
     Spacer(Modifier.height(8.dp))
     SectionLabel("مدل روی دستگاه")
     Text(
-        "نصب مدل (دانلود/SAF + راستی‌آزمایی SHA-256) در این نسخه از همین‌جا " +
-            "مدیریت می‌شود؛ موتور استنتاج تا آماده‌شدن وابستگی MediaPipe غیرفعال است.",
+        when (m.status) {
+            "READY" -> "نصب شده: ${m.displayName.ifBlank { "model.task" }} " +
+                "(${formatBytes(m.sizeBytes)})"
+            "VERIFYING", "IMPORTING" -> "در حال نصب و راستی‌آزمایی…"
+            "FAILED" -> "نصب ناموفق بود — فایل دیگری انتخاب کن"
+            "DOWNLOADING" -> "در حال دانلود…"
+            else -> "مدلی نصب نیست. فایل مدل سازگار (.task) را از حافظه انتخاب کن؛ " +
+                "حجم پیشنهادی حدود ۱٫۵ گیگابایت و فضای آزاد لازم است."
+        },
         style = MaterialTheme.typography.bodySmall,
     )
+    Text(
+        "فضای آزاد: ${formatBytes(ui.freeBytes)}",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     Spacer(Modifier.height(4.dp))
-    msg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-    OutlinedButton(onClick = { msg = "مدل سازگار هنوز ثبت نشده است" }) {
-        Text("بررسی مدل نصب‌شده")
+    vm.localMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            onClick = { picker.launch("*/*") },
+            enabled = !vm.localBusy,
+            modifier = Modifier.weight(1f),
+        ) { Text("انتخاب فایل مدل از حافظه") }
+        if (m.status != "NOT_INSTALLED") {
+            OutlinedButton(onClick = { vm.deleteModel() }) { Text("حذف مدل") }
+        }
+    }
+    if (vm.localBusy) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(onClick = { vm.cancelImport() }) { Text("لغو") }
+            CircularProgressIndicator()
+        }
+    }
+}
+
+private fun formatBytes(b: Long): String {
+    if (b <= 0L) return "۰"
+    val mb = b / (1024 * 1024)
+    return if (mb >= 1024) {
+        com.hamdars.app.core.format.PersianDigits.num((mb / 1024).toInt()) + " گیگابایت"
+    } else {
+        com.hamdars.app.core.format.PersianDigits.num(mb.toInt()) + " مگابایت"
     }
 }
 

@@ -486,3 +486,27 @@ W13-release launch + cold start, W18 post-unlock alarms, then push.
 | U7 | Full JVM suite (final) | `:app:testDebugUnitTest` | PASS — 116/116 |
 
 Device left clean (AI NONE, test key deleted, Samsung IME); both commits pushed (`8b55be9..e195fcc` was already pushed — this batch pushes the unlock-batch commit).
+
+## AI phase — session 2026-09-18, part 3 (Phase 4: on-device provider)
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| P1 | `tasks-genai:0.10.20` resolves + compiles (spec §0-bis probe) | temp `:probe` module, removed after | PASS — `LlmInference`/`LlmInferenceSession` API verified against AGP 8.2.2 / Kotlin 1.9.22 / minSdk 26; arm64 `.so` present. Added as a real `:app` dependency |
+| P2 | `OnDeviceEngine` (load/generate/unload, synchronized, single model) + `LocalAiProvider` (lazy load, 1 GB RAM guard, 5-min idle unload, `onTrimMemory` hook, bad-file → FAILED) + SAF import UI + `AI_SELF_TEST`/`AI_SEED_MODEL` debug receivers | code + 127/127 unit tests (incl. `ModelFileStoreTest`, `LocalProviderGuardTest`, `AiAssistantRouterTest`) | PASS |
+| P3 | Corrupt-model failure path on device (200 KB random bytes seeded READY) | `AI_SEED_MODEL` + `AI_SELF_TEST` on SM-A546E | PASS — `aiError=ModelNotLoaded`, row flips to `FAILED`, local settings show «نصب ناموفق بود», history logs digest-only `LOCAL/ModelNotLoaded`, same pid, 0 FATAL |
+| P4 | Telemetry crash found by P3: `AiAssistant` read `AiRouter.mode`, which throws by design — **every** AI refine died with `UnsupportedOperationException` (silently swallowed into rule-based fallback) | logcat + `AiAssistantRouterTest` regression | **FIXED** — router exposes `activeMode()`; assistant resolves it (BUG_REPORT B16). Also replaced unmockable `SystemClock.elapsedRealtime` with `nanoTime` in the assistant |
+| P5 | Real-model inference | — | **OPEN (needs owner)** — Gemma downloads are license-gated (HuggingFace 401 without your login). Steps for you: accept the Gemma license (Kaggle or HuggingFace `google/gemma-2b-it-gpu-int4`), download the `.bin`, and either SAF-import it in More → هوش مصنوعی → روی دستگاه, or hand it to me and I'll push/seed/run the golden sentence and record tokens/sec + meminfo |
+
+Evidence: `test-evidence/ai_local_failed.png`.
+
+Follow-ups found while verifying (same session, all closed except B17): delete
+button missing on FAILED (fixed — shows for any non-`NOT_INSTALLED` status,
+verified on device); router telemetry crash (B16, fixed + regression test).
+
+## AI phase — session 2026-09-18, part 4 (16KB + B15)
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| Q1 | 16KB page-size system warning on debug launch (`libllm_inference_engine_jni.so` unaligned in 0.10.20) | on-device dialog + ELF inspection | Upgraded to `tasks-genai:0.10.35` (arm64 ELF is 0x4000-aligned, API-compatible, suite still green) + `ndk.abiFilters arm64-v8a` (APK 137 MB → ~46 MB, one `.so`). Residual: AGP 8.2 does not 16KB-align the `.so` *inside* the APK zip ("Uncompressed library not aligned" dialog persists on debug launch). Benign on this 4 KB-page A54 and for sideloading; fix path on 16KB devices/Play = rebuild with AGP 8.5+ (BUG_REPORT B17, toolchain upgrade deliberately deferred) |
+| Q2 | B15 fix (drop inert `LOCKED_BOOT_COMPLETED` filter) | code + build | PASS — manifest comment + receiver guard; suite green |
+| Q3 | Final suite | `:app:testDebugUnitTest` | PASS — 127/127 |

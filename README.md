@@ -157,8 +157,8 @@ created task id / REJECTED / DISMISSED); `ai_history` keeps digests only.
 | Remote transport | `INTERNET` permission, user-configured endpoint only; `http://` allowed for Ollama-on-LAN with an in-app unencrypted warning (deliberate deviation from the old offline-only stance) |
 | Consent | Versioned, checkbox-gated, enforced in the repository (unconsented `REMOTE` degrades to `NONE` on read *and* write) |
 | API key | Android Keystore AES-256-GCM in `noBackupFilesDir`; never in Room, backups, or logs |
-| Local model | Deferred — no MediaPipe GenAI artifact in the Maven mirrors; `LocalAiProvider` is a wired seam (`OnDeviceEngine` slots in without touching callers) |
-| Models actually tested | Mock OpenAI server over `adb reverse` only (ok + 401 paths on device); no real model has been run yet |
+| Local model | Implemented (`tasks-genai:0.10.20`, lazy load, RAM/disk guards, SAF import) — awaiting a real `.task` file (see TEST_REPORT P5) |
+| Models actually tested | Mock OpenAI server over `adb reverse` (ok + 401 on device); corrupt-file failure path on device; no real model run yet |
 
 Adding a capability: extend `AiCapability`, add a `PromptTemplates` builder + parser,
 call it from `AiAssistant`, register the suggestion status — no provider changes needed.

@@ -22,6 +22,12 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // MediaPipe ships 4 ABIs (~108 MB); the test device — and every phone
+        // this app targets — is arm64. One ABI keeps the APK lean and keeps
+        // unaligned 32-bit .so files out of the 16KB-page-size scan.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     buildTypes {
@@ -101,6 +107,10 @@ dependencies {
 
     // Encrypted API-key storage (AI phase): Keystore-backed SharedPreferences.
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+
+    // On-device LLM inference (AI phase 4; 0.10.35 = first 16KB-aligned build,
+    // the 0.10.20 .so triggered the Android 16KB-compat system warning).
+    implementation("com.google.mediapipe:tasks-genai:0.10.35")
 
     // NOTE: WorkManager is intentionally NOT used. All scheduling goes through
     // AlarmManager + broadcast receivers (ReminderScheduler / BootReceiver), which keeps

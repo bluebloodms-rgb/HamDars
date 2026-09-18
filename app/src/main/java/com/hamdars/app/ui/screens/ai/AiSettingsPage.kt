@@ -87,7 +87,7 @@ fun AiSettingsScreen(
             RemoteSection(ui = ui, vm = vm)
         }
         if (ui.mode == AiMode.LOCAL) {
-            LocalPlaceholder()
+            LocalPlaceholder(ui = ui, vm = vm)
         }
 
         Spacer(Modifier.height(12.dp))

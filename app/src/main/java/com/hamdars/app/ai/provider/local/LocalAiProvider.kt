@@ -1,5 +1,9 @@
 package com.hamdars.app.ai.provider.local
 
+import android.app.ActivityManager
+import android.content.Context
+import com.google.mediapipe.tasks.genai.llminference.LlmInference
+import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
 import com.hamdars.app.ai.data.AiDao
 import com.hamdars.app.ai.data.AiLocalModel
 import com.hamdars.app.ai.provider.AiError
@@ -7,87 +11,213 @@ import com.hamdars.app.ai.provider.AiMode
 import com.hamdars.app.ai.provider.AiOutcome
 import com.hamdars.app.ai.provider.AiProvider
 import com.hamdars.app.ai.provider.AiRequest
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
- * Local (on-device) provider (AI execution doc §4). The MediaPipe GenAI
- * artifact is NOT fetchable in the current offline build environment (see
- * BUG_REPORT B5/B6 for the same constraint), so the ENGINE call site is
- * isolated in [OnDeviceEngine] — a single seam. Everything around it
- * (model file store, sha256 verify, RAM/disk guards, lifecycle) is real.
+ * Local (on-device) provider (AI execution doc §4): MediaPipe LLM Inference.
+ * Load is lazy (first user-tapped inference only); the model unloads after
+ * [IDLE_UNLOAD_MS] without use and on memory pressure (HamdarsApp forwards
+ * onTrimMemory here). A file that fails to load is marked FAILED so the mode
+ * degrades gracefully instead of retrying a broken model forever.
  */
 @Singleton
 class LocalAiProvider @Inject constructor(
     private val modelStore: ModelFileStore,
     private val dao: AiDao,
+    private val engine: OnDeviceEngine,
+    @ApplicationContext private val context: Context,
 ) : AiProvider {
 
     override val mode: AiMode = AiMode.LOCAL
 
     override suspend fun isReady(): Boolean {
         val m = dao.localModel() ?: return false
-        return m.status == "READY" && modelStore.modelFile(m.fileName).exists()
+        return isUsable(m.status, modelStore.modelFile(m.fileName).exists())
     }
 
     override suspend fun complete(request: AiRequest): AiOutcome = withContext(Dispatchers.IO) {
+        val started = nowMs()
         val m = dao.localModel()
-        if (m == null || m.status != "READY" || !modelStore.modelFile(m.fileName).exists()) {
+        val file = m?.let { modelStore.modelFile(it.fileName) }
+        if (m == null || file == null || !isUsable(m.status, file.exists())) {
             return@withContext AiOutcome.Failure(AiError.ModelNotLoaded)
         }
+        engine.unloadIfIdle(nowMs())
+        if (!hasEnoughRam()) return@withContext AiOutcome.Failure(AiError.Oom)
         try {
-            OnDeviceEngine.generate(modelFile = modelStore.modelFile(m.fileName), request = request)
-                ?.let { AiOutcome.Success(it, elapsedMs = 0) }
-                ?: AiOutcome.Failure(AiError.ModelNotLoaded)
+            if (!engine.isLoadedFor(file)) {
+                engine.unload()
+                engine.load(file, request.maxTokens)
+            }
+            // Single-turn: system + user prompts go in as one chunk (§4 keeps the
+            // MVP to NL_TASK_PARSE; multi-turn sessions are a v2 concern).
+            val text = engine.generate(request.systemPrompt + "\n\n" + request.userPrompt)
+            if (text.isBlank()) AiOutcome.Failure(AiError.MalformedResponse)
+            else AiOutcome.Success(text, nowMs() - started)
+        } catch (e: CancellationException) {
+            // Abandon-on-cancel: the bounded native call finishes on its IO thread
+            // and its result is discarded. Never crash on cancel.
+            throw e
         } catch (e: OutOfMemoryError) {
+            engine.unload()
             AiOutcome.Failure(AiError.Oom)
         } catch (e: Exception) {
+            engine.unload()
+            markFailed(m)
             AiOutcome.Failure(AiError.ModelNotLoaded)
         }
+    }
+
+    /** Forwards HamdarsApp.onTrimMemory: drop the model under memory pressure. */
+    fun unloadOnTrim(level: Int) {
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
+            engine.unload()
+        }
+    }
+
+    private suspend fun markFailed(m: AiLocalModel) {
+        runCatching { dao.upsertLocalModel(m.copy(status = "FAILED")) }
+    }
+
+    private fun hasEnoughRam(): Boolean {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            ?: return true
+        val info = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(info)
+        return info.availMem >= MIN_AVAIL_RAM_BYTES
+    }
+
+    companion object {
+        const val MIN_AVAIL_RAM_BYTES = 1L * 1024 * 1024 * 1024
+        const val IDLE_UNLOAD_MS = 5L * 60 * 1000
+
+        /** Pure usability gate (JVM-tested): READY row + model file on disk. */
+        fun isUsable(status: String?, fileExists: Boolean): Boolean =
+            status == "READY" && fileExists
     }
 }
 
 /**
- * The single seam to a real on-device LLM runtime. When the MediaPipe GenAI
- * dependency becomes fetchable, implement this against LlmInference and
- * NOTHING else in the layer changes (AI doc §4.1 decision).
+ * Thin synchronized wrapper over MediaPipe LLM Inference. Exactly one model is
+ * ever loaded; every method is safe to call from Dispatchers.IO. generate() is
+ * blocking and bounded by the load-time maxTokens, so abandon-on-cancel cannot
+ * spin forever.
  */
-object OnDeviceEngine {
-    fun generate(modelFile: File, request: AiRequest): String? = null
+@Singleton
+class OnDeviceEngine @Inject constructor(
+    @ApplicationContext private val context: Context,
+) {
+    private val lock = Any()
+    private var inference: LlmInference? = null
+    private var modelPath: String? = null
+    private var lastUseMs: Long = 0L
+
+    fun isLoadedFor(file: File): Boolean = synchronized(lock) {
+        inference != null && modelPath == file.absolutePath
+    }
+
+    /** Throws (IllegalStateException and friends) when the file is not a model. */
+    fun load(file: File, maxTokens: Int) {
+        val options = LlmInference.LlmInferenceOptions.builder()
+            .setModelPath(file.absolutePath)
+            .setMaxTokens(maxTokens.coerceIn(64, 2048))
+            .build()
+        val fresh = LlmInference.createFromOptions(context, options)
+        synchronized(lock) {
+            inference?.close()
+            inference = fresh
+            modelPath = file.absolutePath
+            lastUseMs = nowMs()
+        }
+    }
+
+    /** Blocking single-turn generate. Throws on inference failure. */
+    fun generate(prompt: String): String {
+        val inf = synchronized(lock) { inference }
+            ?: throw IllegalStateException("model not loaded")
+        val session = LlmInferenceSession.createFromOptions(
+            inf,
+            LlmInferenceSession.LlmInferenceSessionOptions.builder()
+                .setTopK(40)
+                .setTemperature(0.2f)
+                .build(),
+        )
+        try {
+            session.addQueryChunk(prompt)
+            return session.generateResponse()
+        } finally {
+            runCatching { session.close() }
+            synchronized(lock) { lastUseMs = nowMs() }
+        }
+    }
+
+    fun unloadIfIdle(nowMs: Long) = synchronized(lock) {
+        if (inference != null && nowMs - lastUseMs > LocalAiProvider.IDLE_UNLOAD_MS) {
+            unloadLocked()
+        }
+    }
+
+    fun unload() = synchronized(lock) { unloadLocked() }
+
+    private fun unloadLocked() {
+        runCatching { inference?.close() }
+        inference = null
+        modelPath = null
+    }
 }
 
 /** Model installation/verification on filesDir/models (AI doc §4.3). */
 @Singleton
-class ModelFileStore @Inject constructor(
-    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
+class ModelFileStore private constructor(
+    private val dir: File,
 ) {
-    private val dir: File get() = File(context.filesDir, "models").apply { mkdirs() }
+    @Inject
+    constructor(@ApplicationContext context: android.content.Context) : this(
+        File(context.filesDir, "models").apply { mkdirs() },
+    )
+
+    /** Test-only: back the store with a temp dir (no Android needed). */
+    internal constructor(dir: File, @Suppress("UNUSED_PARAMETER") test: Unit) : this(
+        dir.apply { mkdirs() },
+    )
 
     fun modelFile(fileName: String): File = File(dir, fileName)
 
-    fun freeBytes(): Long = android.os.StatFs(context.filesDir.path).availableBytes
+    fun freeBytes(): Long = android.os.StatFs(dir.path).availableBytes
 
     fun requiredBytes(sizeBytes: Long): Long = sizeBytes + 200L * 1024 * 1024
 
     fun hasSpace(sizeBytes: Long): Boolean = freeBytes() >= requiredBytes(sizeBytes)
 
     fun verifyAndInstall(temp: File, fileName: String, expectedSha256: String): Boolean {
-        val actual = temp.inputStream().use { input ->
-            val digest = java.security.MessageDigest.getInstance("SHA-256")
-            val buf = ByteArray(1 shl 16)
-            while (true) {
-                val r = input.read(buf)
-                if (r < 0) break
-                digest.update(buf, 0, r)
-            }
-            digest.digest().joinToString("") { "%02x".format(it) }
-        }
+        val actual = sha256Of(temp)
         if (expectedSha256.isNotBlank() && !actual.equals(expectedSha256, true)) return false
         return temp.renameTo(modelFile(fileName))
     }
 
     fun deleteModel(fileName: String): Boolean = modelFile(fileName).delete()
+
+    companion object {
+        /** Pure streaming sha256 — JVM-testable without Android. */
+        fun sha256Of(file: File): String =
+            file.inputStream().use { input ->
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                val buf = ByteArray(1 shl 16)
+                while (true) {
+                    val r = input.read(buf)
+                    if (r < 0) break
+                    digest.update(buf, 0, r)
+                }
+                digest.digest().joinToString("") { "%02x".format(it) }
+            }
+    }
 }
+
+/** Monotonic elapsed clock (JVM-compatible; satisfies the B1 no-wall-clock policy). */
+private fun nowMs(): Long = System.nanoTime() / 1_000_000

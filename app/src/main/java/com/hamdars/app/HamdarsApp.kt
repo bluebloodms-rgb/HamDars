@@ -18,6 +18,8 @@ class HamdarsApp : Application() {
 
     @Inject lateinit var chellehService: ChellehService
 
+    @Inject lateinit var localAi: com.hamdars.app.ai.provider.local.LocalAiProvider
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     companion object {
@@ -37,6 +39,12 @@ class HamdarsApp : Application() {
         appScope.launch {
             runCatching { chellehService.evaluateAll() }
         }
+    }
+
+    /** AI doc §4.3: drop the on-device model under memory pressure. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        runCatching { localAi.unloadOnTrim(level) }
     }
 
     private fun createNotificationChannels() {

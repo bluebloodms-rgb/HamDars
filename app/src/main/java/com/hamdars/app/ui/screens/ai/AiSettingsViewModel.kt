@@ -33,6 +33,8 @@ class AiSettingsViewModel @Inject constructor(
     private val clock: AppClock,
     private val aiProvider: AiProvider,
     private val keyStore: ApiKeyStore,
+    private val modelStore: com.hamdars.app.ai.provider.local.ModelFileStore,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appCtx: android.content.Context,
 ) : ViewModel() {
 
     data class Ui(
@@ -42,11 +44,15 @@ class AiSettingsViewModel @Inject constructor(
         val model: String = "",
         val keySet: Boolean = false,
         val sendCourseNames: Boolean = true,
+        val local: com.hamdars.app.ai.data.AiLocalModel =
+            com.hamdars.app.ai.data.AiLocalModel(),
+        val freeBytes: Long = 0L,
     )
 
     val ui = combine(
         settings.observeSettings(), settings.observeRemoteConfig(),
-    ) { s, c ->
+        settings.observeLocalModel(),
+    ) { s, c, l ->
         val su = s.toUi()
         val cu = c.toUi()
         Ui(
@@ -56,6 +62,8 @@ class AiSettingsViewModel @Inject constructor(
             model = cu.model,
             keySet = keyStore.get() != null,
             sendCourseNames = cu.sendCourseNames,
+            local = l,
+            freeBytes = runCatching { modelStore.freeBytes() }.getOrDefault(0L),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Ui())
 
@@ -153,6 +161,98 @@ class AiSettingsViewModel @Inject constructor(
     }
 
     private var testJob: Job? = null
+
+    var localMessage: String? by mutableStateOf(null)
+        private set
+    var localBusy: Boolean by mutableStateOf(false)
+        private set
+    private var importJob: Job? = null
+
+    /** SAF import (§4.3, required path for Iran): copy + sha256 verify + READY. */
+    fun importModel(uri: android.net.Uri) {
+        importJob?.cancel()
+        localBusy = true
+        localMessage = null
+        importJob = viewModelScope.launch {
+            try {
+                val (name, size) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    copyToTemp(uri)
+                }
+                if (size <= 0L) {
+                    localMessage = "فایل خالی است"
+                } else if (!modelStore.hasSpace(size)) {
+                    tempFile(name).delete()
+                    localMessage = "فضای کافی نیست"
+                } else {
+                    settings.saveLocalModel(
+                        com.hamdars.app.ai.data.AiLocalModel(
+                            displayName = name,
+                            fileName = DEFAULT_MODEL_FILE,
+                            expectedSha256 = "",
+                            sizeBytes = size,
+                            status = "VERIFYING",
+                        ),
+                    )
+                    val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        modelStore.verifyAndInstall(tempFile(name), DEFAULT_MODEL_FILE, "")
+                    }
+                    tempFile(name).delete()
+                    settings.saveLocalModel(
+                        settings.localModel().copy(
+                            status = if (ok) "READY" else "FAILED",
+                            sizeBytes = if (ok) size else 0L,
+                        ),
+                    )
+                    localMessage = if (ok) "مدل نصب شد ✔" else "فایل مدل خراب است"
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                localMessage = "نصب مدل ناموفق بود"
+            } finally {
+                localBusy = false
+            }
+        }
+    }
+
+    fun cancelImport() {
+        importJob?.cancel()
+        localBusy = false
+    }
+
+    fun deleteModel() {
+        viewModelScope.launch {
+            val m = settings.localModel()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                if (m.fileName.isNotBlank()) modelStore.deleteModel(m.fileName)
+            }
+            settings.saveLocalModel(com.hamdars.app.ai.data.AiLocalModel())
+            localMessage = "مدل حذف شد"
+        }
+    }
+
+    private fun tempFile(name: String): java.io.File =
+        java.io.File(appCtx.cacheDir, "model_$name.part")
+
+    private fun copyToTemp(uri: android.net.Uri): Pair<String, Long> {
+        val resolver = appCtx.contentResolver
+        var name = "model.task"
+        runCatching {
+            resolver.query(uri, null, null, null, null)?.use { c ->
+                val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0 && c.moveToFirst()) c.getString(idx)?.takeIf { it.isNotBlank() }?.let { name = it }
+            }
+        }
+        val tmp = tempFile(name)
+        resolver.openInputStream(uri)?.use { input ->
+            tmp.outputStream().use { output -> input.copyTo(output) }
+        } ?: throw IllegalStateException("open failed")
+        return name to tmp.length()
+    }
+
+    companion object {
+        const val DEFAULT_MODEL_FILE = "model.task"
+    }
 }
 
 /** Persian text for endpoint validation failures (§5.4) — no raw English in the UI. */

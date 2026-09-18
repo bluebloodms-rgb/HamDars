@@ -1,0 +1,77 @@
+package com.hamdars.app.debug
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import com.hamdars.app.ai.data.AiLocalModel
+import com.hamdars.app.ai.provider.local.ModelFileStore
+import com.hamdars.app.data.db.HamdarsDatabase
+import dagger.hilt.android.AndroidEntryPoint
+import java.io.File
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/**
+ * DEBUG-BUILDS-ONLY model seeder for Phase-4 failure-path tests. adb cannot
+ * drive the SAF picker, so a corrupt (or real) model file is pushed to
+ * /data/local/tmp and seeded straight into the store:
+ *
+ *   adb push badmodel.bin /data/local/tmp/badmodel.bin
+ *   adb shell am broadcast -n com.hamdars.app/.debug.AiSeedReceiver \
+ *     -a com.hamdars.app.AI_SEED_MODEL --es path /data/local/tmp/badmodel.bin
+ *
+ * Copies the file into filesDir/models, marks the row READY, and lets the
+ * refine path prove a bad file fails gracefully (FAILED + Persian message,
+ * never a crash). Release builds never include this receiver.
+ */
+@AndroidEntryPoint
+class AiSeedReceiver : BroadcastReceiver() {
+
+    @Inject lateinit var db: HamdarsDatabase
+    @Inject lateinit var store: ModelFileStore
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ACTION_SEED) return
+        val path = intent.getStringExtra("path").orEmpty()
+        if (path.isBlank()) {
+            Log.w(TAG, "AI_SEED_MODEL ignored: empty path")
+            return
+        }
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val src = File(path)
+                val name = src.name.ifBlank { "model.task" }
+                val dest = store.modelFile(name)
+                src.inputStream().use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output) }
+                }
+                db.aiDao().upsertLocalModel(
+                    AiLocalModel(
+                        displayName = name,
+                        fileName = name,
+                        expectedSha256 = "",
+                        sizeBytes = dest.length(),
+                        status = "READY",
+                    ),
+                )
+                db.aiDao().upsertSettings(
+                    (db.aiDao().settings() ?: com.hamdars.app.ai.data.AiSettings()).copy(mode = "LOCAL"),
+                )
+                Log.i(TAG, "seeded model $name (${dest.length()} bytes) as READY")
+            } catch (e: Exception) {
+                Log.i(TAG, "AI_SEED_MODEL failed: ${e::class.simpleName} ${e.message}")
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    companion object {
+        const val ACTION_SEED = "com.hamdars.app.AI_SEED_MODEL"
+        private const val TAG = "HamdarsAi"
+    }
+}

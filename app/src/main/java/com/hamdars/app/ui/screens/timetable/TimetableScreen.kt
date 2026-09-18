@@ -131,23 +131,33 @@ fun TimetableScreen(
             }
         }
 
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
-            // Time gutter (rightmost in RTL flows first visually)
-            Column {
-                Spacer(Modifier.height(24.dp))
-                hours.forEach { h ->
-                    Box(Modifier.height(HOUR_DP.dp).width(44.dp)) {
-                        Text(
-                            PersianDigits.time(h * 60, persian),
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.align(Alignment.TopStart),
-                        )
+        // Grid scroll: ONE shared vertical state for the time gutter + the
+        // day columns, inside a viewport that fills the remaining screen
+        // height. Previously the gutter sat outside the days' verticalScroll
+        // (so it never moved) and the viewport equalled the content height
+        // (so the grid was clipped, not scrollable).
+        val vScroll = rememberScrollState()
+        Row(
+            Modifier
+                .horizontalScroll(rememberScrollState())
+                .weight(1f, fill = false),
+        ) {
+            Row(Modifier.verticalScroll(vScroll)) {
+                // Time gutter (rightmost in RTL flows first visually)
+                Column {
+                    Spacer(Modifier.height(24.dp))
+                    hours.forEach { h ->
+                        Box(Modifier.height(HOUR_DP.dp).width(44.dp)) {
+                            Text(
+                                PersianDigits.time(h * 60, persian),
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.align(Alignment.TopStart),
+                            )
+                        }
                     }
                 }
-            }
 
-            Row(Modifier.verticalScroll(rememberScrollState()).height(gridHeightDp.dp)) {
                 days.forEach { day ->
                     Column(Modifier.width(120.dp)) {
                         Text(

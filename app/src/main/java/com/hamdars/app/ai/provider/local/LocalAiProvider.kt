@@ -50,14 +50,21 @@ class LocalAiProvider @Inject constructor(
         }
         engine.unloadIfIdle(nowMs())
         if (!hasEnoughRam()) return@withContext AiOutcome.Failure(AiError.Oom)
+        // The native session budget covers input AND output tokens: a 512
+        // budget with a ~500-token Persian prompt leaves no room to answer,
+        // and this MediaPipe build answers OUT_OF_RANGE with a SIGABRT
+        // (process death, uncatchable). Floor the budget and fit the prompt.
+        val budget = maxOf(request.maxTokens, LOCAL_MIN_BUDGET)
+        val prompt = fitPrompt(request.systemPrompt, request.userPrompt, budget, OUTPUT_RESERVE_TOKENS)
+            ?: return@withContext AiOutcome.Failure(AiError.MalformedResponse)
         try {
-            if (!engine.isLoadedFor(file)) {
+            if (!engine.isLoadedFor(file, budget)) {
                 engine.unload()
-                engine.load(file, request.maxTokens)
+                engine.load(file, budget)
             }
             // Single-turn: system + user prompts go in as one chunk (§4 keeps the
             // MVP to NL_TASK_PARSE; multi-turn sessions are a v2 concern).
-            val text = engine.generate(request.systemPrompt + "\n\n" + request.userPrompt)
+            val text = engine.generate(prompt)
             if (text.isBlank()) AiOutcome.Failure(AiError.MalformedResponse)
             else AiOutcome.Success(text, nowMs() - started)
         } catch (e: CancellationException) {
@@ -96,6 +103,27 @@ class LocalAiProvider @Inject constructor(
     companion object {
         const val MIN_AVAIL_RAM_BYTES = 1L * 1024 * 1024 * 1024
         const val IDLE_UNLOAD_MS = 5L * 60 * 1000
+        /** Session budget covers input+output; never run the engine below this. */
+        const val LOCAL_MIN_BUDGET = 1024
+        /** Output tokens always left free so generate() never goes OUT_OF_RANGE. */
+        const val OUTPUT_RESERVE_TOKENS = 256
+        /** Conservative chars-per-token for Persian-heavy prompts (over-estimates). */
+        const val CHARS_PER_TOKEN = 2
+
+        /**
+         * Fits system+user into [budget] tokens keeping [reserve] free.
+         * The user part is truncated to fit; the system contract is never
+         * cut. Returns null when even the system prompt alone overflows —
+         * the caller must fail WITHOUT touching the native engine.
+         */
+        fun fitPrompt(system: String, user: String, budget: Int, reserve: Int): String? {
+            val room = budget - reserve
+            if (system.length / CHARS_PER_TOKEN >= room) return null
+            // The "\n\n" separator costs tokens too — budget it explicitly.
+            val userRoom = (room - (system.length + 2) / CHARS_PER_TOKEN) * CHARS_PER_TOKEN
+            val cut = if (user.length > userRoom) user.take(userRoom.coerceAtLeast(0)) else user
+            return "$system\n\n$cut"
+        }
 
         /** Pure usability gate (JVM-tested): READY row + model file on disk. */
         fun isUsable(status: String?, fileExists: Boolean): Boolean =
@@ -116,10 +144,11 @@ class OnDeviceEngine @Inject constructor(
     private val lock = Any()
     private var inference: LlmInference? = null
     private var modelPath: String? = null
+    private var loadedMaxTokens: Int? = null
     private var lastUseMs: Long = 0L
 
-    fun isLoadedFor(file: File): Boolean = synchronized(lock) {
-        inference != null && modelPath == file.absolutePath
+    fun isLoadedFor(file: File, maxTokens: Int): Boolean = synchronized(lock) {
+        inference != null && modelPath == file.absolutePath && loadedMaxTokens == maxTokens
     }
 
     /** Throws (IllegalStateException and friends) when the file is not a model. */
@@ -133,6 +162,7 @@ class OnDeviceEngine @Inject constructor(
             inference?.close()
             inference = fresh
             modelPath = file.absolutePath
+            loadedMaxTokens = maxTokens.coerceIn(64, 2048)
             lastUseMs = nowMs()
         }
     }
@@ -169,6 +199,7 @@ class OnDeviceEngine @Inject constructor(
         runCatching { inference?.close() }
         inference = null
         modelPath = null
+        loadedMaxTokens = null
     }
 }
 

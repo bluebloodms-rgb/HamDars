@@ -41,6 +41,8 @@ import com.hamdars.app.data.db.Course
 import com.hamdars.app.data.db.CourseDao
 import com.hamdars.app.data.db.Session
 import com.hamdars.app.data.db.SessionDao
+import com.hamdars.app.data.db.StudyLogDao
+import com.hamdars.app.data.db.TaskDao
 import com.hamdars.app.data.repo.SettingsRepository
 import com.hamdars.app.service.ReminderScheduler
 import com.hamdars.app.ui.screens.ConfirmDialog
@@ -58,28 +60,59 @@ class CourseDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val courseDao: CourseDao,
     private val sessionDao: SessionDao,
+    private val taskDao: TaskDao,
+    private val studyLogDao: StudyLogDao,
+    private val clock: com.hamdars.app.core.time.AppClock,
     settingsRepo: SettingsRepository,
     private val scheduler: ReminderScheduler,
 ) : ViewModel() {
 
     private val courseId: Long = savedStateHandle.get<String>("id")?.toLatinDigits()?.toLongOrNull() ?: 0L
 
+    /** 7-day progress snapshot for the course header card. */
+    data class Progress(
+        val minutes7d: Int = 0,
+        val tasksDone: Int = 0,
+        val tasksTotal: Int = 0,
+        /** ISO dueAt of the nearest upcoming EXAM, or null. */
+        val nextExamAt: String? = null,
+    )
+
     data class UiState(
         val course: Course? = null,
         val sessions: List<Session> = emptyList(),
         val persian: Boolean = true,
+        val progress: Progress = Progress(),
     )
 
     val state = combine(
         courseDao.observeAll(),
         sessionDao.observeAll(),
         settingsRepo.observe(),
-    ) { courses, sessions, settings ->
+        taskDao.observeAll(),
+        studyLogDao.observeBetween(
+            clock.today().minusDays(6).toString(),
+            clock.today().toString(),
+        ),
+    ) { courses, sessions, settings, tasks, logs ->
+        val mine = tasks.filter { it.courseId == courseId }
+        val upcomingExam = mine
+            .filter {
+                it.type == com.hamdars.app.core.model.TaskType.EXAM.name &&
+                    it.status != com.hamdars.app.core.model.TaskStatus.DONE.name
+            }
+            .minByOrNull { it.dueAt }?.dueAt
         UiState(
             course = courses.find { it.id == courseId },
             sessions = sessions.filter { it.courseId == courseId }
                 .sortedWith(compareBy({ it.dayOfWeek }, { it.startMinute })),
             persian = settings.persianDigits,
+            progress = Progress(
+                minutes7d = logs.filter { it.courseId == courseId }.sumOf { it.minutes },
+                tasksDone = mine.count { it.status == com.hamdars.app.core.model.TaskStatus.DONE.name },
+                tasksTotal = mine.size,
+                nextExamAt = upcomingExam,
+            ),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
 
@@ -168,6 +201,8 @@ fun CourseDetailScreen(
                 EmptyState(message = "این درس پیدا نشد")
             } else {
                 CourseHeader(course, state.persian, onEditCourse = { showCourseForm = true })
+                Spacer(Modifier.height(12.dp))
+                ProgressCard(state.progress, state.persian)
                 Spacer(Modifier.height(16.dp))
                 Text("کلاس‌های هفتگی", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
@@ -235,6 +270,11 @@ private fun CourseHeader(course: Course, persian: Boolean, onEditCourse: () -> U
                 if ((course.credits ?: 0) > 0) {
                     add(PersianDigits.num(course.credits!!, persian) + " واحد")
                 }
+                add("اهمیت " + PersianDigits.num(course.importance.coerceIn(1, 5), persian) + " از ۵")
+                add("سختی " + PersianDigits.num(course.difficulty.coerceIn(1, 5), persian) + " از ۵")
+                if (course.volumePages > 0) {
+                    add(PersianDigits.num(course.volumePages, persian) + " صفحه")
+                }
             }
             if (sub.isNotEmpty()) {
                 Text(
@@ -245,6 +285,44 @@ private fun CourseHeader(course: Course, persian: Boolean, onEditCourse: () -> U
             }
         }
         TextButton(onClick = onEditCourse) { Text("ویرایش") }
+    }
+}
+
+/** 7-day progress snapshot: study minutes, task completion, next exam. */
+@Composable
+private fun ProgressCard(progress: CourseDetailViewModel.Progress, persian: Boolean) {
+    androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text("پیشرفت", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "۷ روز گذشته: " + PersianDigits.num(progress.minutes7d, persian) + " دقیقه مطالعه",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                "کارها: " + PersianDigits.num(progress.tasksDone, persian) + " از " +
+                    PersianDigits.num(progress.tasksTotal, persian) + " تمام شده",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            val exam = progress.nextExamAt
+            Text(
+                if (exam != null) {
+                    try {
+                        val d = java.time.LocalDateTime.parse(exam)
+                        val j = JalaliDate.fromGregorian(d.toLocalDate())
+                        "نزدیک‌ترین آزمون: " + PersianDigits.num(j.jd, persian) + " " +
+                            j.monthName + " " + PersianDigits.num(j.jy, persian)
+                    } catch (e: Exception) {
+                        "نزدیک‌ترین آزمون: " + exam
+                    }
+                } else {
+                    "آزمونی ثبت نشده"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (exam != null) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

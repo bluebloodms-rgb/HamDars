@@ -58,12 +58,14 @@ class PlanService @Inject constructor(
         val tasks = taskDao.openTasks()
         if (tasks.isEmpty()) return PlanResult(0, 0, emptyTasks = true)
         val sessions = sessionDao.all()
-        // Course credits drive study weight (3-credit ⇒ more study time).
-        val courseCredits = try {
-            courseDao.allOrdered().associate { it.id to (it.credits ?: 0) }
+        // Course attributes drive study weight/order (3-credit ⇒ more study
+        // time; importance/difficulty set per course in the course form).
+        val coursesById = try {
+            courseDao.allOrdered().associateBy { it.id }
         } catch (e: Exception) {
             emptyMap()
         }
+        val courseCredits = coursesById.mapValues { it.value.credits ?: 0 }
         val blocks = fixedBlockDao.all()
 
         val inputs = dates.associate { date ->
@@ -96,6 +98,9 @@ class PlanService @Inject constructor(
                 estimateMinutes = it.estimateMinutes,
                 // 3-credit courses need more study time: heavier weight + earlier sort.
                 courseCredits = courseCredits[it.courseId] ?: 0,
+                // The course's own importance/difficulty steer order + minutes.
+                courseImportance = coursesById[it.courseId]?.importance ?: 0,
+                courseDifficulty = coursesById[it.courseId]?.difficulty ?: 0,
             )
         }
         val placements = AutoPlanner.plan(

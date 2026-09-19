@@ -18,11 +18,12 @@ class AiSafetyPolicy @Inject constructor(
         private val CONTROL = Regex("[\\p{Cntrl}&&[^\n\r\t]]")
     }
 
-    /** Returns sanitized input, or null when blocked (too long after trim / empty). */
-    fun sanitizeInput(raw: String): String? {
+    /** Returns sanitized input, or null when blocked (empty after trim). Long
+     *  input is truncated to [maxChars] (default = quick-add limit). */
+    fun sanitizeInput(raw: String, maxChars: Int = MAX_INPUT_CHARS): String? {
         val s = CONTROL.replace(raw, " ").trim()
         if (s.isEmpty()) return null
-        return if (s.length > MAX_INPUT_CHARS) s.take(MAX_INPUT_CHARS) else s
+        return if (s.length > maxChars) s.take(maxChars) else s
     }
 
     /** Course names are only sent when the user's privacy toggle allows it. */

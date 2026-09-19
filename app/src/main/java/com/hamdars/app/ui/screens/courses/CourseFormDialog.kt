@@ -14,14 +14,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import com.hamdars.app.data.db.Course
 import com.hamdars.app.ui.kit.FormSheet
-import com.hamdars.app.ui.kit.MoreOptionsToggle
 import com.hamdars.app.ui.kit.SectionLabel
 import com.hamdars.app.ui.kit.StepperField
 import com.hamdars.app.ui.screens.ColorPickerRow
 import com.hamdars.app.ui.screens.CoursePalette
 import com.hamdars.app.ui.screens.LabeledField
 
-/** Add/Edit course form (§10.9, §14: bottom sheet + progressive disclosure). */
+/** Add/Edit course form (§10.9, §14: bottom sheet). All fields visible inline. */
 @Composable
 fun CourseFormDialog(
     existing: Course?,
@@ -33,13 +32,10 @@ fun CourseFormDialog(
     var professor by remember { mutableStateOf(existing?.professor ?: "") }
     var credits by remember { mutableStateOf(existing?.credits?.toString() ?: "") }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
+    var importance by remember { mutableStateOf((existing?.importance ?: 3).coerceIn(1, 5)) }
+    var difficulty by remember { mutableStateOf((existing?.difficulty ?: 3).coerceIn(1, 5)) }
+    var volumePages by remember { mutableStateOf((existing?.volumePages ?: 0).coerceAtLeast(0)) }
     var nameError by remember { mutableStateOf(false) }
-    var more by remember {
-        mutableStateOf(
-            existing?.professor != null || existing?.notes != null ||
-                ((existing?.credits ?: 0) > 0),
-        )
-    }
     val focusRequester = remember { FocusRequester() }
     // Autofocus the first invalid field on failed save (§14.4).
     LaunchedEffect(nameError) {
@@ -64,6 +60,9 @@ fun CourseFormDialog(
                         credits = credits.trim().toLatinDigits().toIntOrNull(),
                         notes = notes.trim().ifEmpty { null },
                         color = CoursePalette.COLORS[colorIndex],
+                        importance = importance,
+                        difficulty = difficulty,
+                        volumePages = volumePages,
                     ),
                 )
             }
@@ -80,21 +79,45 @@ fun CourseFormDialog(
         SectionLabel("رنگ درس")
         Spacer(Modifier.height(6.dp))
         ColorPickerRow(colorIndex) { colorIndex = it }
-        // §14.3: professor/notes are optional/rare. Credits stay visible: they drive
-        // the paired-session rule (3-credit ⇒ 2 classes) and the planner weight.
-        MoreOptionsToggle(expanded = more, onToggle = { more = !more })
-        if (more) {
-            LabeledField("استاد (اختیاری)", professor, { professor = it })
-            Spacer(Modifier.height(8.dp))
-            StepperField(
-                label = "تعداد واحد",
-                value = credits.toLatinDigits().toIntOrNull() ?: 0,
-                onValueChange = { credits = it.toString() },
-                range = 0..24,
-                unit = "واحد",
-            )
-            Spacer(Modifier.height(8.dp))
-            LabeledField("یادداشت (اختیاری)", notes, { notes = it }, singleLine = false)
-        }
+        // Credits stay visible: they drive the paired-session rule (3-credit
+        // ⇒ 2 classes) and the planner weight.
+        StepperField(
+            label = "تعداد واحد",
+            value = credits.toLatinDigits().toIntOrNull() ?: 0,
+            onValueChange = { credits = it.toString() },
+            range = 0..24,
+            unit = "واحد",
+        )
+        Spacer(Modifier.height(8.dp))
+        // Study-plan attributes: drive the auto-planner weight/order (§5)
+        // and the progress + AI advisor context.
+        StepperField(
+            label = "اهمیت",
+            value = importance,
+            onValueChange = { importance = it },
+            range = 1..5,
+            unit = "از ۵",
+        )
+        Spacer(Modifier.height(8.dp))
+        StepperField(
+            label = "سختی",
+            value = difficulty,
+            onValueChange = { difficulty = it },
+            range = 1..5,
+            unit = "از ۵",
+        )
+        Spacer(Modifier.height(8.dp))
+        StepperField(
+            label = "حجم",
+            value = volumePages,
+            onValueChange = { volumePages = it },
+            range = 0..3000,
+            step = 10,
+            unit = "صفحه",
+        )
+        Spacer(Modifier.height(8.dp))
+        LabeledField("استاد (اختیاری)", professor, { professor = it })
+        Spacer(Modifier.height(8.dp))
+        LabeledField("یادداشت (اختیاری)", notes, { notes = it }, singleLine = false)
     }
 }

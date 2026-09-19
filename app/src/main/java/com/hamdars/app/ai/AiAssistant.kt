@@ -87,6 +87,47 @@ class AiAssistant @Inject constructor(
         }
     }
 
+    /**
+     * Study advisor: free-text progress analysis over the full course
+     * schedule snapshot. Returns (text, error) — text is null on failure
+     * and the caller falls back to the rule summary. Nothing is saved.
+     */
+    suspend fun adviseStudy(context: String): Pair<String?, AiError?> {
+        val trimmed = safety.sanitizeInput(context, maxChars = 4000)
+            ?: return null to AiError.BlockedByPolicy
+        val request = com.hamdars.app.ai.provider.AiRequest(
+            capability = AiCapability.STUDY_ADVISOR,
+            systemPrompt = PromptTemplates.studyAdvisor(),
+            userPrompt = trimmed,
+            maxTokens = 1024,
+            temperature = 0.7,
+            timeoutMs = 90_000,
+        )
+        val started = nowMs()
+        val outcome = try {
+            provider.complete(request)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AiOutcome.Failure(AiError.Network)
+        }
+        val elapsed = nowMs() - started
+        val modeName = (provider as? com.hamdars.app.ai.provider.AiRouter)?.activeMode()?.name
+            ?: provider.mode.name
+        return when (outcome) {
+            is AiOutcome.Success -> {
+                history.record("STUDY_ADVISOR", modeName, trimmed, true, null, elapsed)
+                val text = outcome.text.trim().takeIf { it.isNotEmpty() }
+                if (text != null) text to null
+                else null to AiError.MalformedResponse
+            }
+            is AiOutcome.Failure -> {
+                history.record("STUDY_ADVISOR", modeName, trimmed, false, outcome.error::class.simpleName, elapsed)
+                null to outcome.error
+            }
+        }
+    }
+
     /** AI fills what the rule-based pass missed; rule-based values are the floor. */
     internal fun merge(
         rule: TaskDraftResult.Parsed?,

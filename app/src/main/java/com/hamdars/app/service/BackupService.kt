@@ -40,7 +40,7 @@ class BackupService @Inject constructor(
     private val scheduler: ReminderScheduler,
 ) {
     companion object {
-        const val BACKUP_VERSION = 4
+        const val BACKUP_VERSION = 5
         const val LEGACY_VERSION = 1
     }
 
@@ -173,7 +173,17 @@ class BackupService @Inject constructor(
             db.planDao().clearAll()
             db.studyLogDao().clearAll()
             db.chellehDao().clearGrowthHabits() // cascades to chellehs + bites
-            courses.forEach { db.courseDao().insert(it) }
+            courses.forEach {
+                // v4 backups lack the study-plan attributes (Gson leaves 0):
+                // normalize to defaults instead of importing 0s.
+                db.courseDao().insert(
+                    it.copy(
+                        importance = it.importance.takeIf { v -> v in 1..5 } ?: 3,
+                        difficulty = it.difficulty.takeIf { v -> v in 1..5 } ?: 3,
+                        volumePages = it.volumePages.coerceAtLeast(0),
+                    ),
+                )
+            }
             sessions.forEach { db.sessionDao().insert(it) }
             tasks.forEach { db.taskDao().insert(it) }
             blocks.forEach { db.fixedBlockDao().insert(it) }

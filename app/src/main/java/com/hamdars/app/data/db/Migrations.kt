@@ -73,6 +73,23 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Study-plan attributes on courses: importance/difficulty 1..5 (default 3),
+        // volume in pages (0 = unknown). Plain columns with DEFAULTs so Room's
+        // TableInfo validation passes (see the v3→v4 lesson above).
+        db.execSQL(
+            "ALTER TABLE `courses` ADD COLUMN `importance` INTEGER NOT NULL DEFAULT 3"
+        )
+        db.execSQL(
+            "ALTER TABLE `courses` ADD COLUMN `difficulty` INTEGER NOT NULL DEFAULT 3"
+        )
+        db.execSQL(
+            "ALTER TABLE `courses` ADD COLUMN `volumePages` INTEGER NOT NULL DEFAULT 0"
+        )
+    }
+}
+
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         // §17.4g — add Chelleh settings columns to the single settings row.

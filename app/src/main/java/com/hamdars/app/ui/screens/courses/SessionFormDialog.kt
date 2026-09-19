@@ -24,7 +24,6 @@ import com.hamdars.app.data.db.Session
 import com.hamdars.app.ui.kit.ChipSelectRow
 import com.hamdars.app.ui.kit.FormSheet
 import com.hamdars.app.ui.kit.InlineError
-import com.hamdars.app.ui.kit.MoreOptionsToggle
 import com.hamdars.app.ui.kit.SectionLabel
 import com.hamdars.app.ui.screens.LabeledField
 import com.hamdars.app.ui.screens.TimeField
@@ -48,7 +47,6 @@ fun SessionFormDialog(
     // 3-credit courses meet twice a week: second class is exactly +2 days at the
     // same time. Offer the paired checkbox (default ON) so the user enters one day.
     var pairExtra by remember { mutableStateOf(courseCredits == 3) }
-    var more by remember { mutableStateOf(existing?.location?.isNotEmpty() == true) }
     var error by remember { mutableStateOf<String?>(null) }
 
     FormSheet(
@@ -120,11 +118,7 @@ fun SessionFormDialog(
                 )
             }
         }
-        // §14.3: location is optional/rare → behind «گزینه‌های بیشتر».
-        MoreOptionsToggle(expanded = more, onToggle = { more = !more })
-        if (more) {
-            LabeledField("محل کلاس (اختیاری)", location, { location = it })
-        }
+        LabeledField("محل کلاس (اختیاری)", location, { location = it })
         error?.let { InlineError(it) }
     }
 }

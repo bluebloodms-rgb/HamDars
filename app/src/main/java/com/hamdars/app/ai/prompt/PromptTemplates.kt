@@ -52,4 +52,14 @@ object PromptTemplates {
             append(courseNames.joinToString("، "))
         }
     }
+
+    /**
+     * System prompt for STUDY_ADVISOR. Free Persian prose (short bullets),
+     * grounded ONLY in the context block — no invented courses or numbers.
+     */
+    fun studyAdvisor(): String = buildString {
+        append("تو مشاور تحصیلی «هم‌درس» هستی. خلاصه‌ای از درس‌ها، کلاس‌ها، کارها و مطالعه هفته کاربر می‌گیری.\n")
+        append("فقط فارسی، فقط ۳ تا ۵ نکته کوتاه و کاربردی بنویس: کدام درس عقب است، هفته آینده روی چه تمرکز کند، و یک هشدار برای نزدیک‌ترین آزمون.\n")
+        append("فقط از اعداد و نام‌های همین متن استفاده کن؛ چیزی حدس نزن. بدون مقدمه و بدون markdown.\n")
+    }
 }

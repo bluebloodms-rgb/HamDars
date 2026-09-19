@@ -568,3 +568,23 @@ Known follow-ups (not tonight): small-model date grounding still weak (rule floo
 | C4 | New 5th tab «تقویم» (Jalali month grid Sat-first + dimmed neighbours + course-color/session dots + red exam dots, ماه قبل/بعد + امروز, day agenda with done checkboxes + «آزمون» pills, session tap → course). CalendarMonthTest 4/4. Coach tour + guide entry added |
 | C5 | Device e2e: AI parse of the user sentence → EXAM/2026-11-12 + course grounded; task created; آبان ۲۱ agenda shows سیگنال + آزمون pill; done toggle both ways; Tasks chips + ۵۴ روز مونده countdown; timetable regression clean; 0 FATAL |
 | C6 | 155/155 unit, audit 0. Server left OFF. User's real courses/tasks untouched (only added their requested exam task, left TODO) |
+
+## Study plan attributes + advisor — 2026-09-19 (in progress)
+
+| # | Result |
+|---|---|
+| S1 | Course gains importance/difficulty (1..5, default 3) + volumePages (default 0). DB v5, MIGRATION_4_5, MigrationTest 4/4 on device, live v4→v5 upgrade on user DB with defaults intact |
+| S2 | Planner: effectiveEstimate ×= difficulty factor (1→0.67, 3→1.0, 5→1.33); sort breaks ties by importance (due date still wins). AutoPlannerTest +3 |
+| S3 | Course form: اهمیت/سختی (1..5 از ۵) + حجم (صفحه) steppers, unified no-toggle style; detail header shows attributes + new پیشرفت card (7-day minutes, task D/T, nearest exam) |
+| S4 | Backup v5: new columns exported; v4 imports normalized (0→defaults) |
+| S5 | AI advisor: STUDY_ADVISOR capability + studyAdvisor() prompt (free Persian bullets, grounded-only) + StudyAdvisor context/fallback (pure, tested) + AiAssistant.adviseStudy (90s, history-logged) + report «تحلیل هوشمند هفته» button (AI text or error + fallback; offline fallback when NONE) |
+| S6 | Device: course form/detail verified by screenshot; advisor tap pending (device locked mid-call) |
+
+## Study plan attributes + advisor — 2026-09-19 (shipped, one check pending)
+
+C1-C6 from earlier note hold, plus:
+| # | Result |
+|---|---|
+| S7 | Advisor UI wired in گزارش هفتگی («تحلیل هوشمند هفته» + spinner + selectable text). AI path = adviseStudy (STUDY_ADVISOR, 90s, history-logged); fallback = rule summary; offline NONE → fallback directly. Tap-verification PENDING (device locked) |
+| S8 | MigrationTest 4/4 on device (new 4→5). BUT the connected run uninstalled the app again, wiping today's entered courses/tasks for the second time. Reinstalled, grants restored, model re-seeded READY. Process fix adopted: backup export via webremote BEFORE every connected run from now on |
+| S9 | 163/163 unit, audit 0 |

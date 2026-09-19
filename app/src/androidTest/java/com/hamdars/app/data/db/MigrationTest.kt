@@ -83,6 +83,24 @@ class MigrationTest {
         db.close()
     }
 
+    @Test
+    fun migrate4To5_addsStudyPlanColumns() {
+        var db = helper.createDatabase(TEST_DB, 4)
+        db.execSQL(
+            "INSERT INTO courses (name, professor, color, credits, notes) " +
+                "VALUES ('مدار', 'x', '#fff', 3, NULL)",
+        )
+        db.close()
+        db = helper.runMigrationsAndValidate(TEST_DB, 5, true, MIGRATION_4_5)
+        val c = db.query("SELECT importance, difficulty, volumePages FROM courses")
+        assertTrue(c.moveToFirst())
+        assertEquals(3, c.getInt(0))
+        assertEquals(3, c.getInt(1))
+        assertEquals(0, c.getInt(2))
+        c.close()
+        db.close()
+    }
+
     companion object {
         private const val TEST_DB = "migration-test"
     }

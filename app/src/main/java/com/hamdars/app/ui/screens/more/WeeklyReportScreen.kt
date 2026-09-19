@@ -26,27 +26,40 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hamdars.app.ai.AiAssistant
+import com.hamdars.app.ai.advisor.StudyAdvisor
+import com.hamdars.app.ai.provider.AiMode
+import com.hamdars.app.ai.settings.AiSettingsRepository
 import com.hamdars.app.core.format.PersianDigits
+import com.hamdars.app.core.model.TaskStatus
+import com.hamdars.app.core.model.TaskType
 import com.hamdars.app.core.report.WeeklyReportBuilder
 import com.hamdars.app.core.time.AppClock
 import com.hamdars.app.core.time.JalaliDate
 import com.hamdars.app.data.db.CourseDao
 import com.hamdars.app.data.db.HabitDao
+import com.hamdars.app.data.db.SessionDao
 import com.hamdars.app.data.db.StudyLogDao
 import com.hamdars.app.data.db.TaskDao
+import com.hamdars.app.ui.screens.ai.errorFa
+import com.hamdars.app.ui.screens.tasks.formatDueFa
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class WeeklyReportViewModel @Inject constructor(
     clock: AppClock,
-    studyLogDao: StudyLogDao,
-    taskDao: TaskDao,
+    private val studyLogDao: StudyLogDao,
+    private val taskDao: TaskDao,
     habitDao: HabitDao,
-    courseDao: CourseDao,
+    private val courseDao: CourseDao,
+    private val sessionDao: SessionDao,
+    private val assistant: AiAssistant,
+    private val aiSettings: AiSettingsRepository,
 ) : ViewModel() {
 
     private val today = clock.today()
@@ -65,6 +78,11 @@ class WeeklyReportViewModel @Inject constructor(
         val missed: Int = 0,
         val habitsText: String = "",
     )
+
+    data class AdvisorUi(val busy: Boolean = false, val text: String? = null)
+
+    private val _advisor = kotlinx.coroutines.flow.MutableStateFlow(AdvisorUi())
+    val advisor: kotlinx.coroutines.flow.StateFlow<AdvisorUi> = _advisor
 
     // Reactive combine of the 5 observable sources; builder does the pure math.
     val state = combine(
@@ -96,6 +114,67 @@ class WeeklyReportViewModel @Inject constructor(
             habitsText = habitsText,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
+
+    /**
+     * Study advisor: builds the full course-schedule snapshot (sessions,
+     * open tasks, 7-day minutes, exams, attributes) and asks the AI —
+     * or falls back to the rule summary when AI is off or fails.
+     */
+    fun analyze() {
+        if (_advisor.value.busy) return
+        _advisor.value = AdvisorUi(busy = true)
+        viewModelScope.launch {
+            try {
+                val courses = courseDao.allOrdered()
+                val sessions = sessionDao.all()
+                val tasks = taskDao.all()
+                val from7 = today.minusDays(6).toString()
+                val logs = studyLogDao.between(from7, today.toString())
+                val snaps = courses.map { c ->
+                    val courseSessions = sessions.filter { it.courseId == c.id }
+                        .sortedWith(compareBy({ it.dayOfWeek }, { it.startMinute }))
+                        .map {
+                            JalaliDate.WEEKDAYS[it.dayOfWeek] + " " +
+                                PersianDigits.time(it.startMinute) + "–" +
+                                PersianDigits.time(it.endMinute)
+                        }
+                    val courseTasks = tasks.filter {
+                        it.courseId == c.id && it.status != TaskStatus.DONE.name
+                    }.sortedBy { it.dueAt }
+                    StudyAdvisor.CourseSnapshot(
+                        name = c.name,
+                        importance = c.importance.coerceIn(1, 5),
+                        difficulty = c.difficulty.coerceIn(1, 5),
+                        volumePages = c.volumePages.coerceAtLeast(0),
+                        sessions = courseSessions,
+                        openTasks = courseTasks.map { formatDueFa(it.dueAt) + " " + it.title },
+                        minutes7d = logs.filter { it.courseId == c.id }.sumOf { it.minutes },
+                        nextExam = courseTasks
+                            .filter { it.type == TaskType.EXAM.name }
+                            .minByOrNull { it.dueAt }
+                            ?.let { formatDueFa(it.dueAt) },
+                    )
+                }
+                val total = logs.sumOf { it.minutes }
+                val j = JalaliDate.fromGregorian(today)
+                val todayFa = "${j.jd} ${j.monthName} ${j.jy}"
+                val text = if (aiSettings.mode() == AiMode.NONE) {
+                    StudyAdvisor.fallbackSummary(snaps, total)
+                } else {
+                    val ctx = StudyAdvisor.buildContext(snaps, total, todayFa)
+                    val (aiText, err) = assistant.adviseStudy(ctx)
+                    aiText ?: (errorFa(err
+                        ?: com.hamdars.app.ai.provider.AiError.MalformedResponse) +
+                        "\n\n" + StudyAdvisor.fallbackSummary(snaps, total))
+                }
+                _advisor.value = AdvisorUi(text = text)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _advisor.value = AdvisorUi(text = "نشد؛ دوباره بزن")
+            }
+        }
+    }
 }
 /** Weekly report (§4.6). */
 @Composable
@@ -145,6 +224,23 @@ fun WeeklyReportScreen(onBack: () -> Unit, viewModel: WeeklyReportViewModel = hi
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             Text(state.habitsText, style = MaterialTheme.typography.bodyMedium)
+        }
+        Spacer(Modifier.height(12.dp))
+        // Study advisor: full schedule context to the AI, rule summary fallback.
+        val advisor by viewModel.advisor.collectAsState()
+        Text("مشاور هفته", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
+        androidx.compose.material3.Button(onClick = { viewModel.analyze() }) {
+            Text("تحلیل هوشمند هفته")
+        }
+        Spacer(Modifier.height(8.dp))
+        if (advisor.busy) {
+            androidx.compose.material3.CircularProgressIndicator()
+        }
+        advisor.text?.let { text ->
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(text, style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
 }

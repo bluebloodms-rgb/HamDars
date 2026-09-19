@@ -161,4 +161,31 @@ class AutoPlannerTest {
         val first = out.filter { it.taskId == 1L }.map { it.durationMinutes }
         assertEquals(listOf(50, 40), first)
     }
+
+    @Test fun effectiveEstimate_scalesByDifficulty() {
+        val base = AutoPlanner.TaskInput(1, now.plusDays(1), 1, 60, 0, 3, 3)
+        assertEquals(60, AutoPlanner.effectiveEstimate(base))
+        val hard = base.copy(courseDifficulty = 5)
+        assertTrue(AutoPlanner.effectiveEstimate(hard) > 60)
+        val easy = base.copy(courseDifficulty = 1)
+        assertTrue(AutoPlanner.effectiveEstimate(easy) < 60)
+        // Unknown (0) behaves as neutral 3.
+        assertEquals(60, AutoPlanner.effectiveEstimate(base.copy(courseDifficulty = 0)))
+    }
+
+    @Test fun sort_importanceBreaksTies() {
+        val due = now.plusDays(2)
+        val low = AutoPlanner.TaskInput(1, due, 1, 60, 0, 1, 3)
+        val high = AutoPlanner.TaskInput(2, due, 1, 60, 0, 5, 3)
+        val sorted = AutoPlanner.sortTasks(listOf(low, high), now)
+        assertEquals(listOf(2L, 1L), sorted.map { it.id })
+    }
+
+    @Test fun sort_importanceLosesToEarlierDue() {
+        // Importance only breaks ties — an earlier deadline still wins.
+        val important = AutoPlanner.TaskInput(1, now.plusDays(5), 1, 60, 0, 5, 3)
+        val urgent = AutoPlanner.TaskInput(2, now.plusDays(1), 1, 60, 0, 1, 3)
+        val sorted = AutoPlanner.sortTasks(listOf(important, urgent), now)
+        assertEquals(listOf(2L, 1L), sorted.map { it.id })
+    }
 }

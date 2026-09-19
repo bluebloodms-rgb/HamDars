@@ -27,13 +27,13 @@ import com.hamdars.app.data.db.Task
 import com.hamdars.app.ui.kit.ChipSelectRow
 import com.hamdars.app.ui.kit.FormSheet
 import com.hamdars.app.ui.kit.InlineError
-import com.hamdars.app.ui.kit.MoreOptionsToggle
 import com.hamdars.app.ui.kit.SectionLabel
 import com.hamdars.app.ui.kit.StepperField
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Add/Edit task form (§4.3, §10.9, §14: bottom sheet + autofocus + disclosure). */
+/** Add/Edit task form (§4.3, §10.9, §14: bottom sheet + autofocus). All fields
+ *  are visible inline under section labels — no progressive disclosure. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TaskFormDialog(
@@ -68,7 +68,6 @@ fun TaskFormDialog(
     var notes by remember(prefillNotes) { mutableStateOf(existing?.notes ?: prefillNotes ?: "") }
     var titleError by remember { mutableStateOf(false) }
     var dateError by remember { mutableStateOf<String?>(null) }
-    var more by remember { mutableStateOf(existing?.notes != null) }
     val focusRequester = remember { FocusRequester() }
     // Autofocus the first invalid field on failed save (§14.4).
     LaunchedEffect(titleError) {
@@ -165,20 +164,16 @@ fun TaskFormDialog(
             selected = priority,
             onSelect = { priority = it },
         )
-        // §14.3: estimate + notes are optional/rare.
-        MoreOptionsToggle(expanded = more, onToggle = { more = !more })
-        if (more) {
-            StepperField(
-                label = "زمان تخمینی",
-                value = estimate.toLatinDigits().toIntOrNull() ?: 60,
-                onValueChange = { estimate = it.toString() },
-                range = 15..240,
-                step = 15,
-                unit = "دقیقه",
-            )
-            Spacer(Modifier.height(8.dp))
-            LabeledField("یادداشت (اختیاری)", notes, { notes = it }, singleLine = false)
-        }
+        StepperField(
+            label = "زمان تخمینی",
+            value = estimate.toLatinDigits().toIntOrNull() ?: 60,
+            onValueChange = { estimate = it.toString() },
+            range = 15..240,
+            step = 15,
+            unit = "دقیقه",
+        )
+        Spacer(Modifier.height(8.dp))
+        LabeledField("یادداشت (اختیاری)", notes, { notes = it }, singleLine = false)
     }
 
     if (showDatePicker) {

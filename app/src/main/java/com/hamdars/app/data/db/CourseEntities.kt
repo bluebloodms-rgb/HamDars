@@ -14,6 +14,10 @@ data class Course(
     val color: String,
     val credits: Int? = null,
     val notes: String? = null,
+    /** Study-plan attributes (v5): importance & difficulty 1..5, volume in pages (0 = unknown). */
+    val importance: Int = 3,
+    val difficulty: Int = 3,
+    val volumePages: Int = 0,
 )
 
 /** One weekly class meeting. Day: 0=Saturday .. 6=Friday. Minutes from midnight. */

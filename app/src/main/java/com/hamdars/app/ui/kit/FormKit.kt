@@ -24,7 +24,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,9 +33,10 @@ import com.hamdars.app.core.format.PersianDigits
 
 /**
  * Shared form patterns (§14): bottom sheets for 3-6 field forms, grouped
- * sections, read-only value fields opening pickers, chips for 3-5 short
- * options, steppers for numeric+unit, «گزینه‌های بیشتر» progressive
- * disclosure, and sticky bottom save/cancel with identical placement app-wide.
+ * sections with labels, read-only value fields opening pickers, chips for
+ * short options, steppers for numeric+unit, and sticky bottom save/cancel
+ * with identical placement app-wide. Every field is visible inline —
+ * no progressive disclosure.
  */
 
 /** §14.1: 3-6 field form container. Primary action at the bottom (§14.5). */
@@ -197,29 +197,18 @@ fun StepperField(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedButton(onClick = { onValueChange((value - step).coerceIn(range)) }) {
-                Text("−")
+            // Code order is RTL reading order: + first (right side).
+            OutlinedButton(onClick = { onValueChange((value + step).coerceIn(range)) }) {
+                Text("+")
             }
             Text(
                 PersianDigits.num(value) + " " + unit,
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
-            OutlinedButton(onClick = { onValueChange((value + step).coerceIn(range)) }) {
-                Text("+")
+            OutlinedButton(onClick = { onValueChange((value - step).coerceIn(range)) }) {
+                Text("−")
             }
         }
-    }
-}
-
-/** §14.3: progressive disclosure toggle for rare/optional fields. */
-@Composable
-fun MoreOptionsToggle(
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    TextButton(onClick = onToggle, modifier = modifier) {
-        Text(if (expanded) "بستن گزینه‌ها" else "گزینه‌های بیشتر")
     }
 }

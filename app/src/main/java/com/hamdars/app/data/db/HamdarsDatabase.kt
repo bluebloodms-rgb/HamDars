@@ -33,7 +33,7 @@ import com.hamdars.app.ai.data.AiSuggestionRow
         AiHistoryRow::class,
         AiSuggestionRow::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class HamdarsDatabase : RoomDatabase() {

@@ -15,7 +15,7 @@ package com.hamdars.app.ai.provider
 enum class AiMode { NONE, LOCAL, REMOTE }
 
 /** Registered AI features (AI Phase MVP registers only NL_TASK_PARSE). */
-enum class AiCapability { NL_TASK_PARSE, TASK_BREAKDOWN, PLAN_SUGGEST, WEEKLY_INSIGHT }
+enum class AiCapability { NL_TASK_PARSE, TASK_BREAKDOWN, PLAN_SUGGEST, WEEKLY_INSIGHT, STUDY_ADVISOR }
 
 /** One inference request. Pure data — no Android types. */
 data class AiRequest(

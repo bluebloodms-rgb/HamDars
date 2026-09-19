@@ -31,6 +31,17 @@ object AutoPlanner {
          * earlier on ties (see [sortTasks]).
          */
         val courseCredits: Int = 0,
+        /**
+         * Course importance 1..5 (0 = none/unknown → treated as 3).
+         * More important courses sort earlier (see [sortTasks]).
+         */
+        val courseImportance: Int = 0,
+        /**
+         * Course difficulty 1..5 (0 = none/unknown → treated as 3).
+         * Harder courses need more minutes per estimated minute
+         * (see [difficultyFactor]).
+         */
+        val courseDifficulty: Int = 0,
     )
 
     /** Busy intervals (sessions + fixed blocks) for a day, minutes from midnight. */
@@ -79,25 +90,39 @@ object AutoPlanner {
     }
 
     /**
-     * Scaled study estimate: 3-credit courses need more study time, so the
-     * estimate is multiplied by the credit weight (see CourseRules.studyWeight).
-     * 60 min x 3 credits -> 90 min. Unknown/0 credits -> unchanged.
+     * Scaled study estimate: credit weight (see CourseRules.studyWeight)
+     * times the difficulty factor. 60 min x 3 credits x difficulty 3
+     * -> 90 min. Unknown/0 credits or difficulty -> neutral (1.0 each).
      */
     fun effectiveEstimate(task: TaskInput): Int {
-        val w = CourseRules.studyWeight(task.courseCredits)
+        val w = CourseRules.studyWeight(task.courseCredits) * difficultyFactor(task.courseDifficulty)
         return maxOf(1, (task.estimateMinutes * w).toInt())
     }
 
     /**
+     * Difficulty multiplier: 1 -> 0.67x, 3 -> 1.0x, 5 -> 1.33x.
+     * Out-of-range (incl. 0 = unknown) behaves as 3.
+     */
+    fun difficultyFactor(difficulty: Int): Double {
+        val d = if (difficulty in 1..5) difficulty else 3
+        return 0.5 + d / 6.0
+    }
+
+    /** Importance rank for sorting: 1..5, out-of-range (incl. 0) as 3. */
+    fun importanceRank(importance: Int): Int = if (importance in 1..5) importance else 3
+
+    /**
      * Candidate ordering (§5 step 3): overdue first, dueAt asc, priority,
-     * then course credits desc (3-credit courses need more study time, so
-     * their tasks go first on ties), then scaled estimate asc.
+     * course importance desc, then course credits desc, then scaled estimate
+     * asc. A more important course jumps ahead on ties — the planner spends
+     * the day's limited budget where it matters most.
      */
     fun sortTasks(tasks: List<TaskInput>, now: LocalDateTime): List<TaskInput> =
         tasks.sortedWith(
             compareBy<TaskInput> { if (it.dueAt.isBefore(now)) 0 else 1 }
                 .thenBy { it.dueAt }
                 .thenBy { it.priorityRank }
+                .thenByDescending { importanceRank(it.courseImportance) }
                 .thenByDescending { it.courseCredits }
                 .thenBy { effectiveEstimate(it) },
         )

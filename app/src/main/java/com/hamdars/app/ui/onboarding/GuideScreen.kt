@@ -41,6 +41,7 @@ fun GuideScreen(onReplay: (String) -> Unit = {}, onBack: () -> Unit = {}) {
             GuideEntry("امروز", CoachScreens.TODAY, onReplay)
             GuideEntry("برنامه هفتگی", CoachScreens.TIMETABLE, onReplay)
             GuideEntry("تسک‌ها", CoachScreens.TASKS, onReplay)
+            GuideEntry("تقویم", CoachScreens.CALENDAR, onReplay)
             GuideEntry("عادت‌ها و چله", CoachScreens.HABITS, onReplay)
             GuideEntry("بیشتر", CoachScreens.MORE, onReplay)
         }

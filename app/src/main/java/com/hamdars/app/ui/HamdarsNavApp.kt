@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreHoriz
@@ -73,10 +74,11 @@ sealed class Tab(val route: String, val label: String, val icon: @Composable () 
     data object Today : Tab("today", "امروز", { Icon(Icons.Default.Home, null) })
     data object Timetable : Tab("timetable", "برنامه هفتگی", { Icon(Icons.Default.EventNote, null) })
     data object Tasks : Tab("tasks", "تسک‌ها", { Icon(Icons.Default.Checklist, null) })
+    data object Calendar : Tab("calendar", "تقویم", { Icon(Icons.Default.DateRange, null) })
     data object More : Tab("more", "بیشتر", { Icon(Icons.Default.MoreHoriz, null) })
 }
 
-private val tabs = listOf(Tab.Today, Tab.Timetable, Tab.Tasks, Tab.More)
+private val tabs = listOf(Tab.Today, Tab.Timetable, Tab.Tasks, Tab.Calendar, Tab.More)
 
 /** Root scaffold: 4-tab bottom navigation shell + onboarding gates (§16). */
 @Composable
@@ -168,6 +170,11 @@ fun HamdarsNavApp() {
             }
             composable(Tab.Tasks.route) {
                 TasksScreen(onOpenPomodoro = { id -> navController.navigate("pomodoro?taskId=$id") })
+            }
+            composable(Tab.Calendar.route) {
+                com.hamdars.app.ui.screens.calendar.CalendarScreen(
+                    onOpenCourse = { id -> navController.navigate("course/$id") },
+                )
             }
             composable(Tab.More.route) {
                 MoreScreen(

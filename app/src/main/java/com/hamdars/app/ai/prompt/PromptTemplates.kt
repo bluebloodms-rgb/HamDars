@@ -16,8 +16,8 @@ object PromptTemplates {
     private val ISO_DATE: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
 
     private const val SCHEMA = """{
-  "title": رشته (عنوان کوتاه، الزامی),
-  "type": یکی از ASSIGNMENT | LAB_REPORT | EXAM_PREP | PROJECT | OTHER,
+  "title": رشته (عنوان کوتاه بدون تاریخ و ساعت، الزامی),
+  "type": یکی از ASSIGNMENT | LAB_REPORT | EXAM_PREP | EXAM | PROJECT | OTHER,
   "dueAt": رشته تاریخ‌ساعت مثل "1404-07-02T14:00" (اگر ساعت گفته نشده 23:59),
   "priority": یکی از HIGH | MEDIUM | LOW,
   "estimateMinutes": عدد صحیح,
@@ -35,9 +35,12 @@ object PromptTemplates {
         append("امروز تاریخ ").append(today.format(ISO_DATE))
         append(" است (تقویم شمسی؛ تاریخ‌ها را به همین فرم ISO شمسی برگردان).\n")
         append("اسکیمای خروجی:\n").append(SCHEMA).append('\n')
-        append("قواعد:\n")
+        append("قواعد تاریخ (مهم — امروز ").append(today.format(ISO_DATE)).append(" است):\n")
         append("- «امروز/فردا/پس‌فردا/نام روز هفته» را نسبت به تاریخ امروز حل کن.\n")
-        append("- «آزمون»→EXAM_PREP، «تکلیف/تمرین»→ASSIGNMENT، «گزارش کار»→LAB_REPORT، «پروژه»→PROJECT، بی‌اشاره→OTHER.\n")
+        append("- «N ماه‌شمسی [سال]» (مثل «۲۱ آبان»، «اول فروردین»، «۲۱ آبان ۱۴۰۴»): روز Nام آن ماه؛ ")
+        append("بدون سال یعنی نزدیک‌ترین وقوع آینده؛ با سال یعنی همان سال. ماه‌ها: فروردین=۱، اردیبهشت=۲، خرداد=۳، تیر=۴، مرداد=۵، شهریور=۶، مهر=۷، آبان=۸، آذر=۹، دی=۱۰، بهمن=۱۱، اسفند=۱۲.\n")
+        append("- «آزمون/امتحان»→EXAM (رویداد تاریخ‌دار، نه مهلت)، «آماده‌سازی/خواندن برای آزمون»→EXAM_PREP، «تکلیف/تمرین»→ASSIGNMENT، «گزارش کار»→LAB_REPORT، «پروژه»→PROJECT، بی‌اشاره→OTHER.\n")
+        append("- عنوان را بدون تاریخ و ساعت بنویس (مثلاً «آزمون سیگنال ۲۱ آبان»→ title «سیگنال»).\n")
         append("- فقط JSON معتبر بده؛ اگر چیزی نامشخص است null بگذار، حدس نزن.")
     }
 

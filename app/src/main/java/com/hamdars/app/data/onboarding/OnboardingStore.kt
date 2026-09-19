@@ -71,12 +71,13 @@ object CoachScreens {
     const val TODAY = "today"
     const val TIMETABLE = "timetable"
     const val TASKS = "tasks"
+    const val CALENDAR = "calendar"
     const val HABITS = "habits"
     const val MORE = "more"
     /** Shown once inside Tasks after the first AI provider enablement (§7 coach mark). */
     const val AI_QUICKADD = "ai_quickadd"
 
-    val all = listOf(TODAY, TIMETABLE, TASKS, HABITS, MORE, AI_QUICKADD)
+    val all = listOf(TODAY, TIMETABLE, TASKS, CALENDAR, HABITS, MORE, AI_QUICKADD)
 }
 
 /** One highlight of a coach tour: anchor id + short Persian helper text. */
@@ -100,6 +101,11 @@ object CoachTours {
         CoachTip("done", "تسک تمام‌شده را به «انجام‌شده» ببر؛ زمان پایان خودکار ثبت می‌شود."),
         CoachTip("pomodoro", "از جزئیات تسک می‌توانی مستقیم پومودورو را با همان تسک شروع کنی."),
     )
+    val calendar = listOf(
+        CoachTip("month", "ماه را ورق بزن؛ نقطه‌ها کلاس‌ها و کارهای هر روز را نشان می‌دهند، قرمز یعنی آزمون."),
+        CoachTip("agenda", "روی هر روز بزن تا برنامه‌اش را ببینی؛ تیک تسک را همان‌جا بزن."),
+        CoachTip("open", "روی کلاس بزن تا درسش باز شود؛ ساخت کار و کلاس تازه هنوز از صفحه‌های خودشان است."),
+    )
     val habits = listOf(
         CoachTip("simple", "عادت‌های ساده را روزانه تیک بزن؛ درصد پایبندی و رکورد در گزارش هفتگی می‌آید."),
         CoachTip("growth", "«عادت چله‌ای» چرخه ۴۰روزه با لقمه کوچک/ویژه/اضطراری است؛ روز ازدست‌رفته یعنی شروع دوباره از چله ۱."),
@@ -120,6 +126,7 @@ object CoachTours {
         CoachScreens.TODAY -> today
         CoachScreens.TIMETABLE -> timetable
         CoachScreens.TASKS -> tasks
+        CoachScreens.CALENDAR -> calendar
         CoachScreens.HABITS -> habits
         CoachScreens.MORE -> more
         CoachScreens.AI_QUICKADD -> aiQuickAdd

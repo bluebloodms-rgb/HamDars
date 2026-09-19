@@ -14,8 +14,9 @@ import java.time.LocalTime
  * keyword matching only: هرگز کرش نمی‌کند؛ هر چه نشناخت دست‌نخورده برمی‌گردد.
  *
  * Understands: امروز / فردا / پس‌فردا / weekday names (شنبه..جمعه),
- * «ساعت ۱۴» / «ساعت ۱۴:۳۰» / «۱۴:۳۰», آزمون / تکلیف(تمرین) / گزارش کار /
- * پروژه, و برچسب فوریت «فوری/مهم».
+ * Jalali month-days («۲۱ آبان», «اول فروردین», optional year «۱۴۰۴»),
+ * «ساعت ۱۴» / «ساعت ۱۴:۳۰» / «۱۴:۳۰», آزمون(=EXAM, a dated event) /
+ * تکلیف(تمرین) / گزارش کار / پروژه, و برچسب فوریت «فوری/مهم».
  */
 object QuickAddParser {
 
@@ -31,11 +32,16 @@ object QuickAddParser {
 
     private val TYPES = listOf(
         "گزارش کار" to TaskType.LAB_REPORT,
-        "آزمون" to TaskType.EXAM_PREP,
-        "امتحان" to TaskType.EXAM_PREP,
+        "آزمون" to TaskType.EXAM,
+        "امتحان" to TaskType.EXAM,
         "تکلیف" to TaskType.ASSIGNMENT,
         "تمرین" to TaskType.ASSIGNMENT,
         "پروژه" to TaskType.PROJECT,
+    )
+
+    private val JALALI_MONTHS = listOf(
+        "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+        "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
     )
 
     /**
@@ -48,7 +54,13 @@ object QuickAddParser {
         var rest = cleaned
 
         // ---- date ----
-        val date: LocalDate = when {
+        // Jalali month-day first («۲۱ آبان», «اول فروردین», «۲۱ آبان ۱۴۰۴»):
+        // an exam/day without a deadline belongs on the calendar, not today.
+        val monthDay = parseJalaliMonthDay(rest, today)
+        val date: LocalDate = if (monthDay != null) {
+            rest = monthDay.first
+            monthDay.second
+        } else when {
             rest.contains("پس‌فردا") || rest.contains("پسفردا") || rest.contains("پس فردا") -> {
                 rest = rest.replace("پس‌فردا", "").replace("پسفردا", "").replace("پس فردا", "")
                 today.plusDays(2)
@@ -106,4 +118,35 @@ object QuickAddParser {
             notes = null,
         )
     }
+
+    /**
+     * Finds «day month [year]» in Jalali («۲۱ آبان», «اول فروردین»,
+     * «۲۱ آبان ۱۴۰۴»). Returns (remaining text, gregorian date) or null.
+     * No year → this year's occurrence if still ahead, else next year.
+     * Day is clamped to the month length (e.g. ۳۰ اسفند in a common year
+     * becomes ۲۹ اسفند) instead of failing. Never throws.
+     */
+    private fun parseJalaliMonthDay(rest: String, today: LocalDate): Pair<String, LocalDate>? {
+        val months = JALALI_MONTHS.joinToString("|")
+        val m = Regex("(اول|\\d{1,2})\\s*($months)(?:\\s+(\\d{4}))?").find(rest.toLatinDigits()) ?: return null
+        val day = if (m.groupValues[1] == "اول") 1 else m.groupValues[1].toIntOrNull() ?: return null
+        val month = JALALI_MONTHS.indexOf(m.groupValues[2]) + 1
+        if (month < 1) return null
+        val todayJ = com.hamdars.app.core.time.JalaliDate.fromGregorian(today)
+        val year = m.groupValues[3].toIntOrNull() ?: todayJ.jy
+        val len = monthLength(year, month)
+        val jd = day.coerceIn(1, len)
+        var date = runCatching {
+            com.hamdars.app.core.time.JalaliDate.toGregorian(year, month, jd)
+        }.getOrNull() ?: return null
+        if (m.groupValues[3].isEmpty() && date.isBefore(today)) {
+            date = runCatching {
+                com.hamdars.app.core.time.JalaliDate.toGregorian(year + 1, month, jd)
+            }.getOrNull() ?: return null
+        }
+        return rest.removeRange(m.range) to date
+    }
+
+    private fun monthLength(jy: Int, jm: Int): Int =
+        com.hamdars.app.core.time.JalaliDate.daysInMonth(jy, jm)
 }

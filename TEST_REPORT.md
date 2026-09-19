@@ -557,3 +557,14 @@ Phone started the night at 6%, charged throughout (16% at finish).
 | N10 | Left state: DEBUG build, model installed + READY, AI mode LOCAL (was broken-REMOTE key), webremote OFF, no test rows, all coaches dismissed, phone on charger. |
 
 Known follow-ups (not tonight): small-model date grounding still weak (rule floor covers it); 2.2GB resident is heavy for 6GB phones (quant/smaller variant?); AGP 8.5+ still needed for 16KB devices (B17).
+
+## Calendar + exam-dates — 2026-09-19
+
+| # | Result |
+|---|---|
+| C1 | QuickAddParser learned Jalali month-day («۲۱ آبان», «اول فروردین», optional year, clamped to month length, past→next year). User sentence «آزمون سیگنال ۲۱ آبان» parses to title سیگنال + EXAM + 2026-11-12 (was: title polluted, due today). QuickAddJalaliDateTest 5/5 |
+| C2 | New TaskType.EXAM («آزمون»): no deadline alarms (create/reopen/update), excluded from auto-plan, own chip (EXAM_PREP chip relabeled «آمادگی آزمون»), labels + prompt schema + web TYPE_FA updated |
+| C3 | Prompt hardened: Jalali month table, nearest-future-year rule, title-without-date example, EXAM vs EXAM_PREP distinction. PromptTemplatesTest still green |
+| C4 | New 5th tab «تقویم» (Jalali month grid Sat-first + dimmed neighbours + course-color/session dots + red exam dots, ماه قبل/بعد + امروز, day agenda with done checkboxes + «آزمون» pills, session tap → course). CalendarMonthTest 4/4. Coach tour + guide entry added |
+| C5 | Device e2e: AI parse of the user sentence → EXAM/2026-11-12 + course grounded; task created; آبان ۲۱ agenda shows سیگنال + آزمون pill; done toggle both ways; Tasks chips + ۵۴ روز مونده countdown; timetable regression clean; 0 FATAL |
+| C6 | 155/155 unit, audit 0. Server left OFF. User's real courses/tasks untouched (only added their requested exam task, left TODO) |

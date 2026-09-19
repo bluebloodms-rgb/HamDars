@@ -82,7 +82,11 @@ class PlanService @Inject constructor(
             }
             date.toString() to AutoPlanner.DayInput(busy = busy, kept = keptFor(date))
         }
-        val taskInputs = tasks.map {
+        val taskInputs = tasks
+            // EXAM rows are dated events, not work — the planner must not
+            // schedule study chunks for them.
+            .filter { it.type != com.hamdars.app.core.model.TaskType.EXAM.name }
+            .map {
             AutoPlanner.TaskInput(
                 id = it.id,
                 dueAt = LocalDateTime.parse(it.dueAt),

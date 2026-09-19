@@ -126,6 +126,7 @@ fun taskTypeLabel(t: String): String = when (t) {
     "ASSIGNMENT" -> "تکلیف"
     "LAB_REPORT" -> "گزارش کار"
     "EXAM_PREP" -> "آماده‌سازی آزمون"
+    "EXAM" -> "آزمون"
     "PROJECT" -> "پروژه"
     else -> "سایر"
 }

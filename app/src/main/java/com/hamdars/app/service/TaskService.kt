@@ -58,7 +58,8 @@ class TaskService @Inject constructor(
         )
         val id = taskDao.insert(task)
         // Deadline reminders (§7): schedule at each configured offset.
-        scheduler.scheduleDeadlineReminders(task.copy(id = id))
+        // EXAM is a dated event, not a deadline — no alarms for it.
+        if (task.type != TaskType.EXAM.name) scheduler.scheduleDeadlineReminders(task.copy(id = id))
         return id
     }
 
@@ -69,7 +70,9 @@ class TaskService @Inject constructor(
             taskDao.setStatus(task.id, TaskStatus.DONE.name, clock.now().format(ISO))
         } else {
             taskDao.setStatus(task.id, TaskStatus.TODO.name, null)
-            scheduler.scheduleDeadlineReminders(task.copy(status = TaskStatus.TODO.name))
+            if (task.type != TaskType.EXAM.name) {
+                scheduler.scheduleDeadlineReminders(task.copy(status = TaskStatus.TODO.name))
+            }
         }
     }
 
@@ -79,7 +82,9 @@ class TaskService @Inject constructor(
         require(task.estimateMinutes > 0) { "زمان تخمینی باید بیشتر از صفر باشه" }
         taskDao.update(task)
         scheduler.cancelDeadlineReminders(task.id)
-        if (task.status != TaskStatus.DONE.name) scheduler.scheduleDeadlineReminders(task)
+        if (task.status != TaskStatus.DONE.name && task.type != TaskType.EXAM.name) {
+            scheduler.scheduleDeadlineReminders(task)
+        }
     }
 
     /** Deletes a task and cancels its deadline reminders. */

@@ -26,7 +26,7 @@ object LaunchGateDecider {
 }
 
 /**
- * Coach screen key for a navigation route. Covers the four bottom tabs plus
+ * Coach screen key for a navigation route. Covers the bottom tabs plus
  * the Habits screen (reached from More → «عادت‌ها», not a tab) so its tour can
  * fire on first visit too (§16.2).
  */
@@ -34,6 +34,7 @@ fun coachKeyForTab(route: String?): String = when (route) {
     "today" -> CoachScreens.TODAY
     "timetable" -> CoachScreens.TIMETABLE
     "tasks" -> CoachScreens.TASKS
+    "calendar" -> CoachScreens.CALENDAR
     "more" -> CoachScreens.MORE
     "habits" -> CoachScreens.HABITS
     else -> ""

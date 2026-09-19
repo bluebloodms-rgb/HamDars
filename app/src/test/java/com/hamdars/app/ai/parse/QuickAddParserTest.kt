@@ -20,7 +20,7 @@ class QuickAddParserTest {
     fun `farda saat 14 azmoon madar`() {
         val r = parse("فردا ساعت ۱۴ آزمون مدار دارم")
         assertEquals(LocalDateTime.of(2026, 9, 17, 14, 0), r.dueAt!!)
-        assertEquals(TaskType.EXAM_PREP, r.type)
+        assertEquals(TaskType.EXAM, r.type)
         assertTrue(r.title.contains("مدار"))
     }
 

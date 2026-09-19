@@ -3,8 +3,8 @@ package com.hamdars.app.core.model
 /** Session kinds. */
 enum class SessionType { LECTURE, LAB, TUTORIAL }
 
-/** Task kinds. */
-enum class TaskType { ASSIGNMENT, LAB_REPORT, EXAM_PREP, PROJECT, OTHER }
+/** Task kinds. EXAM = a dated event (no deadline alarms, no auto-plan). */
+enum class TaskType { ASSIGNMENT, LAB_REPORT, EXAM_PREP, EXAM, PROJECT, OTHER }
 
 /** Task priority. */
 enum class TaskPriority { HIGH, MEDIUM, LOW }

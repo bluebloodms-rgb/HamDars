@@ -205,7 +205,7 @@ fun TasksScreen(
                 FilterChip(selected = sf == "TODO", onClick = { viewModel.filterByStatus(if (sf == "TODO") null else "TODO") }, label = { Text("باز") })
                 FilterChip(selected = sf == "IN_PROGRESS", onClick = { viewModel.filterByStatus(if (sf == "IN_PROGRESS") null else "IN_PROGRESS") }, label = { Text("در حال انجام") })
                 FilterChip(selected = sf == "DONE", onClick = { viewModel.filterByStatus(if (sf == "DONE") null else "DONE") }, label = { Text("تمام‌شده") })
-                listOf("ASSIGNMENT" to "تکلیف", "LAB_REPORT" to "گزارش کار", "EXAM_PREP" to "آزمون", "PROJECT" to "پروژه", "OTHER" to "سایر").forEach { (v, label) ->
+                listOf("ASSIGNMENT" to "تکلیف", "LAB_REPORT" to "گزارش کار", "EXAM_PREP" to "آمادگی آزمون", "EXAM" to "آزمون", "PROJECT" to "پروژه", "OTHER" to "سایر").forEach { (v, label) ->
                     FilterChip(selected = tf == v, onClick = { viewModel.filterByType(if (tf == v) null else v) }, label = { Text(label) })
                 }
                 state.courses.forEach { c ->

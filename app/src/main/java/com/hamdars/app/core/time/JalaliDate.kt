@@ -12,6 +12,13 @@ object JalaliDate {
             get() = MONTHS[jm - 1]
     }
 
+    /** Days in a Jalali month (Esfand 29/30 by leap rule). */
+    fun daysInMonth(jy: Int, jm: Int): Int = when {
+        jm <= 6 -> 31
+        jm <= 11 -> 30
+        else -> if (isLeapJalaliYear(jy)) 30 else 29
+    }
+
     val MONTHS = listOf(
         "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
         "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",

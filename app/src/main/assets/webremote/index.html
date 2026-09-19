@@ -281,7 +281,7 @@ async function api(method, path, body) {
 const GET = p => api('GET', p), POST = (p, b) => api('POST', p, b),
       PATCH = (p, b) => api('PATCH', p, b), DEL = p => api('DELETE', p);
 /* ================= labels ================= */
-const TYPE_FA = { ASSIGNMENT: 'تکلیف', LAB_REPORT: 'گزارش کار', EXAM_PREP: 'آمادگی آزمون', PROJECT: 'پروژه', OTHER: 'سایر' };
+const TYPE_FA = { ASSIGNMENT: 'تکلیف', LAB_REPORT: 'گزارش کار', EXAM_PREP: 'آمادگی آزمون', EXAM: 'آزمون', PROJECT: 'پروژه', OTHER: 'سایر' };
 const PRI_FA = { HIGH: 'مهم', MEDIUM: 'معمولی', LOW: 'کم‌اهمیت' };
 const BITE_FA = { SMALL: 'لقمه کوچک', SPECIAL: 'لقمه ویژه', EMERGENCY: 'لقمه اضطراری' };
 const PHASE_FA = { WORK: 'تمرکز', SHORT_BREAK: 'استراحت کوتاه', LONG_BREAK: 'استراحت طولانی' };

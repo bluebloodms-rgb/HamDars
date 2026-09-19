@@ -1,0 +1,678 @@
+# HamDars — Full Rebuild Specification
+
+> Purpose: everything a competent AI with **zero prior context** needs to
+> reimplement the HamDars Android app from scratch and reach parity.
+> Persian UI strings are quoted **verbatim** — reproduce them exactly
+> (mind ZWNJ `U+200C`, Persian digits, Arabic-letter bans in §4.6).
+> All paths are relative to the repo root unless marked absolute.
+
+## 0. How to build (read in this order)
+
+1. §1 product map — what the app is.
+2. §2 foundation — toolchain, manifest, Room, DI, clock, channels. Get this
+   compiling first (no UI needed).
+3. §3 domain — pure Kotlin engines + services. Every rule is specified;
+   write the unit tests from §7 alongside.
+4. §4 UI — navigation graph, screens, theme, onboarding, conventions.
+5. §5 AI — the assistant ladder, providers, stores, debug receivers.
+6. §6 WebRemote — embedded server + browser SPA.
+7. §7 verification — commands, adb recipes, test inventory, done-criteria.
+8. §8 gotcha ledger — bugs already found and fixed; do not reintroduce.
+
+Build order that works: foundation → domain+tests → UI → AI → WebRemote,
+verifying with §7 after each stage.
+
+## 1. Product map
+
+HamDars («هم‌درس», "classmate") is an **offline-first, Persian (RTL),
+single-user study planner** for Iranian university students. No accounts,
+no servers, no analytics. Package `com.hamdars.app`, version `1.0 (1)`.
+
+Feature modules:
+
+| # | Module | What it does | Key files |
+|---|---|---|---|
+| M1 | Courses & timetable | Courses, weekly class sessions, week-grid view | `data/db/Course*`, `ui/screens/courses/*`, `ui/screens/timetable/*` |
+| M2 | Tasks & deadlines | Tasks with types/priorities/estimates, deadline alarms | `data/db/Task*`, `service/TaskService.kt`, `ui/screens/TasksScreen.kt` |
+| M3 | Auto-planner | Generates daily/weekly study plans from gaps | `core/plan/*`, `service/PlanService.kt` |
+| M4 | Habits + Chelleh | Weekly habits + 40-day «چله» growth engine | `core/chelleh/*`, `service/ChellehService.kt` |
+| M5 | Pomodoro | Foreground timer, survives app kill, writes study logs | `service/Pomodoro*.kt`, `core/pomodoro/*` |
+| M6 | Reminders & backup | Exact alarms, JSON export/import | `service/ReminderScheduler.kt`, `service/BackupService.kt` |
+| M7 | Reports & settings | Weekly report, day windows, battery, semester | `core/report/*`, `ui/screens/more/*` |
+| M8 | Onboarding | Carousel, coach tours, changelog | `ui/onboarding/*`, `data/onboarding/*` |
+| M9 | AI assistant | Rule parse → on-device or remote LLM refine | `ai/*` (§5) |
+| M10 | WebRemote | Control the app from a PC browser on `:51216` | `webremote/*`, `assets/webremote/*` (§6) |
+
+Global invariants:
+
+- **Offline-only by default.** The sole exception is opt-in remote AI
+  (§5.4). Never add network code paths elsewhere.
+- **Persian-first.** All user strings Persian; Jalali calendar; Saturday-first
+  week (`0=Saturday..6=Friday` everywhere); Persian digits in UI.
+- **No system-time calls.** Everything flows through `AppClock` (§2.5).
+- **Validation lives in services**, never in ViewModels or the WebRemote
+  layer — both call the same service methods.
+
+## 2. Foundation
+
+### 2.1 Toolchain (exact)
+
+| Component | Version | Where |
+|---|---|---|
+| AGP | 8.2.2 | root `build.gradle.kts` |
+| Kotlin | 1.9.22 | root `build.gradle.kts` |
+| Hilt | 2.50 | root + app `build.gradle.kts` |
+| KSP | 1.9.22-1.0.17 | root `build.gradle.kts` |
+| Gradle wrapper | 8.5 | `gradle/wrapper/gradle-wrapper.properties` |
+| JDK | 17 (bundled at `tooling/jdk-17.0.20.1+1`, `org.gradle.java.home` in `gradle.properties`) | `gradle.properties` |
+| `compileSdk` / `targetSdk` | 34 | `app/build.gradle.kts` |
+| `minSdk` | 26 | `app/build.gradle.kts` |
+| JVM target / Java compat | 17 | `app/build.gradle.kts` |
+| Compose compiler | 1.5.8 | `app/build.gradle.kts` |
+| ABIs | **arm64-v8a only** (MediaPipe ships 4 ABIs ~108 MB; keep APK lean) | `app/build.gradle.kts` `ndk.abiFilters` |
+
+Dependencies (`app/build.gradle.kts`): Compose BOM 2024.02.01
+(`ui`, `ui-tooling-preview`, `material3`, `material-icons-extended`,
+debug-only `ui-tooling`); `core-ktx 1.12.0`; lifecycle
+`runtime-ktx / runtime-compose / viewmodel-compose 2.7.0`;
+`activity-compose 1.8.2`; `navigation-compose 2.7.7`; Room
+`runtime / ktx 2.6.1` + `room-compiler` (ksp) + `room-testing`
+(androidTest); Hilt `hilt-android 2.50` + compiler (ksp) +
+`hilt-navigation-compose 1.1.0`; `kotlinx-coroutines-android 1.7.3`;
+**Gson 2.10.1** (backup JSON + WebRemote); `security-crypto
+1.1.0-alpha06` (encrypted API-key store); **MediaPipe
+`tasks-genai 0.10.35`** (first 16KB-aligned build; 0.10.20 triggered the
+OS 16KB warning); JUnit 4.13.2 + `kotlinx-coroutines-test` (unit tests);
+espresso 3.5.1 + `ui-test-junit4` + `test.ext:junit 1.1.5`
+(androidTest). **Deliberately absent: WorkManager** — scheduling is
+AlarmManager + receivers only (WorkManager would merge
+`ACCESS_NETWORK_STATE` and add a startup provider).
+
+Build config: Room schemas exported to `app/schemas` (KSP
+`room.schemaLocation`); `androidTest.assets.srcDirs schemas/`;
+release = debug-key signed, minified, `proguard-rules.pro` (keep
+`com.hamdars.app.data.**`, `-dontwarn com.google.auto.value.**`,
+strip `Log.d/v/i`); debug = unminified; `lint.checkReleaseBuilds=false`
+(offline); `packaging.resources.excludes /META-INF/{AL2.0,LGPL2.1}`.
+Repo mirrors: `settings.gradle.kts` uses Aliyun/Tencent mirrors because
+`dl.google.com` is unreachable in the build environment, plus a KSP
+plugin-marker resolution workaround — keep both if builds fail to
+resolve.
+
+### 2.2 Manifest (`app/src/main/AndroidManifest.xml`)
+
+Permissions: `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`,
+`SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `WAKE_LOCK`,
+`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `INTERNET`
+(INTERNET is **only** for opt-in remote AI, default mode NONE).
+Application: `.HamdarsApp`, `allowBackup=false` (backup is explicit JSON
+export), `usesCleartextTraffic=true` (deliberate: user-chosen
+Ollama-on-LAN `http://`; UI warns on `http://` URLs), RTL on,
+`Theme.HamDars`. One activity (`.MainActivity`, launcher,
+`adjustResize`). Receivers: `BootReceiver` (`BOOT_COMPLETED` **only** —
+see §8 B15), `ReminderReceiver` (`FIRE_DEADLINE`, `FIRE_CLASS`,
+`FIRE_SUMMARY`, `FIRE_CHELLEH`, `RESCHEDULE`). Provider: FileProvider
+`${applicationId}.fileprovider` (backup share). Services (both
+`exported=false`, `specialUse`): `PomodoroService`, `WebRemoteService`.
+Debug manifest adds 7 exported receivers: `FakeClockReceiver`
+(`SET_FAKE_NOW`/`CLEAR_FAKE_NOW`), `PomodoroDebugReceiver`,
+`BackupDebugReceiver` (`DEBUG_RESTORE`), `ThemeDebugReceiver`,
+`OnboardingDebugReceiver`, `AiSelfTestReceiver` (`AI_SELF_TEST`),
+`AiSeedReceiver` (`AI_SEED_MODEL`).
+
+### 2.3 Room database (`data/db/HamdarsDatabase.kt`, v4, file `hamdars.db`)
+
+Builder adds `MIGRATION_1_2/2_3/3_4` + `fallbackToDestructiveMigrationOnDowngrade`.
+Dates are ISO strings (`yyyy-MM-dd`, datetimes `yyyy-MM-ddTHH:mm`);
+day-of-week `0=Saturday..6=Friday`; minutes-from-midnight for times.
+
+Tables (17): `courses(id,name,professor?,color,credits?,notes?)`;
+`sessions(id,courseId,dayOfWeek,startMinute,endMinute,location?,type,
+FK→courses CASCADE)`; `tasks(id,title,type,courseId?,dueAt,priority,
+estimateMinutes=60,status,notes?,createdAt,completedAt?,
+indices on courseId/dueAt/status)`; `fixed_blocks(id,name,dayMask
+(bit i = day i),startMinute,endMinute,kind)`; `habits(id,name,
+targetPerWeek)`; `habit_checks(id,habitId,date,FK CASCADE)`;
+`plan_chunks(id,date,startMinute,durationMinutes,taskId? (FK SET NULL),
+source,pinned=false,status,atRisk=false)`; `study_logs(id,date,courseId?,
+taskId?,minutes,source)`; `settings` (single row id=1: dayStart 420,
+dayEnd 1380, pomodoroWork 25, shortBreak 5, longBreak 15,
+classReminderLead 30, deadlineOffsets `"24,1"`, classReminders on,
+dailySummary off, persianDigits on, semester dates?, chellehGrace on,
+chellehNudge 1260); `growth_habits(id,name,emoji,metric,unit?,
+finalValue,startDate,status,createdAt)`; `chellehs(id,habitId,attempt,
+number,small/special/emergencyValue,startDate,endDate?,status,
+FK CASCADE)`; `daily_bites(id,habitId,chellehId,date,bite,recordedAt,
+UNIQUE(habitId,date), FKs CASCADE)`; `ai_settings(id=1,mode=NONE,
+consentVersion=0,consentAt?)`; `ai_remote_config(id=1,baseUrl,model,
+timeoutSeconds=60,maxTokens=512,temperature=0.2,retryMax=2,
+sendCourseNames=1)`; `ai_local_model(id=1,displayName,fileName,
+expectedSha256,sizeBytes,status,sourceUrl?)`; `ai_history(id,
+capability,providerMode,promptDigest(SHA only),success,errorKind?,
+elapsedMs,createdAt)`; `ai_suggestions(id,capability,payloadJson,
+status=PENDING,targetEntity?,targetId?,createdAt,decidedAt?)`.
+
+Migrations (exact SQL): 1→2 creates `growth_habits`, `chellehs` (+index),
+`daily_bites` (+2 indices + UNIQUE(habitId,date)), all `IF NOT EXISTS`,
+non-destructive. 2→3 `ALTER TABLE settings ADD COLUMN
+chellehGraceEnabled INTEGER NOT NULL DEFAULT 1` and `chellehNudgeTime
+... DEFAULT 1260`. 3→4 creates the 5 `ai_*` tables with plain `id`
+PKs, **no CHECK/DEFAULT clauses** (Room TableInfo validation crashes
+launch on mismatch — §8). Schemas exported to `app/schemas/*/[1-4].json`
+and consumed by `MigrationTest` (androidTest).
+
+DAOs: `CourseDao/SessionDao/FixedBlockDao` (`CourseDaos.kt`),
+`TaskDao/HabitDao/PlanDao/StudyLogDao/ChellehDao/SettingsDao`
+(`TaskDaos.kt`), `AiDao` (`ai/data/AiEntities.kt`).
+
+### 2.4 Hilt (`di/AppModule.kt`, `ai/di/AiModule.kt`)
+
+`HamdarsApp` (`@HiltAndroidApp`) injects `ChellehService` (cold-start
+`evaluateAll()`) and `LocalAiProvider` (`onTrimMemory` unload).
+`DatabaseModule`: singleton Room DB + 10 DAO providers. `ClockModule`:
+binds `DefaultAppClock→AppClock`, `DefaultChellehSettingsStore→
+ChellehSettingsStore`. `AiModule`: `FileApiKeyStore→ApiKeyStore`,
+`RemoteConfigProvider` lambda (reads `remoteConfig()`), `AiRouter`
+wrapping local+remote with `modeProvider={settings.mode()}`.
+`PomodoroController.Deps` entry point exposes DAOs/settings/clock to the
+timer object.
+
+### 2.5 AppClock (`core/time/AppClock.kt`)
+
+**No class may call system time directly** (`LocalDateTime.now()`,
+`System.currentTimeMillis()`, …). `interface AppClock { now():
+LocalDateTime; today() = now().toLocalDate() }`; `DefaultAppClock`
+honors a debug `hamdars_debug_clock/fake_now` ISO override (malformed →
+system time, never crash). Sole exception: `PomodoroController` uses
+`SystemClock.elapsedRealtime()` for monotonic countdown math while dates
+still come from the clock.
+
+### 2.6 Notification channels (`HamdarsApp`)
+
+`deadlines` (ددلاین تسک‌ها, HIGH), `classes` (یادآوری کلاس‌ها),
+`pomodoro` (تایمر پومودورو, LOW), `daily_summary` (خلاصه روزانه, LOW),
+`chelleh` (عادت‌های چله‌ای), `webremote` (کار با مرورگر, LOW).
+
+## 3. Domain + services
+
+### 3.1 Enums (`core/model/Enums.kt`)
+
+`SessionType{LECTURE,LAB,TUTORIAL}`, `TaskType{ASSIGNMENT,LAB_REPORT,
+EXAM_PREP,PROJECT,OTHER}`, `TaskPriority{HIGH,MEDIUM,LOW}`,
+`TaskStatus{TODO,IN_PROGRESS,DONE}`, `FixedKind{SLEEP,MEAL,COMMUTE,
+OTHER}`, `PlanSource{AUTO,MANUAL}`, `PlanStatus{PLANNED,DONE,SKIPPED}`,
+`StudySource{POMODORO,MANUAL}`, `ChellehMetric{TIME,QUANTITY}`,
+`BiteKind{SMALL,SPECIAL,EMERGENCY}` (SMALL always available),
+`ChellehStatus{ACTIVE,COMPLETED,FAILED}`,
+`GrowthStatus{ACTIVE,GRADUATED,ARCHIVED}`,
+`PomodoroEngine.Phase{WORK,SHORT_BREAK,LONG_BREAK}`.
+
+### 3.2 AutoPlanner (`core/plan/AutoPlanner.kt`, pure/deterministic)
+
+Constants: chunks 50 min, min gap 30 min, book ≤80% of free time, max 2
+consecutive chunks of the same task. Task order: overdue first, then
+dueAt asc, priority (HIGH first), course credits desc, estimate asc.
+Estimates scale by `CourseRules.studyWeight` (0–1cr ×1.0, 2cr ×1.25,
+3cr ×1.5, 4+cr ×1.75). Free gaps = day window minus merged busy/kept
+blocks. First-fit placement; a chunk placed past its dueAt is flagged
+`atRisk` (red in UI). 3-credit courses auto-pair a second session at
+`(day+2)%7` (`CourseRules`: Sat→Mon, Sun→Tue, Mon→Wed, Tue→Thu,
+Wed→Fri, Thu→Sat, Fri→Sun).
+
+### 3.3 Chelleh engine (`core/chelleh/ChellehEngine.kt`, pure)
+
+One chelleh = 40 consecutive successful days. Rules: R2 one bite/day,
+same-day edits until midnight; R3 quotas (SPECIAL 7, EMERGENCY 1 per
+chelleh, SMALL unlimited); R4 a missed day FAILS the chelleh and a new
+attempt starts at day 1 (history kept); R5 yesterday backfillable as
+SMALL until 12:00 when grace enabled; R6 day 40 completes → next chelleh
+prefilled (TIME +5.0, QUANTITY +25% rounded to 0.5); R7 next chelleh
+capped at finalValue → habit GRADUATES; R8 reset reuses first-attempt
+values (`small ?: final/2`, `emergency ?: small/4`); R9 wizard order
+`final > small > special > emergency > 0`, start date not in future.
+`checkIn` returns `Ok(kind, chellehCompleted)` or
+`Rejected(PAST_DAY_IMMUTABLE | QUOTA_EXHAUSTED | INVALID_STATE)`;
+`evaluate` scans startDate..(today-1, or today-2 before noon with grace)
+→ `Healthy | Failed(firstMissedDate) | Completed(...)`.
+`ChellehFormat`: TIME → `«۵ دقیقه مطالعه»`, QUANTITY → `«N واحد»`
+(`٫` decimal separator, Persian digits).
+
+### 3.4 Time + format (`core/time`, `core/format`)
+
+`JalaliDate`: jalaali-js port; `fromGregorian/toGregorian`,
+`iranDayOfWeek = (dayOfWeek.value+1)%7`, `WEEKDAYS شنبه..جمعه`.
+`PomodoroEngine`: after every 4th WORK → LONG_BREAK else SHORT_BREAK;
+`format(sec) → "MM:SS"`. `Countdown.text`: overdue → `«N روز عقب
+افتاده»`/`«عقب افتاده!»`; else `«امروز!»`/`«فردا»`/`«N روز مونده»`.
+`PersianDigits`: Latin↔Persian digit conversion, `time(minutes) →
+"HH:MM"`, `toLatinDigits` normalizes Persian AND Arabic digits (call it
+before parsing any user input). `Motion`: scale durations by system
+animator setting; MICRO 150 / STANDARD 220 / EMPHASIZED 300 ms.
+`WeeklyReport`: Jalali Sat..Fri week; sums study minutes per course,
+counts created/done/missed tasks, per-habit streak (consecutive days
+back from latest check) and percent of weekly target.
+
+### 3.5 QuickAddParser (`ai/parse/QuickAddParser.kt`, never crashes)
+
+Normalize Arabic `ي/ك`. Date: `پس‌فردا→+2`, `فردا→+1`, `امروز→today`,
+else next strict-future weekday (`شنبه..جمعه`), else today. Time:
+`ساعت H[:MM]` preferred else `H:MM`, `H 0..23`, default `23:59`.
+Type: `گزارش کار→LAB_REPORT`, `آزمون/امتحان→EXAM_PREP`,
+`تکلیف/تمرین→ASSIGNMENT`, `پروژه→PROJECT`. Priority: `فوری/مهم→HIGH`.
+Title = cleaned remainder. Example: `«تکلیف ریاضی فردا ساعت ۱۴:۳۰
+فوری»` → title ریاضی, ASSIGNMENT, tomorrow 14:30, HIGH.
+
+### 3.6 Services (validation + side effects live here)
+
+- `TaskService`: `createTask(TaskDraft)` (require non-blank title,
+  estimate>0), `setStatus` (DONE sets completedAt + cancels alarms;
+  reopen reschedules), `updateTask` (revalidates + rebuilds alarms),
+  `deleteTask` (cancels alarms). Every mutation keeps deadline alarms
+  consistent — callers never touch the scheduler.
+- `PlanService`: `generateDaily/Weekly` (busy = sessions + fixed blocks
+  incl. overnight wrap; kept = MANUAL or pinned chunks; delete AUTO
+  range → insert placements as `AUTO/PINNED=false/PLANNED`), `setPinned`
+  (survives regen), `move/resize` (become MANUAL), `setStatus/delete`.
+- `ChellehService`: `createHabit` (+ first ACTIVE chelleh), `checkIn →
+  String?` Persian error or null (`«عادت پیدا نشد»`, `«چله فعالی وجود
+  ندارد»`, `«روزهای گذشته قابل ثبت نیستن»`, `«سهمیه این نوع لقمه تموم
+  شده»`, `«وضعیت چله نامعتبره»`), `uncheck` (today only:
+  `«فقط امروز می‌تونی ویرایش کنی»`), `graceBackfill`,
+  `evaluateAll` (R1 rollover), `completeChelleh` (R6/R7 incl.
+  graduation), `failHabit` (R4/R8 new attempt).
+- `ReminderScheduler`: alarm actions `FIRE_DEADLINE` (extras
+  taskId/offsetHours/reqCode), `FIRE_CLASS`, `FIRE_SUMMARY`,
+  `FIRE_CHELLEH`, `RESCHEDULE`. Request codes: `100000 +
+  taskId*8 + offsetIndex` (deadlines), `200000 + sessionId` (classes),
+  `300000` summary, `400000` chelleh, `310000` daily refresh. Exact
+  (`setExactAndAllowWhileIdle`) when `SDK<31 || canScheduleExactAlarms`,
+  else 10-minute window fallback. `scheduleAll()` rebuilds everything
+  (called on launch, boot, import, refresh).
+- `ReminderReceiver`: renders each alarm to its channel (deadline body
+  `«TITLE» تا N ساعت دیگه...`, class body with نوع/ساعت/lead, morning
+  summary of today's classes + due tasks, evening chelleh nudge listing
+  habits missing today's bite), skips when notifications disabled, never
+  crashes (`onReceive` try/catch), self-reschedules summary/nudge.
+  `BootReceiver`: `BOOT_COMPLETED` → `scheduleAll()` (alarms resume on
+  first unlock; pre-unlock DB unreadable — by design).
+- `BackupService`: `exportJson` (top-level keys: version, exportedAt,
+  courses, sessions, tasks, fixed_blocks, habits, habit_checks,
+  plan_chunks, study_logs, growth_habits, chellehs, daily_bites,
+  settings, ai_settings, ai_remote_config, ai_local_model, ai_history
+  (last 100), ai_suggestions). `preview` counts per section, per-key
+  `«بخش «key» در فایل خراب است»` on corruption. `importJson`:
+  version check → parse EVERYTHING → FK sanity (sessions→courses,
+  chellehs→growth, bites→habit+chelleh) → single transaction
+  (clear all, re-insert preserving ids) → `scheduleAll()`. **Caller
+  must `exportJson` first** (safety copy) — replace-all, never partial.
+- Pomodoro: `PomodoroState` (SharedPrefs snapshot: phase, endAt,
+  remaining, total, taskId, completedWork, running). `PomodoroController`
+  (`start` WORK snap, never clobbers a running cycle; `pause/resume/
+  skip` (no log) `/reset`; `finishPhase` writes `StudyLog(minutes =
+  totalMs/60000 ≥ 1, source POMODORO)` only for completed WORK;
+  `rearmAfterRestart`). `PomodoroService` (FGS id 3001, CountDownTimer
+  ticker on main looper, `START_STICKY`, onCreate restores + catches up
+  finished phases). Remaining time derives from persisted `endAtMillis`,
+  so counting survives app kill. Debug second-overrides supported.
+
+## 4. UI + navigation
+
+### 4.1 Graph (`ui/HamdarsNavApp.kt`)
+
+4 bottom tabs (instant switch, no transitions): `today امروز`,
+`timetable برنامه هفتگی`, `tasks تسک‌ها`, `more بیشتر`
+(`launchSingleTop`, state save/restore). Sub-routes: `courses`,
+`course/{id}` (String→Long, no navArgument), `fixed`, `habits`
+(with `onAddGrowth`/`onOpenGrowth`), `chelleh/wizard`,
+`chelleh/{id}` (LongType), `report`, `backup`, `about`, `settings`,
+`webremote`, `ai-settings`, `pomodoro?taskId={taskId}` (default -1),
+`guide`. Overlays above NavHost: launch gate, `WhatsNewSheet`,
+coach marks. `MainActivity`: edge-to-edge, notification permission on
+33+, `scheduleAll()`, pomodoro kill-restore, `HamdarsTheme{HamdarsNavApp()}`.
+
+### 4.2 Screens (one paragraph each — ViewModel + UI)
+
+- **Today**: combines sessions/blocks/chunks/tasks/habits/growth into a
+  timeline + deadline rows + habit checkboxes + growth bite buttons;
+  FAB `تسک جدید`; planner buttons + at-risk red banner; pin/done/skip/
+  delete/move/resize chunk actions; creates tasks via `TaskService`.
+- **Tasks**: `QuickAddBar` (§5 ladder UI) + filter chips (status/type/
+  course) + sorted rows (overdue first, DONE last) + `TaskDetailDialog`
+  (watch pomodoro state; start/show timer, done/reopen, edit, double-
+  confirm delete) + `TaskFormDialog` (course chips, Jalali مهلت + time,
+  priority chips, stepper 15–240 min, quick-add prefill by exact course
+  name, default tomorrow 18:00).
+- **Timetable** (live file is `ui/screens/timetable/TimetableScreen.kt`;
+  `ui/screens/TimetableScreen.kt` is a dead placeholder): shared
+  vertical scroll for time gutter + day columns (120dp, Fri hidden if
+  empty), hours 6–22 expanding to sessions, overlap yellow banner,
+  `SessionBlock` tap→course, long-press→`حذف کلاس` confirm.
+- **Courses/CourseDetail**: list (FAB `درس جدید`, total credits) +
+  detail (color header, session rows, unconditional FAB); course form
+  (name, color picker, professor, 0–24 credits, notes); session form
+  (day chips, type, start/end ≥15min, auto-pair checkbox for 3cr);
+  3cr saves create the `(day+2)%7` mate + reminders; deleting one half
+  deletes both.
+- **Pomodoro**: 1s tick ring, `تمرکز/استراحت کوتاه/بلند/آماده‌ای؟`,
+  `دوره N از ۴`; start/pause/ادامه/skip/reset; background note.
+- **Settings**: staged edits + save (`پایان روز باید بعد از شروع روز
+  باشد` guard); day window, pomodoro minutes, class lead, deadline
+  offsets CSV, 2 notification switches, battery-whitelist row, Persian
+  digits toggle, chelleh grace + nudge time, semester Jalali pickers.
+- **Backup**: export to `Downloads/HamDars/hamdars-backup-<today>.json`
+  + share sheet; import via file picker → `describeFa` summary dialog
+  (`N درس، N کلاس، N تسک، …`) → safety-export then replace.
+- **WeeklyReport**: Sat..Fri bars per course + counts + habit percents.
+- **Habits**: simple habits (name, 1–7/week stepper) + growth rows
+  (`emoji چله N — روز D از ۴۰`), FAB kind picker, cascade delete.
+- **FixedBlocks**: name + 7 day chips (xor) + kind + start/end (overnight
+  allowed, default 22:00→7:00).
+- **ChellehWizard** (6 steps: name→metric→final→bites→start→review):
+  per-step Persian validation + `ChellehEngine.validateWizard` on save.
+- **ChellehDetail**: progress ring day/40, today card with 3 bite
+  buttons + quotas (`ویژه N از ۷`, `اضطراری N از ۱`) or undo, params,
+  streak, bite history.
+- **AI Settings / QuickAdd**: §5.9 below.
+
+### 4.3 Theme (`ui/theme`)
+
+Vazirmatn 400/500/600/700 (bundled `R.font`, OFL). Type scale
+display 32 → label 11, line-height ×1.6 on headlines/body. Light:
+primary `#2D6A4F`, bg `#FAF8F5`; Dark: primary `#74C69D`, bg
+`#14161A`. **No dynamic color; `LocalLayoutDirection` forced RTL.**
+Spacing `4/8/12/16/24/32/48`; radii 12/16/28; elevations 0/1/4/8;
+status green `#2E7D32` / amber `#F9A825` / red `#B3261E`.
+Shared kit (`ui/kit/FormKit.kt`): bottom-sheet form, section labels,
+inline (never modal) errors, chip rows, stepper, more-options toggle.
+`ConfirmDialog` (red confirm), 8-color course palette, `EmptyState`
+flat art, time pickers (hour + :00/:15/:30/:45), Jalali date picker
+with round-trip validation.
+
+### 4.4 Onboarding
+
+Fresh install → 5-slide `WelcomeCarousel` (`رد کردن`, dots,
+`شروع — افزودن اولین درس` → courses). Existing data → `WhatsNewSheet`
+once per version. First visit per tab (Today/Timetable/Tasks/Habits/
+More) + first AI use → `CoachMarksOverlay` card (`راهنمای صفحه`,
+tips, dots, `رد کردن/بعدی/فهمیدم`). `GuideScreen` (More → راهنما)
+replays any tour. All flags in `OnboardingStore` (`commit()`, not
+`apply()`); tours carry 2–4 Persian tips each (unit-enforced).
+
+### 4.5 WebRemote screen (`ui/screens/more/WebRemoteScreen.kt`)
+
+Title `کار با مرورگر رایانه`, intro sentence, `روشن/خاموش` switch.
+When on: `نشانی مرورگر` card (`با کابل: http://localhost:51216`,
+`با وای‌فای: http://<lanIp>:51216`, cable hint `adb forward
+tcp:51216 tcp:51216`); `کلید دسترسی` card (selectable token,
+`کپی/کپی شد`, `خاموش` button, burn-note); red warning that anyone
+with address+key can view/edit. When off: `خاموش است و هیچ درگاهی باز
+نیست...`.
+
+### 4.6 Conventions (hard rules)
+
+- RTL forced app-wide; use `AutoMirrored` icons, `‹` chevrons, primary
+  action LAST in RTL rows.
+- Persian digits/times/dates everywhere via `PersianDigits`/`JalaliDate`;
+  `toLatinDigits()` before parsing.
+- Plain Persian wording, no transliterated jargon (کارها not تسک‌ها in
+  new surfaces, کلید دسترسی not توکن, نشانی not آدرس).
+- `tooling/audit_strings.py` (exit 0 required): forbids Arabic letters
+  `ي ك ة أ إ ؤ` (`ئ` explicitly allowed), Arabic words
+  (`إلغاء/حفظ/إضافة/حذف أمن`), and non-ZWNJ spellings (`میخواهم`,
+  `میشود`, `نمیباشد`, …). Scans `app/src/main` + `debug` `*.kt/*.xml`.
+
+## 5. AI module (`ai/`)
+
+### 5.1 The ladder (only entry: `AiAssistant`)
+
+1. **Rule parse, always, instant**: `QuickAddParser.parse(sentence,
+   today)` (§3.5). 2. **Sanitize**: strip controls, trim, empty→
+   `BlockedByPolicy` (no provider call, no history); truncate to 500
+   chars. 3. **AI refine** (only if mode ≠ NONE): system prompt
+   (`nlTaskParse(today)`: persona, strict-JSON schema, today, Jalali
+   form, type mapping, no guessing) + user prompt (`جمله کاربر: «…»` +
+   optional `نام درس‌های موجود: …، …`) via `AiRouter` (60s timeout);
+   history records digest-only success/failure with elapsed ms. 4.
+   **Merge** (pure, unit-tested): AI fills gaps; **rule values are the
+   floor — including dueAt** (small models hallucinate dates); AI keeps
+   courseName/notes. 5. UI falls back to rule draft when refine is
+   null; **nothing is saved until the user confirms the form**.
+   Suggestion lifecycle: every shown draft logs PENDING
+   (`{source,title,type,dueAt,priority,estimateMinutes,courseName}`,
+   never raw text); superseded→DISMISSED; user `بی‌خیال`→REJECTED;
+   form saved→ACCEPTED + taskId; form dismissed→DISMISSED — each gated
+   on still-PENDING (exactly-once).
+
+### 5.2 Router, modes, errors (`ai/provider/`)
+
+`AiMode{NONE,LOCAL,REMOTE}` (default NONE = AI hidden).
+`AiCapability{NL_TASK_PARSE,…}` (only NL_TASK_PARSE wired).
+`AiRequest(capability,systemPrompt,userPrompt,maxTokens=512,
+temperature=0.2,timeoutMs=60000)`. `AiRouter(modeProvider,local,
+remote)`: NONE→`NotConfigured`; else `withTimeout`; timeout→`Timeout`,
+cancel rethrown, anything else→`Network`. (`.mode` throws by design;
+use `activeMode()`.) `AiError`: NotConfigured, ModelNotLoaded,
+Oom, Timeout, Network, BadEndpoint(404), Auth(401/403), RateLimited
+(429), Server(5xx), MalformedResponse, BlockedByPolicy, Cancelled.
+Persian map: `تنظیم نشده / مدل بارگذاری نشده / حافظه کافی نیست /
+مهلت تمام شد / خطای شبکه / آدرس یا نام مدل درست نیست (۴۰۴) / کلید
+نامعتبر است (۴۰۱/۴۰۳) / محدودیت نرخ (۴۲۹) / خطای سرور (۵xx) / پاسخ
+نامعتبر بود / توسط سیاست امنیتی رد شد / لغو شد`.
+
+### 5.3 Consent gate (`ai/settings/AiSettingsRepository.kt`)
+
+`CONSENT_VERSION=2`. Effective mode demotes unconsented REMOTE→NONE on
+every read; `setMode(REMOTE)` refuses without consent. UI checkbox
+`با فعال‌سازی موافقم` stamps version+time, explains what is sent
+(sentence + today + course names if allowed, key stays encrypted
+on-device, revocable) and only then enables REMOTE.
+
+### 5.4 Remote provider (`ai/provider/RemoteAiProvider.kt`)
+
+Zero-dep `HttpURLConnection` on IO dispatcher, cancel disconnects the
+socket, no redirects (never leak `Authorization`). `POST
+{baseUrl}/chat/completions` (normalize: trim, strip `/`, append path
+unless present), `Authorization: Bearer <key>`, JSON body
+(model, system+user messages, max_tokens, temperature); connect 15s,
+read = min(timeoutSeconds,300)s; 1MB response cap. Endpoint validation:
+empty→`نشانی پایه خالی`; non-http(s)→`باید با http(s) شروع شود`;
+bad host→`معتبر نیست`; userinfo/query/fragment→`نباید … داشته باشد`;
+`http://` shows an insecure warning. Status map: 200→parse
+`choices[0].message.content` (blank→MalformedResponse); 401/403→Auth;
+404→BadEndpoint; 429→RateLimited; 5xx→Server; else→Network; no
+key→Auth; socket timeout→Timeout. Proven against a local OpenAI-
+compatible gateway at `http://localhost:20128/v1` (needs
+`adb reverse tcp:20128 tcp:20128` from the PC side).
+
+### 5.5 Local provider (`ai/provider/local/LocalAiProvider.kt`)
+
+Model contract: file `model.task` in `filesDir/models`; SAF import
+(empty→`فایل خالی است`; needs size+200MB free else `فضای کافی نیست`;
+SHA verified only if provided) → READY, else FAILED (`فایل مدل خراب
+است`). Guards: READY+file, 1GB free RAM else Oom, 5-min idle unload,
+unload on critical trim. **Session budget = max(request, 1024)**
+(input+output share it); `fitPrompt` truncates the user part keeping
+256 output tokens free (chars/2 conservative estimate; system too big
+→ graceful MalformedResponse **without touching native** — this
+MediaPipe build SIGABRTs on over-budget input). Engine: single loaded
+model (reload on file/budget change), TopK 40 / temp 0.2, session
+closed per call; blank→MalformedResponse; OOM→unload+Oom; other
+exception→unload + mark row FAILED + ModelNotLoaded; cancel rethrown.
+Lazy load on first inference only. Proven with Qwen2.5-1.5B-Instruct
+q8 `.task` (1.6GB, ~19s warm refine on A54, ~2.2GB resident).
+Keystore-backed `EncryptedSharedPreferences` holds the remote key
+(never Room/logs); legacy plaintext/AES files migrate-then-delete.
+
+### 5.6 Debug receivers (debug builds only)
+
+`AI_SEED_MODEL` (`AiSeedReceiver`): push a file to
+`/data/local/tmp`, broadcast with `--es path …` → copies into the
+store as READY + forces LOCAL. `AI_SELF_TEST`: `--es text "…"` runs
+rule+refine, logs to `HamdarsAi`, saves nothing. `FakeClockReceiver`
+pins `AppClock.now()` for deterministic tests.
+
+### 5.7 AI Settings UI
+
+Mode chips `خاموش/روی دستگاه/از راه دور`; remote section (endpoint,
+model, course-names toggle, `ذخیره اتصال`, masked key save/delete,
+`تست اتصال` → `اتصال موفق بود ✅` / `ناموفق: …` / `لغو شد`); local
+section (SAF import, space note `~۱٫۵GB`, READY/FAILED states).
+QuickAdd bar: `افزودن سریع: «فردا ساعت ۱۴...»` → instant draft preview
+→ `تایید و ویرایش در فرم` / `بی‌خیال` / optional `بهبود با AI`.
+
+## 6. WebRemote (M10)
+
+Opt-in HTTP server + single-file browser SPA. Zero new dependencies
+(`ServerSocket` + Gson).
+
+### 6.1 Architecture
+
+`WebServer(port 51216, router)`: accept loop on IO scope, cached thread
+pool per connection, 10s socket timeout, 64KB header cap, 2MB body cap,
+`Connection: close`, `Cache-Control: no-store`. `Router(tokenOf,
+handler, static, gson)`: `GET /` or `/index.html` → asset (public, no
+data inside); `GET /fonts/{name}` → `font/woff2` (reject `..`/bad
+names: 400; missing: 404); else must start `/api/` (404
+`چنین نشانی‌ای وجود ندارد`); **Bearer gate** (`MessageDigest.isEqual`,
+missing/server-off/wrong → 401 `کلید دسترسی درست نیست`); only
+GET/POST/PATCH/DELETE (else 405 `این روش پشتیبانی نمی‌شود`); blank
+body → `{}`, malformed JSON → 400 `بدنه‌ی درخواست نامعتبر است`;
+trailing slashes stripped, query parsed. Success →
+`{"ok":true,"data":…}`; `WebException(status,fa)` → matching status +
+`{"ok":false,"error":fa}`; anything else → 500 `خطای داخلی`;
+`FileDownload` bypasses the envelope (backup attachment).
+`WebHandler.handle(method,segments,query,body)` is implemented by
+`WebApi`, which **reuses app services** (never revalidates):
+TaskService (create/update/setStatus/delete), ChellehService
+(checkIn/uncheck, error strings verbatim → 400), PlanService
+(generate day/week), BackupService (export download), AiAssistant
+(parse + gated refine), WeeklyReportBuilder, PomodoroService static
+actions + `PomodoroState` reads, DAOs for listing/CRUD,
+AppClock/JalaliDate for dates. `WebRemoteController` (singleton):
+per-`start()` 24-byte SecureRandom hex token (memory only, burned on
+stop), `StateFlow(running,token,port,lanIp)` (LAN IP = first
+site-local IPv4 via NetworkInterface, no permission), assets from
+`assets/webremote/`. `WebRemoteService` (FGS id 3002,
+`CHANNEL_WEBREMOTE`): notification `کار با مرورگر رایانه روشن است /
+مرورگر: localhost:51216` + `خاموش` action (stops server, burns token).
+
+### 6.2 Endpoint catalog (all under Bearer auth)
+
+- `GET /api/status` → today ISO/Fa/weekday, counts
+  (openTasks/courses/habits/growth), pomodoro snapshot.
+- `GET /api/today` → date labels, due/overdue open tasks (+course
+  names), today's plan chunks, today's sessions, pomodoro.
+- `GET /api/tasks?status=open|done|all` (default open).
+- `POST /api/tasks` `{title*, type, courseId?, dueAt* (ISO),
+  priority, estimateMinutes, notes?}` → created (404 `درس پیدا نشد`
+  for bad course; 400 `زمان کار مشخص نیست`; service
+  `IllegalArgumentException` → 400 verbatim).
+- `PATCH /api/tasks/{id}` `{done}` toggles via setStatus, else field
+  patch via updateTask (`courseId:null` unlinks); 404 `کار پیدا نشد`.
+- `DELETE /api/tasks/{id}` → `{deleted}`.
+- `POST /api/parse` `{sentence*}` → `{draft{title,type,dueAt,
+  priority,estimateMinutes,courseName,notes}, aiUsed, aiError?}`
+  (400 `متن خالی است`); never saves.
+- `GET/POST /api/courses`, `PATCH/DELETE /api/courses/{id}`
+  (course color defaults `#4a7fa5`; 404 `درس پیدا نشد`).
+- `GET/POST /api/courses/{id}/sessions` `{dayOfWeek 0..6,
+  startMinute*, endMinute*, location?, type=LECTURE}` (400s:
+  `روز/ساعت شروع/ساعت پایان … مشخص نیست`, `روز کلاس نامعتبر است`,
+  `ساعت پایان باید بعد از شروع باشد`); `DELETE
+  /api/sessions/{id}` (404 `کلاس پیدا نشد`).
+- `GET/POST /api/habits` (target coerced 1..7), `PATCH/DELETE
+  /api/habits/{id}`, `POST /api/habits/{id}/check {done}` (today);
+  404 `عادت پیدا نشد`.
+- `GET /api/growth` (habits + active flag + today bite),
+  `POST /api/growth/{id}/checkin {kind=SMALL|SPECIAL|EMERGENCY}`
+  (400 `نوع لقمه نامعتبر است`, chelleh errors verbatim),
+  `DELETE …/checkin` (uncheck today).
+- `GET /api/pomodoro` → `{phase,running,remainingMs,totalMs,
+  taskId,completedWork}`; `POST` `{action:
+  start|pause|resume|skip|reset, taskId?}` — waits ≤2s for the service
+  to apply it (never stale); idle pause/resume/skip → 400
+  `تایمر خاموش است`; bad action → 400 `دستور نامعتبر است`.
+- `GET /api/report` → week range, total minutes, per-course minutes,
+  task counts, habit percents.
+- `GET /api/backup` → `hamdars-backup-<today>.json` download.
+- `GET /api/plan?date=` → chunks (+task titles);
+  `POST /api/plan/generate {scope: day|week}` → `{placed,atRisk,
+  emptyTasks}` (400 `بازه نامعتبر است`).
+- Shared guards: bad id → 400 `شناسه نامعتبر است`; blank required →
+  400 `«X» نمی‌تواند خالی باشد`; bad date/time → 400
+  `زمان کار/تاریخ نامعتبر است`; wrong method → 405.
+
+### 6.3 Browser SPA (`assets/webremote/index.html`, ~750 lines, no CDN)
+
+Vazirmatn `@font-face` 400/500/700/800 from `fonts/*.woff2`
+(`font-display:swap`). Night-study aesthetic: ink canvas + grain +
+lamp glow, amber accent, sidebar (mobile: top tabs), staggered card
+entrance, live pomodoro ring, sticky `/` command bar. Auth gate asks
+for `کلید دسترسی` once, stores in `localStorage hamdars-key`,
+validates via `/api/status`; 401/network failures reopen it with
+guidance. Views: امروز (hero, today's tasks, تمرکز ring, برنامه,
+classes, `خودکار بچین`), کارها (filter seg, dialog with validation),
+درس‌ها (N+1 session fetch, dialogs, confirms), عادت‌ها, چله (bite
+chips), تمرکز (task link select), کارنامه (bars), پشتیبان (download).
+Command bar: parse → `این را بسازم؟` card (`با هوش مصنوعی/ساده`,
+`بی‌موعد`) → `بسازش/ویرایش/بی‌خیال`. 5s poll refreshes status +
+pomo clock. Labels: تکلیف/گزارش کار/آمادگی آزمون/پروژه/سایر،
+مهم/معمولی/کم‌اهمیت، لقمه کوچک/ویژه/اضطراری، تمرکز/استراحت
+کوتاه/طولانی، شنبه..جمعه، کلاس/آزمایشگاه/حل تمرین. Compact
+jalaali-js port formats dates; Persian-digit helper; HTML escaper.
+(`tooling/webremote/playground.html` is the throwaway design-preview
+mock — do not ship.)
+
+## 7. Verification regime
+
+Commands (offline-first; `--offline` mandatory): `./gradlew
+:app:testDebugUnitTest :app:assembleDebug --offline` (146 JVM tests),
+`./gradlew :app:assembleRelease --offline` (R8), `./gradlew
+:app:connectedDebugAndroidTest
+-Pandroid.testInstrumentationRunnerArguments.class=….MigrationTest
+--offline` (3 on-device), `python3 tooling/audit_strings.py` (exit 0).
+Install `adb install -r …`, start MainActivity, scan
+`adb logcat -d --pid=$(adb shell pidof -s com.hamdars.app)` for
+`FATAL|AndroidRuntime` (must be 0). UI verification via
+`uiautomator dump` + taps/swipes; webremote matrix via
+`adb forward tcp:51216 tcp:51216` + Bearer curl (never `adb reverse`
+for this port — the server holds the device side itself); AI via
+`/api/parse` or `AI_SELF_TEST`. Device grants (no taps):
+`pm grant … POST_NOTIFICATIONS`,
+`appops set … android:schedule_exact_alarm allow` (exact string —
+`android:exact_alarm` is unknown on-device),
+`dumpsys deviceidle whitelist +…`, `svc power stayon usb`, max
+screen timeout. Keep USB charging; gate heavy work on rising battery.
+Done-criteria per change: unit green + audit 0 + build(s) green +
+install + 0 FATAL + touched surfaces re-verified on device + docs
+(`TEST_REPORT.md` rows) + commit + push `master`.
+
+## 8. Gotcha ledger (fixed — do not regress)
+
+- **B15**: `LOCKED_BOOT_COMPLETED` never fires without
+  `directBootAware`; only `BOOT_COMPLETED`, alarms resume on unlock.
+- **B17 (open)**: AGP 8.2.2 doesn't 16KB-align `.so` inside the APK;
+  needs AGP 8.5+ for 16KB-page devices (benign on 4KB test device).
+- **Migration SQL**: Room validates migrated tables exactly — plain PKs,
+  no CHECK/DEFAULT text, or launch dies.
+- **MediaPipe SIGABRT**: over-budget input kills the process
+  uncatchably — budget floor + prompt fitter are load-bearing.
+- **R8**: `tasks-genai` needs `-dontwarn com.google.auto.value.**`.
+- **Kotlin KDoc**: `/*` inside doc comments nests — never write
+  `/api/*` in KDoc.
+- **Compose `weight`**: no import (resolves from RowScope receiver);
+  `foundation.layout.weight` is internal.
+- **KSP/Hilt**: `isLoadedFor`-style state must include every load
+  parameter (file AND budget) or stale sessions survive.
+- **`adb reverse` vs `forward`**: reverse binds the DEVICE port (fails
+  when the app holds it — WebRemote); forward binds the HOST port.
+- **Merge floor**: rule dueAt beats model dates, always.
+- **Backup-before-destructive**: export `/api/backup` before any
+  connected-test phase (they can uninstall the app).
+
+*End of REBUILD.md — ~146 unit tests, 3 migration tests, 10 router
+tests, audit, and the device matrices in §7 are the executable
+version of this document.*
+
+
+

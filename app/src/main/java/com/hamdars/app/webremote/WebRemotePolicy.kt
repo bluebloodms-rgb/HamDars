@@ -25,12 +25,20 @@ class TokenValidator(private val tokenOf: () -> String?) : AuthValidator {
 
 /**
  * In-memory auth-failure counters (never persisted, never logged).
- * Reset on every server start. Part B adds the 429/lockout counter beside these.
+ * Reset on every server start. 401s (bad/missing Bearer) and 429s
+ * (rate-limit rejections) are counted — and displayed — separately.
  */
 class AuthCounters {
     val unauthorized = AtomicInteger(0)
+    val rateLimited = AtomicInteger(0)
 
     fun failed401(): Int = unauthorized.get()
+    fun failed429(): Int = rateLimited.get()
+
+    fun reset() {
+        unauthorized.set(0)
+        rateLimited.set(0)
+    }
 }
 
 /**

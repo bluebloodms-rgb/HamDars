@@ -402,14 +402,18 @@ replays any tour. All flags in `OnboardingStore` (`commit()`, not
 
 Title `کار با مرورگر رایانه`, intro sentence, `روشن/خاموش` switch.
 When on: red LAN warning card (cleartext traffic, trusted-home-network
-only, sniffable token); `نشانی مرورگر` card (`با کابل: http://localhost:51216`,
+only, sniffable passphrase — «گذرواژه کوتاه + شبکه محلی یعنی فقط شبکه
+خانگی»); `نشانی مرورگر` card (`با کابل: http://localhost:51216`,
 `با وای‌فای: http://<lanIp>:51216`, cable hint `adb forward
-tcp:51216 tcp:51216`); `کلید دسترسی` card (selectable token,
-`کپی/کپی شد`, `خاموش` button, burn-note); `نگه‌داری خودکار` card
-(auto-stop toggle default ON, remaining «خاموشی خودکار تا N دقیقه دیگر»,
-cumulative «تلاش ناموفق: n»); red warning that anyone
-with address+key can view/edit. When off: `خاموش است و هیچ درگاهی باز
-نیست...`.
+tcp:51216 tcp:51216`, session note that every stop/start needs a fresh
+browser login); `گذرواژه` card (masked field + `نمایش/پنهان` toggle,
+`ذخیره گذرواژه`, inline errors, save note that old sessions die);
+`نگه‌داری خودکار` card (auto-stop toggle default ON, remaining
+«خاموشی خودکار تا N دقیقه دیگر», cumulative «تلاش ناموفق: n» +
+«پاسخ قفل موقت: m» + live lockout countdown); red warning that anyone
+with address+passphrase can view/edit. The ON switch refuses without a
+saved passphrase («اول گذرواژه را ذخیره کن، بعد روشن کن.»). When off:
+`خاموش است و هیچ درگاهی باز نیست...`.
 
 ### 4.6 Conventions (hard rules)
 
@@ -544,8 +548,14 @@ GET/POST/PATCH/DELETE (else 405 `این روش پشتیبانی نمی‌شود`
 body → `{}`, malformed JSON → 400 `بدنه‌ی درخواست نامعتبر است`;
 trailing slashes stripped, query parsed. A verified Bearer fires
 `onAuthSuccess` (resets the idle clock — the ONLY activity signal); a
-rejection fires `onAuthDenied(401)`. Public static routes touch neither
-callback. Success →
+rejection fires `onAuthDenied(status)` (401s and 429s counted —
+and displayed — separately). Public static routes touch neither
+callback. **Public login** `POST /api/login {passphrase}` (the only
+`/api` route outside the gate; wrong method → 405, malformed JSON →
+400): success → `{"ok":true,"data":{"token"}}` + `onAuthSuccess`;
+wrong → 401 `گذرواژه درست نیست`; lockout → 429
+`چند لحظه دیگر تلاش کن` + `{"retryAfterSec":60}` in the body.
+Success →
 `{"ok":true,"data":…}`; `WebException(status,fa)` → matching status +
 `{"ok":false,"error":fa}`; anything else → 500 `خطای داخلی`;
 `FileDownload` bypasses the envelope (backup attachment).
@@ -556,15 +566,25 @@ TaskService (create/update/setStatus/delete), ChellehService
 (generate day/week), BackupService (export download), AiAssistant
 (parse + gated refine), WeeklyReportBuilder, PomodoroService static
 actions + `PomodoroState` reads, DAOs for listing/CRUD,
-AppClock/JalaliDate for dates. `WebRemoteController` (singleton):
-per-`start()` 24-byte SecureRandom hex token (memory only, burned on
-stop, rotated on every start — a restart inherently invalidates all
-previously issued tokens), idle auto-stop watchdog (30 minutes, setting
-default ON in Keystore-backed `WebRemoteStore`, never in Room/backups),
-in-memory 401 counter (reset on start, shown as «تلاش ناموفق: n»),
-`StateFlow(running,token,port,lanIp,autoStopEnabled,remainingMs,
-failed401)` (LAN IP = first site-local IPv4 via NetworkInterface, no
-permission), assets from `assets/webremote/`. The watchdog ticks every
+AppClock/JalaliDate for dates. `WebRemoteController` (singleton): user-chosen passphrase (4–32 Unicode
+code points after shared trim-normalize; Persian and Latin allowed; NUL +
+controls rejected) stored as SHA-256(random per-install salt + UTF-8) in
+Keystore-backed `WebRemoteStore` (never Room/backups/logs, timing-safe
+`isEqual` verify); `SessionManager` issues 24-byte SecureRandom hex
+session tokens kept MEMORY ONLY (a (re)start, stop or passphrase change
+clears them — on start no valid token exists until the first successful
+login); global memory-only `LoginRateLimiter` (5 consecutive failed
+logins → 60s lockout; attempts inside a lockout never extend it; reset
+on expiry, success, stop/start and passphrase change; during lockout even
+the right passphrase gets 429 + `Retry-After` semantics via
+`retryAfterSec`); idle auto-stop watchdog (30 minutes, setting
+default ON in the same store), in-memory 401/429 counters (reset on
+start, shown as «تلاش ناموفق: n» + «پاسخ قفل موقت: m» + live
+«قفل موقت: N ثانیه دیگر»),
+`StateFlow(running,port,lanIp,hasPassphrase,autoStopEnabled,remainingMs,
+failed401,failed429,lockoutRemainingSec)` (LAN IP = first site-local
+IPv4 via NetworkInterface, no permission), assets from
+`assets/webremote/`. The watchdog ticks every
 30s on the monotonic clock (deliberate `AppClock` exception, same class
 as Pomodoro B1 — `AppClock` is freezable via `SET_FAKE_NOW`); only
 successful authentication resets it (valid Bearer; 401s, 429s,
@@ -576,8 +596,11 @@ server + FGS stop and one final local notice («کار با مرورگر خام�
 refreshed at most once per minute; «خاموشی خودکار: خاموش» when the
 setting is off) + `خاموش` action (stops server, burns token).
 
-### 6.2 Endpoint catalog (all under Bearer auth)
+### 6.2 Endpoint catalog (all under Bearer auth except public `POST /api/login`)
 
+- `POST /api/login` `{passphrase*}` → `{token}` (400 `بدنه‌ی درخواست نامعتبر است`
+  on malformed JSON; 401 `گذرواژه درست نیست`; 429 + `retryAfterSec` when
+  locked; never needs a Bearer; a success counts as activity)
 - `GET /api/status` → today ISO/Fa/weekday, counts
   (openTasks/courses/habits/growth), pomodoro snapshot.
 - `GET /api/today` → date labels, due/overdue open tasks (+course
@@ -627,15 +650,16 @@ setting is off) + `خاموش` action (stops server, burns token).
 Vazirmatn `@font-face` 400/500/700/800 from `fonts/*.woff2`
 (`font-display:swap`). Night-study aesthetic: ink canvas + grain +
 lamp glow, amber accent, sidebar (mobile: top tabs), staggered card
-entrance, live pomodoro ring, sticky `/` command bar. Auth gate asks
-for `کلید دسترسی` once, stores in `localStorage hamdars-key`,
-validates via `/api/status`; 401/network failures reopen it with
-guidance. Views: امروز (hero, today's tasks, تمرکز ring, برنامه,
+entrance, live pomodoro ring, sticky `/` command bar. Views: امروز (hero, today's tasks, تمرکز ring, برنامه,
 classes, `خودکار بچین`), کارها (filter seg, dialog with validation),
 درس‌ها (N+1 session fetch, dialogs, confirms), عادت‌ها, چله (bite
 chips), تمرکز (task link select), کارنامه (bars), پشتیبان (download).
 Command bar: parse → `این را بسازم؟` card (`با هوش مصنوعی/ساده`,
-`بی‌موعد`) → `بسازش/ویرایش/بی‌خیال`. 5s poll refreshes status +
+`بی‌موعد`) → `بسازش/ویرایش/بی‌خیال`. Auth gate asks for `گذرواژه`
+(masked field) → `POST /api/login` → session token kept in
+`localStorage hamdars-key` and sent as Bearer; any 401 clears the
+stored session and reopens the login form (no retry logic), 429 shows
+«چند لحظه دیگر تلاش کن». 5s poll refreshes status +
 pomo clock. Labels: تکلیف/گزارش کار/آمادگی آزمون/پروژه/سایر،
 مهم/معمولی/کم‌اهمیت، لقمه کوچک/ویژه/اضطراری، تمرکز/استراحت
 کوتاه/طولانی، شنبه..جمعه، کلاس/آزمایشگاه/حل تمرین. Compact
@@ -654,20 +678,26 @@ request downloads every table (tasks, courses, habits, chellehs, AI
 history digests — everything except the API key, which is never in Room).
 
 Mitigations (all enforced, not advisory): server runs only while the
-user explicitly enables it; **auto-stop after 30 minutes without
-successful auth** (default ON, monotonic clock, 401-probes cannot keep
-it alive); **per-start token rotation** (memory-only — every restart is
-a full reset); in-memory **401 counter** surfaced on the settings
-screen; passphrase auth + login rate limiting (Part B); explicit red
-LAN warning («ترافیک مرورگر روی شبکه محلی رمزنگاری نمی‌شود…») on the
-settings screen; `Cache-Control: no-store`, `Connection: close`, 64KB
+user explicitly enables it (and only with a saved passphrase);
+**auto-stop after 30 minutes without successful auth** (default ON,
+monotonic clock, 401-probes cannot keep it alive); **memory-only
+sessions** (every restart/stop/passphrase-change is a full reset —
+there is nothing to remotely clear because nothing persists);
+**login rate limiting** (5 consecutive fails → 60s global lockout, no
+extension, even-correct-gets-429 inside); **per-install random salt +
+SHA-256** (hash outside backups, timing-safe compare, fresh salt per
+change); in-memory **401/429 counters** surfaced on the settings
+screen; explicit red LAN warning («ترافیک مرورگر روی شبکه محلی
+رمزنگاری نمی‌شود…» + «گذرواژه کوتاه + شبکه محلی یعنی فقط شبکه
+خانگی»); `Cache-Control: no-store`, `Connection: close`, 64KB
 header / 2MB body caps.
 
 Residual risks: an attacker already on the LAN inside the exposure
-window gets full read/write until auto-stop or manual stop; a short
-passphrase is brute-forceable on-LAN (Part B: home-network-only
-guidance + lockout). There is deliberately no per-IP accounting — the
-app is single-user and the only legitimate client is the owner.
+window gets full read/write until auto-stop or manual stop; a **short
+passphrase + LAN = home network only** (brute-forceable on-LAN —
+mitigated by lockout + auto-stop + home-only guidance, not eliminated).
+There is deliberately no per-IP accounting — the app is single-user and
+the only legitimate client is the owner.
 
 ## 7. Verification regime
 

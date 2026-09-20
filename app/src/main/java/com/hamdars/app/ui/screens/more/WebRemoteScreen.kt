@@ -1,8 +1,5 @@
 package com.hamdars.app.ui.screens.more
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,7 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -45,18 +44,24 @@ class WebRemoteVm @Inject constructor(
     fun start() = controller.start()
     fun stop() = controller.stop()
     fun setAutoStop(enabled: Boolean) = controller.setAutoStop(enabled)
+
+    /** Null = saved; otherwise a Persian inline error to show. */
+    fun setPassphrase(raw: String): String? = controller.setPassphrase(raw)
 }
 
 /**
- * «کار با مرورگر رایانه»: toggle for the local web server (port 51216).
- * Shows both doors (USB via adb reverse + Wi-Fi) and the per-start access
- * token. All strings are plain Persian — no transliterated tech jargon.
+ * «کار با مرورگر رایانه»: passphrase + toggle for the local web server
+ * (port 51216). Sessions are memory-only: every (re)start needs a fresh
+ * browser login. All strings are plain Persian — no transliterated jargon.
  */
 @Composable
 fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) {
     val st by vm.status.collectAsState()
-    val ctx = LocalContext.current
-    var copied by remember { mutableStateOf(false) }
+    var pass by remember { mutableStateOf("") }
+    var showPass by remember { mutableStateOf(false) }
+    var passError by remember { mutableStateOf<String?>(null) }
+    var passSaved by remember { mutableStateOf(false) }
+    var enableHint by remember { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxSize()
@@ -74,9 +79,70 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(12.dp))
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                SectionTitle("گذرواژه")
+                OutlinedTextField(
+                    value = pass,
+                    onValueChange = {
+                        pass = it
+                        passError = null
+                        passSaved = false
+                    },
+                    label = { Text("گذرواژه (۴ تا ۳۲ نویسه)") },
+                    placeholder = { Text("یک جمله کوتاه که فقط خودت می‌دانی") },
+                    singleLine = true,
+                    isError = passError != null,
+                    supportingText = {
+                        Text(passError ?: "نویسه‌های فارسی و لاتین هر دو درست‌اند")
+                    },
+                    visualTransformation = if (showPass) VisualTransformation.None
+                    else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        TextButton(onClick = { showPass = !showPass }) {
+                            Text(if (showPass) "پنهان" else "نمایش")
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Row {
+                    Button(onClick = {
+                        val err = vm.setPassphrase(pass)
+                        passError = err
+                        passSaved = err == null
+                        if (err == null) pass = ""
+                    }) { Text("ذخیره گذرواژه") }
+                }
+                if (passSaved) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "گذرواژه ذخیره شد. نشست‌های قبلی باطل شدند.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         SwitchRow(label = if (st.running) "روشن است" else "خاموش است", checked = st.running, onChange = {
-            if (it) vm.start() else vm.stop()
+            if (it) {
+                if (!st.hasPassphrase) {
+                    enableHint = true
+                } else {
+                    enableHint = false
+                    vm.start()
+                }
+            } else vm.stop()
         })
+        if (enableHint && !st.running) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "اول گذرواژه را ذخیره کن، بعد روشن کن.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         if (st.running) {
             Spacer(Modifier.height(8.dp))
             Card(Modifier.fillMaxWidth()) {
@@ -85,7 +151,8 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                     Text(
                         "ترافیک مرورگر روی شبکه محلی رمزنگاری نمی‌شود. " +
                             "فقط در شبکه خانگی مطمئن روشن نگه دار؛ " +
-                            "در خوابگاه یا وای‌فای دانشگاه ممکن است نشانی و کلید شنود شود.",
+                            "در خوابگاه یا وای‌فای دانشگاه ممکن است نشانی و گذرواژه شنود شود. " +
+                            "گذرواژه کوتاه + شبکه محلی یعنی فقط شبکه خانگی.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -110,33 +177,17 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    SectionTitle("کلید دسترسی")
-                    SelectionContainer {
-                        Text(
-                            st.token ?: "—",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    Row {
-                        OutlinedButton(onClick = {
-                            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("hamdars", st.token ?: ""))
-                            copied = true
-                        }) { Text(if (copied) "کپی شد" else "کپی") }
-                        Spacer(Modifier.weight(1f))
-                        Button(onClick = { vm.stop() }) { Text("خاموش") }
-                    }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "این کلید را در مرورگر وارد کن. با خاموش کردن، کلید می‌سوزد و دفعه‌ی بعد یکی تازه ساخته می‌شود.",
+                        "ورود مرورگر با همین گذرواژه است. " +
+                            "پس از هر خاموش و روشن باید دوباره وارد شوی.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Row {
+                        Spacer(Modifier.weight(1f))
+                        OutlinedButton(onClick = { vm.stop() }) { Text("خاموش") }
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -164,11 +215,23 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Text(
+                        "پاسخ قفل موقت: ${PersianDigits.num(st.failed429)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (st.lockoutRemainingSec > 0) {
+                        Text(
+                            "قفل موقت: ${PersianDigits.num(st.lockoutRemainingSec.toInt())} ثانیه دیگر",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "تا وقتی روشن است، هر کس این نشانی و کلید را داشته باشد می‌تواند برنامه‌ات را ببیند و تغییر بدهد. " +
+                "تا وقتی روشن است، هر کس این نشانی و گذرواژه را داشته باشد می‌تواند برنامه‌ات را ببیند و تغییر بدهد. " +
                     "کارت که تمام شد، خاموشش کن.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
@@ -176,7 +239,7 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
         } else {
             Spacer(Modifier.height(8.dp))
             Text(
-                "خاموش است و هیچ درگاهی باز نیست. برای شروع، کلید بالا را روشن کن.",
+                "خاموش است و هیچ درگاهی باز نیست. برای شروع، اول گذرواژه بگذار بعد کلید بالا را روشن کن.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

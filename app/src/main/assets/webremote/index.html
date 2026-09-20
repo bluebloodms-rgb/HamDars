@@ -195,9 +195,9 @@
 <body>
 <div id="gate">
   <div class="box-card">
-    <h2>کلید دسترسی</h2>
-    <p>کلیدی که گوشی نشان می‌دهد را اینجا وارد کن.<br>فقط همین یک‌بار لازم است.</p>
-    <input id="gateKey" placeholder="— — —" autocomplete="off" spellcheck="false">
+    <h2>گذرواژه</h2>
+    <p>گذرواژه‌ای که در گوشی ذخیره کردی را اینجا وارد کن.<br>پس از هر خاموش و روشن باید دوباره وارد شوی.</p>
+    <input id="gateKey" type="password" placeholder="گذرواژه" autocomplete="off" spellcheck="false">
     <button class="btn" id="gateGo" style="width:100%">وارد شو</button>
     <div class="err" id="gateErr"></div>
   </div>
@@ -266,7 +266,8 @@ async function api(method, path, body) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch { showGate('به گوشی وصل نشدم. مطمئن شو روشن است و نشانی درست است.'); throw new Error('net'); }
-  if (res.status === 401) { showGate('این کلید درست نیست. از روی گوشی دوباره نگاهش کن.'); throw new Error('auth'); }
+  if (res.status === 401) { localStorage.removeItem('hamdars-key'); showGate('نشست تمام شد یا گذرواژه درست نیست. دوباره وارد شو.'); throw new Error('auth'); }
+  if (res.status === 429) { showGate('چند لحظه دیگر تلاش کن.'); throw new Error('locked'); }
   if (path === '/api/backup') {
     const blob = await res.blob();
     const a = document.createElement('a');
@@ -315,9 +316,23 @@ function showGate(msg) {
 }
 function hideGate() { document.getElementById('gate').classList.remove('show'); markConn(true); }
 document.getElementById('gateGo').onclick = async () => {
-  const v = document.getElementById('gateKey').value.trim();
+  const v = document.getElementById('gateKey').value;
   if (!v) return;
-  localStorage.setItem('hamdars-key', v);
+  document.getElementById('gateErr').textContent = '';
+  let res;
+  try {
+    res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passphrase: v }),
+    });
+  } catch { showGate('به گوشی وصل نشدم. مطمئن شو روشن است و نشانی درست است.'); return; }
+  if (res.status === 429) { showGate('چند لحظه دیگر تلاش کن.'); return; }
+  let j;
+  try { j = await res.json(); } catch { showGate('پاسخ نامعتبر بود.'); return; }
+  if (!j.ok) { showGate(j.error || 'گذرواژه درست نیست.'); return; }
+  localStorage.setItem('hamdars-key', j.data.token);
+  document.getElementById('gateKey').value = '';
   document.getElementById('gateErr').textContent = '';
   try { await GET('/api/status'); hideGate(); boot(); }
   catch { /* gate message already set */ }

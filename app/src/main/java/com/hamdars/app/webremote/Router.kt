@@ -28,6 +28,17 @@ fun interface WebHandler {
     ): Any?
 }
 
+/** Login outcome. Only [Ok] counts as successful authentication (idle reset). */
+sealed interface LoginResult {
+    data class Ok(val token: String) : LoginResult
+    data class Rejected(val status: Int, val fa: String, val retryAfterSec: Long? = null) : LoginResult
+}
+
+/** Passphrase-login handler (Part B). Null = no login endpoint (closed). */
+fun interface LoginHandler {
+    suspend fun login(body: Map<String, Any?>): LoginResult
+}
+
 data class HttpResponse(
     val status: Int,
     val contentType: String,
@@ -41,6 +52,7 @@ class Router(
     private val onAuthDenied: (Int) -> Unit = {},
     private val handler: WebHandler,
     private val static: StaticFiles,
+    private val login: LoginHandler? = null,
     private val gson: Gson = Gson(),
 ) {
     companion object {
@@ -74,6 +86,29 @@ class Router(
 
         if (!path.startsWith("/api/")) return err(404, "چنین نشانی‌ای وجود ندارد")
 
+        // ---- Public login (Part B): the only /api route outside the gate.
+        if (path == "/api/login") {
+            if (method != "POST") return err(405, "این روش پشتیبانی نمی‌شود")
+            val loginHandler = login ?: return err(404, "چنین نشانی‌ای وجود ندارد")
+            val loginBody = parseBody(bodyText)
+                ?: return err(400, "بدنه‌ی درخواست نامعتبر است")
+            return try {
+                when (val r = loginHandler.login(loginBody)) {
+                    is LoginResult.Ok -> {
+                        onAuthSuccess()
+                        ok(mapOf("token" to r.token))
+                    }
+                    is LoginResult.Rejected -> {
+                        onAuthDenied(r.status)
+                        if (r.retryAfterSec != null) errWithRetry(r.status, r.fa, r.retryAfterSec)
+                        else err(r.status, r.fa)
+                    }
+                }
+            } catch (e: Exception) {
+                err(500, "خطای داخلی")
+            }
+        }
+
         // ---- Bearer gate (timing-safe; see AuthValidator).
         if (!auth.verify(headers["authorization"])) {
             onAuthDenied(401)
@@ -84,18 +119,8 @@ class Router(
         if (method != "GET" && method != "POST" && method != "PATCH" && method != "DELETE") {
             return err(405, "این روش پشتیبانی نمی‌شود")
         }
-        val body: Map<String, Any?> = if (bodyText.isBlank()) {
-            emptyMap()
-        } else {
-            try {
-                gson.fromJson<Map<String, Any?>>(
-                    bodyText,
-                    object : TypeToken<Map<String, Any?>>() {}.type,
-                ) ?: emptyMap()
-            } catch (e: Exception) {
-                return err(400, "بدنه‌ی درخواست نامعتبر است")
-            }
-        }
+        val body: Map<String, Any?> =
+            parseBody(bodyText) ?: return err(400, "بدنه‌ی درخواست نامعتبر است")
         return try {
             val segments = path.removePrefix("/api/").split("/").filter { it.isNotEmpty() }
             val data = handler.handle(method, segments, query, body)
@@ -122,6 +147,27 @@ class Router(
             status, "application/json; charset=utf-8",
             gson.toJson(mapOf("ok" to false, "error" to fa)).toByteArray(),
         )
+
+    private fun errWithRetry(status: Int, fa: String, retryAfterSec: Long): HttpResponse =
+        HttpResponse(
+            status, "application/json; charset=utf-8",
+            gson.toJson(
+                mapOf("ok" to false, "error" to fa, "retryAfterSec" to retryAfterSec),
+            ).toByteArray(),
+        )
+
+    /** Null = malformed JSON body. Blank bodies decode to `{}`. */
+    private fun parseBody(bodyText: String): Map<String, Any?>? {
+        if (bodyText.isBlank()) return emptyMap()
+        return try {
+            gson.fromJson<Map<String, Any?>>(
+                bodyText,
+                object : TypeToken<Map<String, Any?>>() {}.type,
+            ) ?: emptyMap()
+        } catch (e: Exception) {
+            null
+        }
+    }
 
     private fun parseQuery(q: String): Map<String, String> {
         if (q.isBlank()) return emptyMap()

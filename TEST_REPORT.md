@@ -613,3 +613,22 @@ untouched. `REBUILD.md §2.3` still describes schema v4/17 tables while code is
 v5 (pre-existing staleness, out of scope for this task; §3.6 contract + §6/§7
 counts updated here). No manual rotate endpoint ever existed (TEST_REPORT W7
 meant restart rotation) — Part B sessions clear on start/stop/change instead.
+
+## Vocabulary V1 — core (SM-2, entities, migration, backup, service; no UI)
+
+JVM-verified 2026-09-20 (`:app:testDebugUnitTest --offline --rerun-tasks`:
+**227/227, 0 failures** — 197 baseline + 30 new; `audit_strings.py` 0;
+AppClock grep 0; `:app:assembleDebug --offline` green). No device was
+attached, so the on-device rows below are PENDING (MigrationTest 5/5,
+VocabBackupTest, 10k perf, install + 0 FATAL) and must run with
+`tooling/pretest_backup.sh` before this phase is called done.
+
+| # | Result |
+|---|---|
+| V1.1 | `Sm2SchedulerTest` 9/9 — goldens [G,G,G]→1,6,15 · [G,G,E]→1,6,20 · [G,A,G]→1,(lapse),1 · cap 365 · ease floor 1.3 · leech on 8th lapse · Hard ×1.2 · Easy rep1→3 |
+| V1.2 | `SrsQueueTest` 8/8 — due-first oldest-first, new-cap, review-cap, cap-hit→empty, suspended excluded, Again determinism, future-due excluded; 10k JVM build 30.8ms (device <50ms assertion lives in `VocabQueuePerfTest`) |
+| V1.3 | `BulkParserTest` 9/9 — 6 delimiters (`,` `=` TAB `;` `:` spaced `-`), first-occurrence split, word-hyphen never splits, invalid lines numbered, valid still parsed |
+| V1.4 | `BidiTest` 4/4 — Persian RTL, English/digits/empty LTR, first-strong-char wins |
+| V1.5 | Schema v6: `vocab_decks/cards/review_logs` + `settings.vocabReminderTime` (21:30); `MIGRATION_5_6` SQL written to match generated `6.json` exactly (Room emits NO DEFAULTs for Kotlin-only defaults — spec's inline DEFAULTs dropped per the locked Room rule); `MigrationTest.migrate5To6` written (validate=true, probe rows, DEFAULT-1290 check) — PENDING DEVICE |
+| V1.6 | Backup v6: 3 new keys, preview counts, FK sanity cards→decks/logs→cards, v5 files import with empty vocab; `VocabBackupTest` (roundtrip + v5 import) written — PENDING DEVICE |
+| V1.7 | `VocabService` compiles (only-writer seam: addCard/addCards/grade+log tx/queue/suspend/unsuspend/edit/delete/finishSession/habit-chip/ensureReviewBlock) — behavior verified on device in V3 flows |

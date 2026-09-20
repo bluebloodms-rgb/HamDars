@@ -22,7 +22,7 @@ enum class PlanSource { AUTO, MANUAL }
 enum class PlanStatus { PLANNED, DONE, SKIPPED }
 
 /** How study minutes were logged. */
-enum class StudySource { POMODORO, MANUAL }
+enum class StudySource { POMODORO, MANUAL, VOCAB }
 
 /** Metric kind of a growth habit (§17.1). */
 enum class ChellehMetric { TIME, QUANTITY }

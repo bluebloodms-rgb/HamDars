@@ -25,6 +25,8 @@ data class BackupSummary(
     val chellehs: Int,
     val dailyBites: Int,
     val aiSuggestions: Int = 0,
+    val vocabDecks: Int = 0,
+    val vocabCards: Int = 0,
 )
 
 /**
@@ -41,7 +43,7 @@ class BackupService @Inject constructor(
     private val safety: SafetyBackupStore,
 ) {
     companion object {
-        const val BACKUP_VERSION = 5
+        const val BACKUP_VERSION = 6
         const val LEGACY_VERSION = 1
     }
 
@@ -69,6 +71,9 @@ class BackupService @Inject constructor(
         root.add("ai_local_model", gson.toJsonTree(db.aiDao().localModel() ?: com.hamdars.app.ai.data.AiLocalModel()))
         root.add("ai_history", gson.toJsonTree(db.aiDao().recentHistory(100)))
         root.add("ai_suggestions", gson.toJsonTree(db.aiDao().allSuggestions()))
+        root.add("vocab_decks", gson.toJsonTree(db.vocabDao().allDecksForBackup()))
+        root.add("vocab_cards", gson.toJsonTree(db.vocabDao().allCards()))
+        root.add("vocab_review_logs", gson.toJsonTree(db.vocabDao().allLogs()))
         return gson.toJson(root)
     }
 
@@ -92,6 +97,8 @@ class BackupService @Inject constructor(
             chellehs = count("chellehs"),
             dailyBites = count("daily_bites"),
             aiSuggestions = count("ai_suggestions"),
+            vocabDecks = count("vocab_decks"),
+            vocabCards = count("vocab_cards"),
         )
     }
 
@@ -152,6 +159,10 @@ class BackupService @Inject constructor(
         }
         val aiHistory = parseList<com.hamdars.app.ai.data.AiHistoryRow>(root, "ai_history")
         val aiSuggestions = parseList<com.hamdars.app.ai.data.AiSuggestionRow>(root, "ai_suggestions")
+        // Vocab tables (v6): v5 backups have no vocab section — empty lists.
+        val vocabDecks = parseList<com.hamdars.app.data.db.VocabDeck>(root, "vocab_decks")
+        val vocabCards = parseList<com.hamdars.app.data.db.VocabCard>(root, "vocab_cards")
+        val vocabLogs = parseList<com.hamdars.app.data.db.VocabReviewLog>(root, "vocab_review_logs")
         val settings: Settings? = try {
             root.get("settings")?.takeIf { !it.isJsonNull }?.let {
                 gson.fromJson(it, Settings::class.java)
@@ -179,6 +190,19 @@ class BackupService @Inject constructor(
                 throw IllegalArgumentException("لقمه بدون عادت یا چله معتبر در فایل وجود دارد")
             }
         }
+        // FK sanity (v6): every card → deck, every review log → card.
+        val deckIds = vocabDecks.map { it.id }.toSet()
+        vocabCards.forEach {
+            if (it.deckId !in deckIds) {
+                throw IllegalArgumentException("کارت بدون دسته معتبر در فایل وجود دارد")
+            }
+        }
+        val vocabCardIds = vocabCards.map { it.id }.toSet()
+        vocabLogs.forEach {
+            if (it.cardId !in vocabCardIds) {
+                throw IllegalArgumentException("مرور بدون کارت معتبر در فایل وجود دارد")
+            }
+        }
         return ParsedBackup(
             courses = courses,
             sessions = sessions,
@@ -197,6 +221,9 @@ class BackupService @Inject constructor(
             aiHistory = aiHistory,
             aiSuggestions = aiSuggestions,
             settings = settings,
+            vocabDecks = vocabDecks,
+            vocabCards = vocabCards,
+            vocabLogs = vocabLogs,
         )
     }
 
@@ -219,6 +246,9 @@ class BackupService @Inject constructor(
         val aiHistory = p.aiHistory
         val aiSuggestions = p.aiSuggestions
         val settings = p.settings
+        val vocabDecks = p.vocabDecks
+        val vocabCards = p.vocabCards
+        val vocabLogs = p.vocabLogs
         db.withTransaction {
             db.courseDao().clearAll()
             db.sessionDao().clearAll()
@@ -228,6 +258,9 @@ class BackupService @Inject constructor(
             db.planDao().clearAll()
             db.studyLogDao().clearAll()
             db.chellehDao().clearGrowthHabits() // cascades to chellehs + bites
+            db.vocabDao().clearLogs()
+            db.vocabDao().clearCards()
+            db.vocabDao().clearDecks()
             courses.forEach {
                 // v4 backups lack the study-plan attributes (Gson leaves 0):
                 // normalize to defaults instead of importing 0s.
@@ -259,6 +292,10 @@ class BackupService @Inject constructor(
             db.aiDao().upsertLocalModel(aiLocal ?: com.hamdars.app.ai.data.AiLocalModel())
             aiHistory.forEach { db.aiDao().insertHistory(it) }
             aiSuggestions.forEach { db.aiDao().insertSuggestion(it) }
+            // Vocab tables: restored from v6 backups, empty for v1–v5.
+            vocabDecks.forEach { db.vocabDao().insertDeck(it) }
+            vocabCards.forEach { db.vocabDao().insertCard(it) }
+            vocabLogs.forEach { db.vocabDao().insertLog(it) }
         }
         // Rebuild all alarms to match the restored data (§7).
         scheduler.scheduleAll()

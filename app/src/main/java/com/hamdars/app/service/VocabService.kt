@@ -1,0 +1,288 @@
+package com.hamdars.app.service
+
+import androidx.room.Transaction
+import com.hamdars.app.core.model.ChellehMetric
+import com.hamdars.app.core.model.FixedKind
+import com.hamdars.app.core.model.StudySource
+import com.hamdars.app.core.srs.BulkParser
+import com.hamdars.app.core.srs.Rating
+import com.hamdars.app.core.srs.Sm2Scheduler
+import com.hamdars.app.core.srs.SrsQueue
+import com.hamdars.app.core.srs.SrsState
+import com.hamdars.app.core.time.AppClock
+import com.hamdars.app.data.db.ChellehDao
+import com.hamdars.app.data.db.FixedBlock
+import com.hamdars.app.data.db.FixedBlockDao
+import com.hamdars.app.data.db.GrowthHabit
+import com.hamdars.app.data.db.HabitCheck
+import com.hamdars.app.data.db.HabitDao
+import com.hamdars.app.data.db.StudyLog
+import com.hamdars.app.data.db.StudyLogDao
+import com.hamdars.app.data.db.VocabCard
+import com.hamdars.app.data.db.VocabDao
+import com.hamdars.app.data.db.VocabDeck
+import com.hamdars.app.data.db.VocabReviewLog
+import java.time.LocalDate
+import java.time.ZoneId
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Single writer for the vocabulary module (same contract as
+ * `TaskService.createTask`): all card creation — single, bulk, CSV import —
+ * funnels through [addCard]/[addCards]. All functions are suspend-only
+ * (Room suspend DAOs do the I/O); callers use `viewModelScope` / IO receivers.
+ */
+@Singleton
+class VocabService @Inject constructor(
+    private val dao: VocabDao,
+    private val habitDao: HabitDao,
+    private val chellehDao: ChellehDao,
+    private val studyLogDao: StudyLogDao,
+    private val fixedBlockDao: FixedBlockDao,
+    private val clock: AppClock,
+) {
+    companion object {
+        const val REVIEW_BLOCK_NAME = "مرور لغت"
+        const val REVIEW_BLOCK_START = 21 * 60
+        const val REVIEW_BLOCK_END = 21 * 60 + 15
+        const val REVIEW_BLOCK_MASK = 0b1111111
+    }
+
+    // ------------------------------------------------------------ time (AppClock) --
+
+    /** Epoch millis derived from AppClock (fake-clock safe, scheduler millisAt pattern). */
+    private fun nowMillis(): Long =
+        clock.now().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    private fun todayEpochDay(): Long = clock.today().toEpochDay()
+
+    private fun dayStartMillis(): Long =
+        clock.today().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    // ---------------------------------------------------------------- decks --
+
+    suspend fun createDeck(
+        name: String,
+        courseId: Long? = null,
+        habitId: Long? = null,
+        dailyNewLimit: Int = 10,
+        dailyReviewLimit: Int = 200,
+    ): Long {
+        require(name.isNotBlank()) { "نام دسته نمی‌تونه خالی باشه" }
+        require(dailyNewLimit > 0) { "سقف کارت جدید باید بیشتر از صفر باشه" }
+        require(dailyReviewLimit > 0) { "سقف مرور باید بیشتر از صفر باشه" }
+        return dao.insertDeck(
+            VocabDeck(
+                name = name.trim(), courseId = courseId, habitId = habitId,
+                dailyNewLimit = dailyNewLimit, dailyReviewLimit = dailyReviewLimit,
+                createdAt = nowMillis(),
+            ),
+        )
+    }
+
+    suspend fun updateDeck(deck: VocabDeck) {
+        require(deck.name.isNotBlank()) { "نام دسته نمی‌تونه خالی باشه" }
+        dao.updateDeck(deck)
+    }
+
+    /** Deleting a deck cascades to its cards + review logs (FK). */
+    suspend fun deleteDeck(id: Long) = dao.deleteDeck(id)
+
+    // ---------------------------------------------------------------- cards --
+
+    /** THE card-creation hook: every card in the app is born here. */
+    suspend fun addCard(deckId: Long, front: String, back: String, example: String?): Long {
+        require(front.isNotBlank()) { "روی کارت نمی‌تونه خالی باشه" }
+        require(back.isNotBlank()) { "پشت کارت نمی‌تونه خالی باشه" }
+        require(dao.deckById(deckId) != null) { "دسته پیدا نشد" }
+        return dao.insertCard(
+            VocabCard(
+                deckId = deckId, front = front.trim(), back = back.trim(),
+                example = example?.trim()?.takeIf { it.isNotBlank() },
+                createdAt = nowMillis(),
+            ),
+        )
+    }
+
+    /** Bulk insert in one statement; returns ids in input order. */
+    suspend fun addCards(deckId: Long, lines: List<BulkParser.ParsedLine>): List<Long> {
+        require(dao.deckById(deckId) != null) { "دسته پیدا نشد" }
+        if (lines.isEmpty()) return emptyList()
+        val now = nowMillis()
+        lines.forEach {
+            require(it.front.isNotBlank()) { "روی کارت نمی‌تونه خالی باشه" }
+            require(it.back.isNotBlank()) { "پشت کارت نمی‌تونه خالی باشه" }
+        }
+        return dao.insertCards(
+            lines.map {
+                VocabCard(
+                    deckId = deckId, front = it.front.trim(), back = it.back.trim(),
+                    createdAt = now,
+                )
+            },
+        )
+    }
+
+    /** Edit texts only — SRS state (ease/interval/reps/lapses/due) is preserved. */
+    suspend fun updateCardTexts(cardId: Long, front: String, back: String, example: String?) {
+        val card = dao.cardById(cardId) ?: throw IllegalArgumentException("کارت پیدا نشد")
+        require(front.isNotBlank()) { "روی کارت نمی‌تونه خالی باشه" }
+        require(back.isNotBlank()) { "پشت کارت نمی‌تونه خالی باشه" }
+        dao.updateCard(
+            card.copy(
+                front = front.trim(), back = back.trim(),
+                example = example?.trim()?.takeIf { it.isNotBlank() },
+            ),
+        )
+    }
+
+    /** Suspend excludes from the queue; unsuspend re-queues for today. */
+    suspend fun setSuspended(cardId: Long, suspended: Boolean) {
+        val card = dao.cardById(cardId) ?: throw IllegalArgumentException("کارت پیدا نشد")
+        dao.updateCard(
+            if (suspended) card.copy(suspended = true)
+            else card.copy(suspended = false, dueEpochDay = todayEpochDay()),
+        )
+    }
+
+    suspend fun deleteCard(id: Long) = dao.deleteCard(id)
+
+    // ---------------------------------------------------------------- queue --
+
+    /** One deck's session queue, caps applied (pure SrsQueue under the hood). */
+    suspend fun queueFor(deckId: Long): List<VocabCard> {
+        val deck = dao.deckById(deckId) ?: return emptyList()
+        val today = todayEpochDay()
+        val dayStart = dayStartMillis()
+        val due = dao.dueCards(deckId, today)
+        val fresh = dao.newCards(deckId)
+        val spec = SrsQueue.QueueSpec(
+            dailyNewLimit = deck.dailyNewLimit,
+            dailyReviewLimit = deck.dailyReviewLimit,
+            newAnsweredToday = dao.newAnsweredToday(deckId, dayStart),
+            reviewAnsweredToday = dao.logsSince(deckId, dayStart).size,
+        )
+        val byId = (due + fresh).associateBy { it.id }
+        return SrsQueue.build(
+            cards = byId.values.map { SrsQueue.QueueCard(it.id, it.dueEpochDay, it.createdAt, it.suspended) },
+            spec = spec,
+            todayEpochDay = today,
+        ).mapNotNull { byId[it.id] }
+    }
+
+    /** Decks with a non-empty queue, for the Today card + picker. */
+    suspend fun decksWithQueue(): List<DeckQueue> {
+        return dao.allDecks().mapNotNull { deck ->
+            val q = queueFor(deck.id)
+            if (q.isEmpty()) null
+            else DeckQueue(
+                deck = deck,
+                dueCount = q.count { it.dueEpochDay != null },
+                newCount = q.count { it.dueEpochDay == null },
+            )
+        }
+    }
+
+    data class DeckQueue(val deck: VocabDeck, val dueCount: Int, val newCount: Int)
+
+    // --------------------------------------------------------------- grading --
+
+    sealed interface GradeOutcome {
+        data class Graded(val card: VocabCard, val leech: Boolean) : GradeOutcome
+        /** Daily review cap reached — end the session, nothing graded. */
+        data object Capped : GradeOutcome
+    }
+
+    /** Grade one card: scheduler state + review log in a single transaction. */
+    suspend fun grade(cardId: Long, rating: Rating): GradeOutcome {
+        val card = dao.cardById(cardId) ?: throw IllegalArgumentException("کارت پیدا نشد")
+        val deck = dao.deckById(card.deckId) ?: throw IllegalArgumentException("دسته پیدا نشد")
+        val dayStart = dayStartMillis()
+        if (dao.logsSince(deck.id, dayStart).size >= deck.dailyReviewLimit) {
+            return GradeOutcome.Capped
+        }
+        val today = todayEpochDay()
+        val now = nowMillis()
+        val prev = card.intervalDays
+        val next = Sm2Scheduler.grade(
+            SrsState(ease = card.ease, intervalDays = card.intervalDays, reps = card.reps, lapses = card.lapses),
+            rating, today,
+        )
+        val updated = card.copy(
+            ease = next.ease, intervalDays = next.intervalDays,
+            reps = next.reps, lapses = next.lapses,
+            dueEpochDay = today + next.intervalDays, lastReviewedAt = now,
+        )
+        dao.grade(
+            updated,
+            VocabReviewLog(
+                cardId = card.id, rating = rating.q, reviewedAt = now,
+                prevIntervalDays = prev, newIntervalDays = next.intervalDays,
+            ),
+        )
+        return GradeOutcome.Graded(updated, Sm2Scheduler.isLeech(next))
+    }
+
+    // ---------------------------------------------------------- session end --
+
+    /** Payload for the session-end screen: StudyLog is written here, chips are one-tap (never auto). */
+    data class SessionEnd(
+        val minutes: Int,
+        val habitChip: HabitChip?,
+        val cardsChips: List<CardsChip>,
+    )
+
+    data class HabitChip(val habitId: Long, val habitName: String, val alreadyChecked: Boolean)
+
+    data class CardsChip(val growthHabit: GrowthHabit, val reviewedCount: Int)
+
+    suspend fun finishSession(deckId: Long, elapsedMin: Long, reviewedCount: Int): SessionEnd {
+        val deck = dao.deckById(deckId) ?: throw IllegalArgumentException("دسته پیدا نشد")
+        val today = clock.today()
+        val minutes = elapsedMin.coerceAtLeast(1).toInt()
+        studyLogDao.insert(
+            StudyLog(
+                date = today.toString(), courseId = deck.courseId, taskId = null,
+                minutes = minutes, source = com.hamdars.app.core.model.StudySource.VOCAB.name,
+            ),
+        )
+        val habitChip = deck.habitId?.let { hid ->
+            val habit = habitDao.all().firstOrNull { it.id == hid }
+            habit?.let {
+                HabitChip(hid, it.name, habitDao.check(hid, today.toString()) != null)
+            }
+        }
+        val cardsChips = chellehDao.activeHabits()
+            .filter { it.metric == ChellehMetric.QUANTITY.name && it.unit == "cards" }
+            .map { CardsChip(it, reviewedCount) }
+        return SessionEnd(minutes, habitChip, cardsChips)
+    }
+
+    /** One-tap habit check-in for today; idempotent. Returns a Persian error or null. */
+    suspend fun logHabitToday(habitId: Long): String? {
+        val today = clock.today().toString()
+        if (habitDao.all().none { it.id == habitId }) return "عادت پیدا نشد"
+        if (habitDao.check(habitId, today) == null) {
+            habitDao.insertCheck(HabitCheck(habitId = habitId, date = today))
+        }
+        return null
+    }
+
+    // ------------------------------------------------------ review FixedBlock --
+
+    /** One-tap 15-min daily review block (manual, editable afterwards). Idempotent by name. */
+    suspend fun ensureReviewBlock(): Long {
+        fixedBlockDao.all().firstOrNull { it.name == REVIEW_BLOCK_NAME }?.let { return it.id }
+        return fixedBlockDao.insert(
+            FixedBlock(
+                name = REVIEW_BLOCK_NAME, dayMask = REVIEW_BLOCK_MASK,
+                startMinute = REVIEW_BLOCK_START, endMinute = REVIEW_BLOCK_END,
+                kind = FixedKind.OTHER.name,
+            ),
+        )
+    }
+
+    /** LocalDate for callers that need calendar math (Jalali display, forecasts). */
+    fun today(): LocalDate = clock.today()
+}

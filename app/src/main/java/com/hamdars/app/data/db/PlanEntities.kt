@@ -155,4 +155,6 @@ data class Settings(
     /** §17.4g — Chelleh growth-habit settings. */
     val chellehGraceEnabled: Boolean = true,   // R5: grace-window backfill until 12:00
     val chellehNudgeTime: Int = 21 * 60,       // evening nudge (default 21:00), minutes from midnight
+    /** Vocab module: nightly review reminder (default 21:30), minutes from midnight. */
+    val vocabReminderTime: Int = 21 * 60 + 30,
 )

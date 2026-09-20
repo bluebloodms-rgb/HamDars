@@ -9,9 +9,10 @@ import com.hamdars.app.ai.data.AiLocalModel
 import com.hamdars.app.ai.data.AiSuggestionRow
 
 /**
- * HamDars local database — schema version 4.
+ * HamDars local database — schema version 6 (v6 adds the vocab module).
  * All dates/times are stored as ISO strings ("yyyy-MM-dd", "yyyy-MM-ddTHH:mm")
  * or minutes-from-midnight ints to keep the data layer UI- and locale-agnostic.
+ * Vocab SRS day math uses epoch days / epoch millis (AppClock-derived).
  */
 @Database(
     entities = [
@@ -32,8 +33,11 @@ import com.hamdars.app.ai.data.AiSuggestionRow
         AiLocalModel::class,
         AiHistoryRow::class,
         AiSuggestionRow::class,
+        VocabDeck::class,
+        VocabCard::class,
+        VocabReviewLog::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class HamdarsDatabase : RoomDatabase() {
@@ -47,6 +51,7 @@ abstract class HamdarsDatabase : RoomDatabase() {
     abstract fun settingsDao(): SettingsDao
     abstract fun chellehDao(): ChellehDao
     abstract fun aiDao(): com.hamdars.app.ai.data.AiDao
+    abstract fun vocabDao(): VocabDao
 
     companion object {
         const val NAME = "hamdars.db"

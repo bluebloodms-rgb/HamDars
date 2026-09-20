@@ -101,6 +101,45 @@ class MigrationTest {
         db.close()
     }
 
+    @Test
+    fun migrate5To6_addsVocabTables() {
+        var db = helper.createDatabase(TEST_DB, 5)
+        db.execSQL(
+            "INSERT INTO courses (name, professor, color, credits, notes) " +
+                "VALUES ('مدار', 'x', '#fff', 3, NULL)",
+        )
+        db.close()
+        db = helper.runMigrationsAndValidate(TEST_DB, 6, true, MIGRATION_5_6)
+        // Vocab tables are usable with the exact migrated shape.
+        db.execSQL(
+            "INSERT INTO vocab_decks (name, courseId, habitId, dailyNewLimit, dailyReviewLimit, createdAt) " +
+                "VALUES ('انگلیسی', NULL, NULL, 10, 200, 0)",
+        )
+        db.execSQL(
+            "INSERT INTO vocab_cards (deckId, front, back, example, ease, intervalDays, reps, lapses, " +
+                "dueEpochDay, lastReviewedAt, suspended, createdAt) " +
+                "VALUES (1, 'apple', 'سیب', NULL, 2.5, 0, 0, 0, NULL, NULL, 0, 0)",
+        )
+        db.execSQL(
+            "INSERT INTO vocab_review_logs (cardId, rating, reviewedAt, prevIntervalDays, newIntervalDays) " +
+                "VALUES (1, 4, 0, 0, 1)",
+        )
+        val c = db.query("SELECT front FROM vocab_cards WHERE deckId = 1")
+        assertTrue(c.moveToFirst())
+        assertEquals("apple", c.getString(0))
+        c.close()
+        // Nightly reminder default rides the settings ALTER (21:30 = 1290).
+        val m = db.query("SELECT sql FROM sqlite_master WHERE name = 'settings'")
+        assertTrue(m.moveToFirst())
+        assertTrue(m.getString(0).contains("DEFAULT 1290"))
+        m.close()
+        val courses = db.query("SELECT name FROM courses")
+        assertTrue(courses.moveToFirst())
+        assertEquals("مدار", courses.getString(0))
+        courses.close()
+        db.close()
+    }
+
     companion object {
         private const val TEST_DB = "migration-test"
     }

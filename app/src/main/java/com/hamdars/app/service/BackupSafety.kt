@@ -18,6 +18,9 @@ import com.hamdars.app.data.db.Session
 import com.hamdars.app.data.db.Settings
 import com.hamdars.app.data.db.StudyLog
 import com.hamdars.app.data.db.Task
+import com.hamdars.app.data.db.VocabCard
+import com.hamdars.app.data.db.VocabDeck
+import com.hamdars.app.data.db.VocabReviewLog
 import java.io.File
 
 /**
@@ -67,6 +70,10 @@ data class ParsedBackup(
     val aiHistory: List<AiHistoryRow> = emptyList(),
     val aiSuggestions: List<AiSuggestionRow> = emptyList(),
     val settings: Settings? = null,
+    /** Vocab module (v6): absent in v5 backups → empty lists. */
+    val vocabDecks: List<VocabDeck> = emptyList(),
+    val vocabCards: List<VocabCard> = emptyList(),
+    val vocabLogs: List<VocabReviewLog> = emptyList(),
 )
 
 /**

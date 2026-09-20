@@ -2,7 +2,6 @@ package com.hamdars.app.webremote
 
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import java.security.MessageDigest
 
 /**
  * Local web-remote HTTP router (port 51216). Pure Kotlin — no Android
@@ -37,7 +36,9 @@ data class HttpResponse(
 )
 
 class Router(
-    private val tokenOf: () -> String?,
+    private val auth: AuthValidator,
+    private val onAuthSuccess: () -> Unit = {},
+    private val onAuthDenied: (Int) -> Unit = {},
     private val handler: WebHandler,
     private val static: StaticFiles,
     private val gson: Gson = Gson(),
@@ -73,12 +74,12 @@ class Router(
 
         if (!path.startsWith("/api/")) return err(404, "چنین نشانی‌ای وجود ندارد")
 
-        // ---- Token gate.
-        val token = tokenOf()
-        val given = headers["authorization"]?.removePrefix("Bearer ")?.trim().orEmpty()
-        val authed = token != null &&
-            MessageDigest.isEqual(given.toByteArray(), token.toByteArray())
-        if (!authed) return err(401, "کلید دسترسی درست نیست")
+        // ---- Bearer gate (timing-safe; see AuthValidator).
+        if (!auth.verify(headers["authorization"])) {
+            onAuthDenied(401)
+            return err(401, "کلید دسترسی درست نیست")
+        }
+        onAuthSuccess()
 
         if (method != "GET" && method != "POST" && method != "PATCH" && method != "DELETE") {
             return err(405, "این روش پشتیبانی نمی‌شود")

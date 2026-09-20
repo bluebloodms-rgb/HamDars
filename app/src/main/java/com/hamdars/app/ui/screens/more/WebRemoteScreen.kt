@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import com.hamdars.app.core.format.PersianDigits
 import com.hamdars.app.webremote.WebRemoteController
 import com.hamdars.app.webremote.WebServer
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -43,6 +44,7 @@ class WebRemoteVm @Inject constructor(
     val status = controller.status
     fun start() = controller.start()
     fun stop() = controller.stop()
+    fun setAutoStop(enabled: Boolean) = controller.setAutoStop(enabled)
 }
 
 /**
@@ -76,6 +78,19 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
             if (it) vm.start() else vm.stop()
         })
         if (st.running) {
+            Spacer(Modifier.height(8.dp))
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    SectionTitle("هشدار امنیتی")
+                    Text(
+                        "ترافیک مرورگر روی شبکه محلی رمزنگاری نمی‌شود. " +
+                            "فقط در شبکه خانگی مطمئن روشن نگه دار؛ " +
+                            "در خوابگاه یا وای‌فای دانشگاه ممکن است نشانی و کلید شنود شود.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
@@ -119,6 +134,33 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "این کلید را در مرورگر وارد کن. با خاموش کردن، کلید می‌سوزد و دفعه‌ی بعد یکی تازه ساخته می‌شود.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    SectionTitle("نگه‌داری خودکار")
+                    SwitchRow(
+                        label = "خاموشی خودکار پس از ۳۰ دقیقه بدون فعالیت",
+                        checked = st.autoStopEnabled,
+                        onChange = { vm.setAutoStop(it) },
+                    )
+                    Text(
+                        if (st.autoStopEnabled) {
+                            val minutes = ((st.remainingMs ?: 30L * 60 * 1000) / 60_000L).toInt()
+                            "خاموشی خودکار تا ${PersianDigits.num(minutes)} دقیقه دیگر"
+                        } else {
+                            "خاموشی خودکار خاموش است"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "تلاش ناموفق: ${PersianDigits.num(st.failed401)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

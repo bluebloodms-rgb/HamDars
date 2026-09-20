@@ -15,8 +15,12 @@ class RouterTest {
         handler: WebHandler = WebHandler { method, segments, query, body ->
             mapOf("method" to method, "segments" to segments, "query" to query, "body" to body)
         },
+        onAuthSuccess: () -> Unit = {},
+        onAuthDenied: (Int) -> Unit = {},
     ) = Router(
-        tokenOf = { token },
+        auth = TokenValidator { token },
+        onAuthSuccess = onAuthSuccess,
+        onAuthDenied = onAuthDenied,
         handler = handler,
         static = object : StaticFiles {
             override fun indexHtml(): ByteArray? = "<html>hi</html>".toByteArray()
@@ -109,5 +113,43 @@ class RouterTest {
         assertEquals(200, r.status)
         assertEquals("b.json", r.fileName)
         assertEquals("{}", r.bytes.toString(Charsets.UTF_8))
+    }
+
+    @Test fun `authed call fires success callback only`() = runTest {
+        var success = 0
+        var denied: Int? = null
+        val r = router(
+            onAuthSuccess = { success++ },
+            onAuthDenied = { denied = it },
+        ).route("GET", "/api/status", mapOf("authorization" to "Bearer tok123"), "")
+        assertEquals(200, r.status)
+        assertEquals(1, success)
+        assertEquals(null, denied)
+    }
+
+    @Test fun `denied call fires 401 callback only`() = runTest {
+        var success = 0
+        var denied: Int? = null
+        val r = router(
+            onAuthSuccess = { success++ },
+            onAuthDenied = { denied = it },
+        ).route("GET", "/api/status", mapOf("authorization" to "Bearer nope"), "")
+        assertEquals(401, r.status)
+        assertEquals(0, success)
+        assertEquals(401, denied)
+    }
+
+    @Test fun `public static routes touch neither callback`() = runTest {
+        var success = 0
+        var denied: Int? = null
+        val r = router(
+            token = null,
+            onAuthSuccess = { success++ },
+            onAuthDenied = { denied = it },
+        )
+        assertEquals(200, r.route("GET", "/", emptyMap(), "").status)
+        assertEquals(200, r.route("GET", "/fonts/Vazirmatn-Regular.woff2", emptyMap(), "").status)
+        assertEquals(0, success)
+        assertEquals(null, denied)
     }
 }

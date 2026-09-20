@@ -401,10 +401,13 @@ replays any tour. All flags in `OnboardingStore` (`commit()`, not
 ### 4.5 WebRemote screen (`ui/screens/more/WebRemoteScreen.kt`)
 
 Title `کار با مرورگر رایانه`, intro sentence, `روشن/خاموش` switch.
-When on: `نشانی مرورگر` card (`با کابل: http://localhost:51216`,
+When on: red LAN warning card (cleartext traffic, trusted-home-network
+only, sniffable token); `نشانی مرورگر` card (`با کابل: http://localhost:51216`,
 `با وای‌فای: http://<lanIp>:51216`, cable hint `adb forward
 tcp:51216 tcp:51216`); `کلید دسترسی` card (selectable token,
-`کپی/کپی شد`, `خاموش` button, burn-note); red warning that anyone
+`کپی/کپی شد`, `خاموش` button, burn-note); `نگه‌داری خودکار` card
+(auto-stop toggle default ON, remaining «خاموشی خودکار تا N دقیقه دیگر»,
+cumulative «تلاش ناموفق: n»); red warning that anyone
 with address+key can view/edit. When off: `خاموش است و هیچ درگاهی باز
 نیست...`.
 
@@ -529,15 +532,20 @@ Opt-in HTTP server + single-file browser SPA. Zero new dependencies
 
 `WebServer(port 51216, router)`: accept loop on IO scope, cached thread
 pool per connection, 10s socket timeout, 64KB header cap, 2MB body cap,
-`Connection: close`, `Cache-Control: no-store`. `Router(tokenOf,
-handler, static, gson)`: `GET /` or `/index.html` → asset (public, no
-data inside); `GET /fonts/{name}` → `font/woff2` (reject `..`/bad
-names: 400; missing: 404); else must start `/api/` (404
-`چنین نشانی‌ای وجود ندارد`); **Bearer gate** (`MessageDigest.isEqual`,
-missing/server-off/wrong → 401 `کلید دسترسی درست نیست`); only
+`Connection: close`, `Cache-Control: no-store`. `Router(auth,
+onAuthSuccess, onAuthDenied, handler, static, gson)`: `GET /` or
+`/index.html` → asset (public, no data inside); `GET /fonts/{name}` →
+`font/woff2` (reject `..`/bad names: 400; missing: 404); else must start
+`/api/` (404 `چنین نشانی‌ای وجود ندارد`); **Bearer gate** via the
+`AuthValidator` seam (`TokenValidator`: per-start token,
+`MessageDigest.isEqual`; missing/server-off/wrong → 401
+`کلید دسترسی درست نیست`, counted in `AuthCounters`); only
 GET/POST/PATCH/DELETE (else 405 `این روش پشتیبانی نمی‌شود`); blank
 body → `{}`, malformed JSON → 400 `بدنه‌ی درخواست نامعتبر است`;
-trailing slashes stripped, query parsed. Success →
+trailing slashes stripped, query parsed. A verified Bearer fires
+`onAuthSuccess` (resets the idle clock — the ONLY activity signal); a
+rejection fires `onAuthDenied(401)`. Public static routes touch neither
+callback. Success →
 `{"ok":true,"data":…}`; `WebException(status,fa)` → matching status +
 `{"ok":false,"error":fa}`; anything else → 500 `خطای داخلی`;
 `FileDownload` bypasses the envelope (backup attachment).
@@ -550,11 +558,23 @@ TaskService (create/update/setStatus/delete), ChellehService
 actions + `PomodoroState` reads, DAOs for listing/CRUD,
 AppClock/JalaliDate for dates. `WebRemoteController` (singleton):
 per-`start()` 24-byte SecureRandom hex token (memory only, burned on
-stop), `StateFlow(running,token,port,lanIp)` (LAN IP = first
-site-local IPv4 via NetworkInterface, no permission), assets from
-`assets/webremote/`. `WebRemoteService` (FGS id 3002,
+stop, rotated on every start — a restart inherently invalidates all
+previously issued tokens), idle auto-stop watchdog (30 minutes, setting
+default ON in Keystore-backed `WebRemoteStore`, never in Room/backups),
+in-memory 401 counter (reset on start, shown as «تلاش ناموفق: n»),
+`StateFlow(running,token,port,lanIp,autoStopEnabled,remainingMs,
+failed401)` (LAN IP = first site-local IPv4 via NetworkInterface, no
+permission), assets from `assets/webremote/`. The watchdog ticks every
+30s on the monotonic clock (deliberate `AppClock` exception, same class
+as Pomodoro B1 — `AppClock` is freezable via `SET_FAKE_NOW`); only
+successful authentication resets it (valid Bearer; 401s, 429s,
+unauthenticated hits and bare TCP connects never do). On expiry the
+server + FGS stop and one final local notice («کار با مرورگر خاموش شد»
+/ «پس از ۳۰ دقیقه بدون فعالیت، درگاه بسته شد.») is posted. `WebRemoteService` (FGS id 3002,
 `CHANNEL_WEBREMOTE`): notification `کار با مرورگر رایانه روشن است /
-مرورگر: localhost:51216` + `خاموش` action (stops server, burns token).
+مرورگر: localhost:51216 • خاموشی خودکار تا N دقیقه دیگر` (remaining
+refreshed at most once per minute; «خاموشی خودکار: خاموش» when the
+setting is off) + `خاموش` action (stops server, burns token).
 
 ### 6.2 Endpoint catalog (all under Bearer auth)
 
@@ -622,6 +642,32 @@ pomo clock. Labels: تکلیف/گزارش کار/آمادگی آزمون/پرو�
 jalaali-js port formats dates; Persian-digit helper; HTML escaper.
 (`tooling/webremote/playground.html` is the throwaway design-preview
 mock — do not ship.)
+
+### 6.4 Threat model (WebRemote)
+
+Transport is **cleartext HTTP on the LAN** (no TLS by design — zero
+dependencies, single phone + browser). Anyone on the same network can
+sniff the address + Bearer token and replay it while the server runs;
+on shared networks (dorm / university Wi-Fi) assume sniffing is
+practical. `GET /api/backup` is a **full-data exfiltration point**: one
+request downloads every table (tasks, courses, habits, chellehs, AI
+history digests — everything except the API key, which is never in Room).
+
+Mitigations (all enforced, not advisory): server runs only while the
+user explicitly enables it; **auto-stop after 30 minutes without
+successful auth** (default ON, monotonic clock, 401-probes cannot keep
+it alive); **per-start token rotation** (memory-only — every restart is
+a full reset); in-memory **401 counter** surfaced on the settings
+screen; passphrase auth + login rate limiting (Part B); explicit red
+LAN warning («ترافیک مرورگر روی شبکه محلی رمزنگاری نمی‌شود…») on the
+settings screen; `Cache-Control: no-store`, `Connection: close`, 64KB
+header / 2MB body caps.
+
+Residual risks: an attacker already on the LAN inside the exposure
+window gets full read/write until auto-stop or manual stop; a short
+passphrase is brute-forceable on-LAN (Part B: home-network-only
+guidance + lockout). There is deliberately no per-IP accounting — the
+app is single-user and the only legitimate client is the owner.
 
 ## 7. Verification regime
 

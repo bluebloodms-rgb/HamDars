@@ -108,16 +108,14 @@ class BackupVm @Inject constructor(
 
     fun cancelPreview() = setPreview(null)
 
-    /** Safety-export current DB first, then replace all data transactionally (§6). */
+    /** Replace all data transactionally (§6). The safety copy is written inside the service (Part C). */
     fun confirmImport() = viewModelScope.launch {
         val (_, json) = flow.value.preview ?: return@launch
         setBusy(true); setMessage(null)
         runCatching {
-            val safety = backup.exportJson()
-            File(appCtx.cacheDir, fileName("hamdars-safety")).writeText(safety)
             backup.importJson(json)
             setPreview(null)
-            setMessage("بازیابی انجام شد. نسخه امن قبلی در حافظه موقت ذخیره شده است.")
+            setMessage("بازیابی انجام شد. نسخه امن قبلی به‌صورت خودکار ذخیره شده است.")
         }.onFailure { setMessage("بازیابی ناموفق بود، داده‌ای تغییر نکرد: ${it.message}") }
         setBusy(false)
     }

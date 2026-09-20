@@ -38,6 +38,7 @@ class BackupService @Inject constructor(
     private val db: HamdarsDatabase,
     private val clock: AppClock,
     private val scheduler: ReminderScheduler,
+    private val safety: SafetyBackupStore,
 ) {
     companion object {
         const val BACKUP_VERSION = 5
@@ -96,10 +97,24 @@ class BackupService @Inject constructor(
 
     /**
      * Replace ALL data with the backup, transactionally.
-     * On any error the DB is untouched (no partial writes).
-     * Caller must safety-export first — use [exportJson] for that.
+     * Self-protecting (Part C): validates first, then writes a safety copy of
+     * the current DB through [SafetyBackupStore], then replaces. Callers must
+     * NOT pre-export — the safety copy is produced inside, unconditionally.
+     * On any validation error the DB is untouched (no partial writes).
+     * @return where the safety copy was written.
      */
-    suspend fun importJson(json: String) {
+    suspend fun importJson(json: String): String {
+        return BackupImportRunner.run(
+            json,
+            parse = ::parseAndValidate,
+            exportCurrent = ::exportJson,
+            saveSafety = safety::save,
+            replace = ::replaceAll,
+        )
+    }
+
+    /** Parse EVERYTHING + FK sanity; throws on any problem, touches no state. */
+    internal fun parseAndValidate(json: String): ParsedBackup {
         val root = parseRoot(json)
         // Parse EVERYTHING before touching the DB: any failure aborts early.
         val courses = parseList<com.hamdars.app.data.db.Course>(root, "courses")
@@ -164,6 +179,46 @@ class BackupService @Inject constructor(
                 throw IllegalArgumentException("لقمه بدون عادت یا چله معتبر در فایل وجود دارد")
             }
         }
+        return ParsedBackup(
+            courses = courses,
+            sessions = sessions,
+            tasks = tasks,
+            blocks = blocks,
+            chunks = chunks,
+            logs = logs,
+            habits = habits,
+            checks = checks,
+            growthHabits = growthHabits,
+            chellehs = chellehs,
+            bites = bites,
+            aiSettings = aiSettings,
+            aiRemote = aiRemote,
+            aiLocal = aiLocal,
+            aiHistory = aiHistory,
+            aiSuggestions = aiSuggestions,
+            settings = settings,
+        )
+    }
+
+    /** Destructive replace + alarm rebuild; call only after safety is saved. */
+    private suspend fun replaceAll(p: ParsedBackup) {
+        val courses = p.courses
+        val sessions = p.sessions
+        val tasks = p.tasks
+        val blocks = p.blocks
+        val chunks = p.chunks
+        val logs = p.logs
+        val habits = p.habits
+        val checks = p.checks
+        val growthHabits = p.growthHabits
+        val chellehs = p.chellehs
+        val bites = p.bites
+        val aiSettings = p.aiSettings
+        val aiRemote = p.aiRemote
+        val aiLocal = p.aiLocal
+        val aiHistory = p.aiHistory
+        val aiSuggestions = p.aiSuggestions
+        val settings = p.settings
         db.withTransaction {
             db.courseDao().clearAll()
             db.sessionDao().clearAll()

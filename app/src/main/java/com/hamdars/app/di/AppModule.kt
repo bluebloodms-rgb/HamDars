@@ -9,8 +9,11 @@ import com.hamdars.app.data.db.MIGRATION_1_2
 import com.hamdars.app.data.db.MIGRATION_2_3
 import com.hamdars.app.data.db.MIGRATION_3_4
 import com.hamdars.app.data.db.MIGRATION_4_5
+import com.hamdars.app.service.CacheSafetyBackupStore
 import com.hamdars.app.service.ChellehSettingsStore
 import com.hamdars.app.service.DefaultChellehSettingsStore
+import com.hamdars.app.service.SafetyBackupStore
+import java.io.File
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -41,6 +44,14 @@ object DatabaseModule {
     @Provides fun settingsDao(db: HamdarsDatabase) = db.settingsDao()
     @Provides fun chellehDao(db: HamdarsDatabase) = db.chellehDao()
     @Provides fun aiDao(db: HamdarsDatabase) = db.aiDao()
+
+    /** Part C: where `BackupService.importJson` writes its internal safety copy. */
+    @Provides @Singleton
+    fun safetyStore(
+        @ApplicationContext context: Context,
+        clock: AppClock,
+    ): SafetyBackupStore =
+        CacheSafetyBackupStore(File(context.cacheDir, "hamdars-safety"), clock)
 }
 
 @Module

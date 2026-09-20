@@ -105,8 +105,8 @@ class MigrationTest {
     fun migrate5To6_addsVocabTables() {
         var db = helper.createDatabase(TEST_DB, 5)
         db.execSQL(
-            "INSERT INTO courses (name, professor, color, credits, notes) " +
-                "VALUES ('مدار', 'x', '#fff', 3, NULL)",
+            "INSERT INTO courses (name, professor, color, credits, notes, importance, difficulty, volumePages) " +
+                "VALUES ('مدار', 'x', '#fff', 3, NULL, 3, 3, 0)",
         )
         db.close()
         db = helper.runMigrationsAndValidate(TEST_DB, 6, true, MIGRATION_5_6)

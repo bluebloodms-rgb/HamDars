@@ -61,15 +61,30 @@ do_restore() {
   apk="app/build/outputs/apk/debug/app-debug.apk"
   [ -f "$apk" ] || fail "missing $apk — build it first (:app:assembleDebug --offline)."
   adb install -r "$apk" || fail "reinstall failed"
+  # A fresh install has no databases/ dir until first launch — start the app
+  # and wait for it (lesson 2026-09-20: blind cp fails with "No such file").
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+  i=0
+  while ! adb shell run-as "$PKG" ls "databases/$DB" >/dev/null 2>&1; do
+    i=$((i + 1))
+    [ "$i" -ge 30 ] && fail "fresh DB never appeared (locked device?) — backup kept at $dir"
+    sleep 1
+  done
+  adb shell am force-stop "$PKG" 2>/dev/null || true
   # Push backup then copy into app storage via run-as (needs unlocked device).
+  # Drop the fresh -wal/-shm first: a stale WAL from the fresh DB mixed with
+  # the backup file corrupts reads. The backup -wal is optional (absent = fine).
   adb push "$dir/$DB" /data/local/tmp/hamdars-restore.db || fail "adb push failed"
+  adb shell run-as "$PKG" rm -f databases/hamdars.db-wal databases/hamdars.db-shm 2>/dev/null || true
   adb shell run-as "$PKG" cp /data/local/tmp/hamdars-restore.db "databases/$DB" \
     || fail "run-as restore copy failed (locked device?) — backup kept at $dir"
   adb shell run-as "$PKG" chmod 660 "databases/$DB" 2>/dev/null || true
   if [ -f "$dir/$DB-wal" ]; then
     adb push "$dir/$DB-wal" /data/local/tmp/hamdars-restore-wal 2>/dev/null || true
     adb shell run-as "$PKG" cp /data/local/tmp/hamdars-restore-wal "databases/$DB-wal" 2>/dev/null || true
+    adb shell run-as "$PKG" chmod 660 "databases/$DB-wal" 2>/dev/null || true
   fi
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
   info "restore attempted from $dir — verify with: adb shell run-as $PKG ls databases/"
 }
 

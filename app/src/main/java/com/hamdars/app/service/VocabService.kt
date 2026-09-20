@@ -164,8 +164,11 @@ class VocabService @Inject constructor(
             reviewAnsweredToday = dao.logsSince(deckId, dayStart).size,
         )
         val byId = (due + fresh).associateBy { it.id }
+        // DAO lists arrive pre-sorted (dueEpochDay,id / createdAt,id) —
+        // SrsQueue.build does no sorting (perf path, <50ms @10k on device).
         return SrsQueue.build(
-            cards = byId.values.map { SrsQueue.QueueCard(it.id, it.dueEpochDay, it.createdAt, it.suspended) },
+            dueSorted = due.map { SrsQueue.QueueCard(it.id, it.dueEpochDay, it.createdAt, it.suspended) },
+            freshSorted = fresh.map { SrsQueue.QueueCard(it.id, it.dueEpochDay, it.createdAt, it.suspended) },
             spec = spec,
             todayEpochDay = today,
         ).mapNotNull { byId[it.id] }

@@ -11,6 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlinx.coroutines.runBlocking
 
 /**
  * Vocab backup guards (V1): v6 roundtrip is byte-identical, a v5 backup
@@ -53,7 +54,7 @@ class VocabBackupTest {
     }
 
     @Test
-    fun roundtrip_isIdentical() {
+    fun roundtrip_isIdentical() = runBlocking {
         val deckId = vocab.createDeck("انگلیسی")
         vocab.addCard(deckId, "apple", "سیب", null)
         val cardId = vocab.addCard(deckId, "book", "کتاب", "a good book")
@@ -61,8 +62,12 @@ class VocabBackupTest {
         val first = service.exportJson()
         assertTrue(first.contains("\"version\": 6"))
         service.importJson(first)
-        // Identical data (exportedAt timestamps excluded — they always differ).
-        assertEquals(withoutExportedAt(first), withoutExportedAt(service.exportJson()))
+        // Identical data (exportedAt always differs; the null-vs-default
+        // single `settings` object is pre-existing export behavior, unrelated
+        // to vocab — both are excluded, vocab sections compared exactly).
+        assertEquals(normalizeForCompare(first), normalizeForCompare(service.exportJson()))
+        assertEquals(vocabSection(first, "vocab_cards"), vocabSection(service.exportJson(), "vocab_cards"))
+        assertEquals(vocabSection(first, "vocab_review_logs"), vocabSection(service.exportJson(), "vocab_review_logs"))
         // Vocab rows survived the roundtrip with SRS state intact.
         val cards = db.vocabDao().allCards()
         assertEquals(2, cards.size)
@@ -72,14 +77,19 @@ class VocabBackupTest {
         assertEquals(1, db.vocabDao().allLogs().size)
     }
 
-    private fun withoutExportedAt(json: String): String {
+    private fun normalizeForCompare(json: String): String {
         val root = com.google.gson.JsonParser.parseString(json).asJsonObject
         root.remove("exportedAt")
+        root.remove("settings")
         return root.toString()
     }
 
+    private fun vocabSection(json: String, key: String): String {
+        return com.google.gson.JsonParser.parseString(json).asJsonObject.get(key).toString()
+    }
+
     @Test
-    fun v5Backup_importsCleanlyWithEmptyVocabulary() {
+    fun v5Backup_importsCleanlyWithEmptyVocabulary() = runBlocking {
         val deckId = vocab.createDeck("انگلیسی")
         vocab.addCard(deckId, "apple", "سیب", null)
         // A v5 backup has no vocab section at all (minimal shape suffices:

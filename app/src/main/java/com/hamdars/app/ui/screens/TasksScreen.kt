@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Checkbox
@@ -36,8 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import com.hamdars.app.ui.theme.Spacing
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -180,9 +178,9 @@ fun TasksScreen(
             )
         },
     ) { pad ->
-        Column(Modifier.padding(pad).padding(16.dp)) {
+        Column(Modifier.padding(pad).padding(Spacing.S4)) {
             Text("تسک‌ها", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.S2))
             // Smart quick-add bar: Persian sentence → editable draft (§7, PRD §8).
             com.hamdars.app.ui.screens.ai.QuickAddBar(
                 courses = state.courses,
@@ -193,11 +191,11 @@ fun TasksScreen(
                     showForm = true
                 },
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.S2))
             // Filter chips: status | type | course (§4.3).
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.S2),
+                verticalArrangement = Arrangement.spacedBy(Spacing.S1),
             ) {
                 val cf = viewModel.courseFilter
                 val tf = viewModel.typeFilter
@@ -215,7 +213,7 @@ fun TasksScreen(
                     FilterChip(selected = false, onClick = { viewModel.clearFilters() }, label = { Text("پاک کردن فیلتر") })
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.S2))
             if (state.rows.isEmpty()) {
                 EmptyState(
                     message = "هنوز تسکی نداری",
@@ -297,7 +295,7 @@ private fun TaskRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen)
-            .padding(vertical = 6.dp),
+            .padding(vertical = Spacing.S2),
     ) {
         Checkbox(checked = done, onCheckedChange = onToggleDone)
         Column(Modifier.weight(1f)) {
@@ -310,42 +308,42 @@ private fun TaskRow(
                 row.course?.let { c ->
                     Box(
                         Modifier
-                            .size(10.dp)
+                            .size(Spacing.S2)
                             .background(CoursePalette.parse(c.color), CircleShape),
                     )
-                    Spacer(Modifier.size(6.dp))
+                    Spacer(Modifier.size(Spacing.S1))
                 }
                 Text(taskTypeLabel(row.task.type), style = MaterialTheme.typography.bodySmall)
             }
         }
-        // Countdown chip: red = overdue, amber = due today
+        // Countdown chip: terracotta = overdue, amber container = due today (v3 ramp).
         val bg = when {
-            row.countdown.overdue -> Color(0xFFB3261E)
-            row.countdown.text == "امروز!" -> Color(0xFFEE9B00)
+            row.countdown.overdue -> MaterialTheme.colorScheme.tertiary
+            row.countdown.text == "امروز!" -> MaterialTheme.colorScheme.secondaryContainer
             else -> MaterialTheme.colorScheme.surfaceVariant
         }
         val fg = when {
-            row.countdown.overdue -> Color.White
-            row.countdown.text == "امروز!" -> Color(0xFF3A2B00)
+            row.countdown.overdue -> MaterialTheme.colorScheme.onTertiary
+            row.countdown.text == "امروز!" -> MaterialTheme.colorScheme.onSecondaryContainer
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         }
         Box(
             Modifier
-                .background(bg, RoundedCornerShape(50))
-                .padding(horizontal = 10.dp, vertical = 4.dp),
+                .background(bg, CircleShape)
+                .padding(horizontal = Spacing.S3, vertical = Spacing.S1),
         ) {
             Text(row.countdown.text, style = MaterialTheme.typography.labelSmall, color = fg)
         }
         // Priority indicator
         val pColor = when (row.task.priority) {
-            "HIGH" -> Color(0xFFB3261E)
-            "MEDIUM" -> Color(0xFFEE9B00)
-            else -> Color(0xFF9E9E9E)
+            "HIGH" -> MaterialTheme.colorScheme.tertiary
+            "MEDIUM" -> MaterialTheme.colorScheme.secondary
+            else -> MaterialTheme.colorScheme.outline
         }
         Box(
             Modifier
-                .padding(start = 8.dp)
-                .size(10.dp)
+                .padding(start = Spacing.S2)
+                .size(Spacing.S2)
                 .background(pColor, CircleShape),
         )
     }

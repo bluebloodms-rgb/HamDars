@@ -21,22 +21,22 @@ object Spacing {
     val S7: Dp = 48.dp
 }
 
-/** Corner radius (§15.1): inputs 12, cards 16, sheets 28, full elsewhere. */
+/** Corner radius (v3 "Blossom"): inputs 14, cards 20, sheets 28, full elsewhere. */
 object Radius {
-    val Input: Dp = 12.dp
-    val Card: Dp = 16.dp
+    val Input: Dp = 14.dp
+    val Card: Dp = 20.dp
     val Sheet: Dp = 28.dp
     // chips/avatars use CircleShape (full).
 }
 
-/** Type scale (§15.1): Vazirmatn 400/500/600/700, Persian line-height ≈1.6. */
+/** Type scale (v3): Vazirmatn 500/600/700, Persian line-height ≈1.6. */
 object TypeScale {
-    // Sizes (sp). Label 13, Body 16, Title 18, Headline 24, Display 32.
+    // Sizes (sp). Label 13, Body 16, Title 18, Headline 26, Display 34.
     val LABEL_SP: Float = 13f
     val BODY_SP: Float = 16f
     val TITLE_SP: Float = 18f
-    val HEADLINE_SP: Float = 24f
-    val DISPLAY_SP: Float = 32f
+    val HEADLINE_SP: Float = 26f
+    val DISPLAY_SP: Float = 34f
     val LINE_HEIGHT: Float = 1.6f
 }
 

@@ -33,8 +33,21 @@ object Motion {
         return (durationMs * scale).toInt().coerceAtLeast(1)
     }
 
-    // Canonical durations (§15.3): micro 150, standard 220, emphasized 300.
-    const val MICRO_MS: Int = 150
-    const val STANDARD_MS: Int = 220
-    const val EMPHASIZED_MS: Int = 300
+    // Canonical durations (v3 "Blossom"): micro 120, standard 240, emphasized 320.
+    const val MICRO_MS: Int = 120
+    const val STANDARD_MS: Int = 240
+    const val EMPHASIZED_MS: Int = 320
+
+    /** M3 standard easing (fast-out, gentle stop): cubic-bezier(0.2, 0, 0, 1). */
+    const val EASING_X1: Float = 0.2f
+    const val EASING_Y1: Float = 0f
+    const val EASING_X2: Float = 0f
+    const val EASING_Y2: Float = 1f
+
+    /** Interaction spring (press return, icon bounce): snappy, no overshoot. */
+    const val SPRING_DAMPING: Float = 0.85f
+    const val SPRING_STIFFNESS: Float = 380f
+
+    /** Celebration spring (session complete only): soft with mild overshoot. */
+    const val CELEBRATION_STIFFNESS: Float = 260f
 }

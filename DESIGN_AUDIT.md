@@ -90,3 +90,27 @@
 1. **One primary per screen** — hero Next card (Today), group headers over chip walls (Tasks), inline CTAs in empty states. Fixes Hierarchy + Clutter everywhere.
 2. **Motion system** — shared-axis tabs, HamSheet spring, check/press/haptic catalog, remove-animations respected. Fixes Motion + Interaction everywhere.
 3. **Empty states + filter discipline** — one geometric float-art component, filters hidden when empty. Fixes Feel + Clutter.
+
+## D2 pilot — Tasks, v3 tokens (round 1 of 3)
+
+Shots: `test-evidence/design/d2_tasks_light_empty.png`,
+`d2_tasks_light_populated.png`, `d2_tasks_dark_populated.png`,
+`d2_tasks_font130.png` (+ D0 `baseline/tasks.png` as before).
+Scope was tokens-only (no layout): Spacing grid (6→8, 10→8/12),
+CircleShape chips, tertiary/secondary-container ramp, priority dots on
+roles, headline 26. Behavior unchanged (227/227 green).
+
+| Axis | Score | Reason | Fix (<4 only) |
+|---|---|---|---|
+| Hierarchy | 3 | Chip wall still dominates; rows improved via ramp | D4: group headers replace filters |
+| Rhythm | 4 | All gaps on the 4/8/12/16 grid now | — |
+| Readability | 4 | Container pairs verified by eye (unit test lands in D7) | — |
+| Consistency | 4 | Roles + full chips, no literals left in TasksScreen | — |
+| Interaction | 3 | No new feedback yet | D5: check spring + strike + haptic |
+| Motion | 3 | Unchanged stock motion | D5: shared-axis tabs, catalog |
+| Clutter | 3 | Chip wall unchanged | D4: hide type filters when empty |
+| Feel | 4 | Warm paper + working ramp read calmer than baseline | — |
+
+Constraint found: Material Symbols needs a new artifact (`material-icons-extended`
+is what's cached; offline build can't fetch symbols). Kept Extended, used
+consistently; revisit when online. 130% font: layout holds, no clipping.

@@ -300,11 +300,13 @@ Title = cleaned remainder. Example: `«تکلیف ریاضی فردا ساعت �
   plan_chunks, study_logs, growth_habits, chellehs, daily_bites,
   settings, ai_settings, ai_remote_config, ai_local_model, ai_history
   (last 100), ai_suggestions). `preview` counts per section, per-key
-  `«بخش «key» در فایل خراب است»` on corruption. `importJson`:
-  version check → parse EVERYTHING → FK sanity (sessions→courses,
-  chellehs→growth, bites→habit+chelleh) → single transaction
-  (clear all, re-insert preserving ids) → `scheduleAll()`. **Caller
-  must `exportJson` first** (safety copy) — replace-all, never partial.
+   `«بخش «key» در فایل خراب است»` on corruption. `importJson`:
+   version check → parse EVERYTHING → FK sanity (sessions→courses,
+   chellehs→growth, bites→habit+chelleh) → write a safety copy of the
+   current DB via `SafetyBackupStore` (Part C — produced inside, no
+   caller pre-export) → single transaction
+   (clear all, re-insert preserving ids) → `scheduleAll()`. Replace-all,
+   never partial.
 - Pomodoro: `PomodoroState` (SharedPrefs snapshot: phase, endAt,
   remaining, total, taskId, completedWork, running). `PomodoroController`
   (`start` WORK snap, never clobbers a running cycle; `pause/resume/
@@ -359,9 +361,9 @@ coach marks. `MainActivity`: edge-to-edge, notification permission on
   باشد` guard); day window, pomodoro minutes, class lead, deadline
   offsets CSV, 2 notification switches, battery-whitelist row, Persian
   digits toggle, chelleh grace + nudge time, semester Jalali pickers.
-- **Backup**: export to `Downloads/HamDars/hamdars-backup-<today>.json`
-  + share sheet; import via file picker → `describeFa` summary dialog
-  (`N درس، N کلاس، N تسک، …`) → safety-export then replace.
+ - **Backup**: export to `Downloads/HamDars/hamdars-backup-<today>.json`
+   + share sheet; import via file picker → `describeFa` summary dialog
+   (`N درس، N کلاس، N تسک، …`) → automatic internal safety copy then replace.
 - **WeeklyReport**: Sat..Fri bars per course + counts + habit percents.
 - **Habits**: simple habits (name, 1–7/week stepper) + growth rows
   (`emoji چله N — روز D از ۴۰`), FAB kind picker, cascade delete.
@@ -702,16 +704,20 @@ the only legitimate client is the owner.
 ## 7. Verification regime
 
 Commands (offline-first; `--offline` mandatory): `./gradlew
-:app:testDebugUnitTest :app:assembleDebug --offline` (146 JVM tests),
+:app:testDebugUnitTest :app:assembleDebug --offline` (197 JVM tests),
 `./gradlew :app:assembleRelease --offline` (R8), `./gradlew
 :app:connectedDebugAndroidTest
 -Pandroid.testInstrumentationRunnerArguments.class=….MigrationTest
---offline` (3 on-device), `python3 tooling/audit_strings.py` (exit 0).
+--offline` (4 on-device; ALWAYS `tooling/pretest_backup.sh backup`
+first — the run uninstalls the app), `python3 tooling/audit_strings.py` (exit 0).
 Install `adb install -r …`, start MainActivity, scan
 `adb logcat -d --pid=$(adb shell pidof -s com.hamdars.app)` for
 `FATAL|AndroidRuntime` (must be 0). UI verification via
 `uiautomator dump` + taps/swipes; webremote matrix via
-`adb forward tcp:51216 tcp:51216` + Bearer curl (never `adb reverse`
+`adb forward tcp:51216 tcp:51216` + login matrix (`POST /api/login`
+ok / 401 / 5×fail → 429 + `retryAfterSec` / expiry unlock /
+passphrase-change invalidates / auto-stop + 401/429 counters on screen)
+with Bearer curl (never `adb reverse`
 for this port — the server holds the device side itself); AI via
 `/api/parse` or `AI_SELF_TEST`. Device grants (no taps):
 `pm grant … POST_NOTIFICATIONS`,
@@ -743,10 +749,12 @@ install + 0 FATAL + touched surfaces re-verified on device + docs
 - **`adb reverse` vs `forward`**: reverse binds the DEVICE port (fails
   when the app holds it — WebRemote); forward binds the HOST port.
 - **Merge floor**: rule dueAt beats model dates, always.
-- **Backup-before-destructive**: export `/api/backup` before any
-  connected-test phase (they can uninstall the app).
+- **Backup-before-destructive**: `tooling/pretest_backup.sh backup`
+  before any connected-test phase (they uninstall the app — two wipes on
+  record); `importJson` additionally writes its own internal safety copy,
+  so restores are doubly covered.
 
-*End of REBUILD.md — ~146 unit tests, 3 migration tests, 10 router
+*End of REBUILD.md — ~197 unit tests, 4 migration tests, 13 router
 tests, audit, and the device matrices in §7 are the executable
 version of this document.*
 

@@ -588,3 +588,28 @@ C1-C6 from earlier note hold, plus:
 | S7 | Advisor UI wired in گزارش هفتگی («تحلیل هوشمند هفته» + spinner + selectable text). AI path = adviseStudy (STUDY_ADVISOR, 90s, history-logged); fallback = rule summary; offline NONE → fallback directly. Tap-verification PENDING (device locked) |
 | S8 | MigrationTest 4/4 on device (new 4→5). BUT the connected run uninstalled the app again, wiping today's entered courses/tasks for the second time. Reinstalled, grants restored, model re-seeded READY. Process fix adopted: backup export via webremote BEFORE every connected run from now on |
 | S9 | 163/163 unit, audit 0 |
+
+## Security hardening — 2026-09-20 (Parts D/C/A/B; device steps pending)
+
+No device was attached during this session (`adb devices` empty), so all
+JVM-verifiable work is green below; the on-device matrix (install, forward,
+login/lockout/auto-stop/401-counter screenshots, logcat FATAL scan) is
+PENDING and must run before this is called done. `tooling/pretest_backup.sh`
+exists precisely for that run (S8's wipe class).
+
+| # | Result |
+|---|---|
+| D1 | `tooling/pretest_backup.sh backup` pulls `hamdars.db + db-wal` (drops host `-shm`) to a timestamped dir; `restore-if-wiped <dir>` reinstalls + restores on wipe; usage error + locked-device failure are graceful. `bash -n` clean; `.gitignore` re-includes the script; `AGENTS.md` mandates it around every `connectedAndroidTest` |
+| C1 | `BackupService.importJson` self-protects: validate → export current → save safety → replace (`BackupImportRunner` ordering). Old "caller must export" contract removed from code (`BackupService` KDoc, `BackupVm`) — `BackupVm`/`BackupDebugReceiver` inherit protection with no changes on their side |
+| C2 | `BackupSafetyTest` 4/4 (store writes dated file; safety-before-replace with no caller export; validation failure writes nothing; replace failure still leaves safety) |
+| A1 | WebRemote auto-stop (30 min, monotonic clock, success-only activity), FGS remaining-time (minute granularity), LAN warning, per-start rotation (kept), in-memory 401 counter on screen. `RouterTest` +3 callback tests, `WebRemotePolicyTest` 8/8 |
+| B1 | Passphrase (4–32 code points post-normalize, shared trim fn, NUL/control reject), SHA-256(random per-install ESP salt), timing-safe verify, memory-only sessions (start/stop/change = full reset), global 5→60s lockout (no extension, even-correct-429), show/hide toggle, change invalidates sessions, SPA login form (401 clears + reopens, 429 guidance). `WebRemoteAuthTest` 19/19 |
+| V1 | Full suite `--rerun-tasks`: **197/197, 0 failures** (163 baseline + 34 new); `audit_strings.py` 0; AppClock grep 0 (only impl + monotonic exceptions); `:app:assembleDebug --offline` green (46.6 MB) |
+| V2 | PENDING DEVICE: install + launch + 0 FATAL; `adb forward tcp:51216` matrix (login ok/401/429-lockout/Persian passphrase/change-invalidates/auto-stop/401+429 counters) with `test-evidence/webremote_*.png`; ESP key round-trip across restart; `connectedAndroidTest` MigrationTest via the Part D script |
+
+Contradictions reported (not silently decided): `AGENTS.md` "vocab cards only
+via VocabService" — no such service exists in code (grep 0 hits); left
+untouched. `REBUILD.md §2.3` still describes schema v4/17 tables while code is
+v5 (pre-existing staleness, out of scope for this task; §3.6 contract + §6/§7
+counts updated here). No manual rotate endpoint ever existed (TEST_REPORT W7
+meant restart rotation) — Part B sessions clear on start/stop/change instead.

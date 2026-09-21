@@ -493,6 +493,13 @@ key→Auth; socket timeout→Timeout. Proven against a local OpenAI-
 compatible gateway at `http://localhost:20128/v1` (needs
 `adb reverse tcp:20128 tcp:20128` from the PC side).
 
+> Limitation (item 2, 2026-09-22): `adviseStudy` latency has NOT been
+> tuned — the owner's gateway was unreachable (502, no listener) with the
+> D3 key/model items still open, so no authenticated <30s measurement
+> exists; the mock answers instantly and proves nothing about timing.
+> Current tuning stays `maxTokens=1024` / 90s timeout, locked by
+> `AdviseStudyTest`. v2 = streaming responses (no full-body wait).
+
 ### 5.5 Local provider (`ai/provider/local/LocalAiProvider.kt`)
 
 Model contract: file `model.task` in `filesDir/models`; SAF import

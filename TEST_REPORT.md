@@ -693,3 +693,18 @@ owner's `files/models/model.task` (q8) left untouched; candidate file
 removed from the phone (kept at /tmp/qwen05b_q8.task on the build host).
 230/230 JVM green; `ModelBenchTest` green on device (both models, 20/20
 completed, no SIGABRT); audit 0.
+
+## Item 2 — adviseStudy latency tuning (2026-09-22)
+
+Target: remote adviseStudy <30s via max_tokens reduction. Verdict:
+**unmeasurable right now — recorded as a limitation (see REBUILD §5.4).**
+Probes: `adb reverse --list` empty (tunnel dead); host
+`http://localhost:20128/v1/models` → 502, nothing listening — the owner's
+gateway is down; D3 owner items (valid key, real model id) still open, so no
+authenticated timing run is possible. The mock (`tooling/mock_openai.py`)
+answers instantly and cannot characterize a real model. Lowering 1024 blind
+would trade answer quality for an unmeasured gain — not done.
+Shipped instead: `AdviseStudyTest` 4/4 (tuning knobs travel untouched —
+currently maxTokens=1024/timeoutMs=90s; failure mapping; blank→Malformed;
+oversize truncated to 4000 by policy, never sent raw), so retuning is a
+one-constant change with a locked test. 230/230 JVM green; audit 0.

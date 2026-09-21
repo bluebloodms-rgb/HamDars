@@ -212,3 +212,23 @@ today tasks + habit (wiped after; theme back to system; 0 FATAL).
 | Motion | 3 | Stock motion | D5 catalog |
 | Clutter | 4 | Greeting, strip, hero, planner, timeline, deadlines, habits = 7 max | — |
 | Feel | 4 | Greeting + hero + warm paper vs baseline 3 | — |
+
+## D4 — More/Settings, round 1 of 3
+
+Shots: `test-evidence/design/d4_more_light.png`,
+`d4_more_light_2.png`, `d4_more_dark.png`, `d4_settings_light.png`.
+More rows → `HamListRow` (48dp+, divider, ‹ chevron) with same-weight
+Material Symbols… (icons-extended, single consistent set) per row;
+Settings paddings → grid, offsets field → `HamInput`, number fields on
+radius-14. 227/227 green, audit 0, 0 FATAL.
+
+| Axis | Score | Reason | Fix (<4 only) |
+|---|---|---|---|
+| Hierarchy | 4 | Sections + icons scan cleanly | — |
+| Rhythm | 4 | Even 48dp rows | — |
+| Readability | 4 | Labels + icons legible both themes | — |
+| Consistency | 4 | Same rows/chevrons as deck picker; one icon set | — |
+| Interaction | 4 | Full-row 48dp targets | — |
+| Motion | 3 | Stock pushes | D5 shared-axis |
+| Clutter | 4 | One concept per row | — |
+| Feel | 4 | Icons lift it from admin list to app | — |

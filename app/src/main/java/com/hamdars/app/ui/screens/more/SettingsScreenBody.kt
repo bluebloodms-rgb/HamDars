@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.hamdars.app.core.format.PersianDigits
+import com.hamdars.app.ui.theme.Spacing
 import com.hamdars.app.data.db.Settings
 import java.time.LocalDate
 
@@ -45,12 +46,12 @@ fun SettingsBody(
     var cur by remember(initial) { mutableStateOf(initial) }
     var pickDateFor by remember { mutableStateOf<PickTarget?>(null) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.S4),
     ) {
         BackRow(onBack)
         Text("تنظیمات", style = MaterialTheme.typography.headlineSmall)
         if (!msg.isNullOrBlank()) {
-            Spacer(Modifier.size(8.dp))
+            Spacer(Modifier.size(Spacing.S2))
             Text(msg, color = MaterialTheme.colorScheme.primary)
         }
         SectionTitle("ساعت روز")
@@ -71,14 +72,13 @@ fun SettingsBody(
         var offsets by remember(initial) {
             mutableStateOf(initial.deadlineReminderOffsetsHours)
         }
-        TextField(
+        com.hamdars.app.ui.kit.ham.HamInput(
             value = offsets,
             onValueChange = {
                 offsets = it
                 cur = cur.copy(deadlineReminderOffsetsHours = it); onEdit(cur)
             },
-            label = { Text("یادآوری ددلاین (ساعت‌ها، با کاما)") },
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            label = "یادآوری ددلاین (ساعت‌ها، با کاما)",
         )
         SwitchRow("یادآوری کلاس‌ها", cur.classRemindersEnabled) {
             cur = cur.copy(classRemindersEnabled = it); onEdit(cur)
@@ -131,11 +131,11 @@ fun SettingsBody(
                 },
             )
         }
-        Spacer(Modifier.size(16.dp))
+        Spacer(Modifier.size(Spacing.S4))
         Button(onClick = { onSave(cur) }, modifier = Modifier.fillMaxWidth()) {
             Text("ذخیره")
         }
-        Spacer(Modifier.size(16.dp))
+        Spacer(Modifier.size(Spacing.S4))
     }
 }
 
@@ -144,7 +144,7 @@ private fun NumberRow(label: String, value: Int, onChange: (Int) -> Unit) {
     var text by remember(value) { mutableStateOf(value.toString()) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.S1),
     ) {
         Text(label, modifier = Modifier.weight(1f))
         TextField(
@@ -154,6 +154,9 @@ private fun NumberRow(label: String, value: Int, onChange: (Int) -> Unit) {
                 text.toLatinDigits().toIntOrNull()?.let { onChange(it) }
             },
             modifier = Modifier.size(width = 96.dp, height = 56.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                com.hamdars.app.ui.theme.Radius.Input,
+            ),
         )
     }
 }
@@ -161,7 +164,7 @@ private fun NumberRow(label: String, value: Int, onChange: (Int) -> Unit) {
 @Composable
 private fun BackRow(onBack: () -> Unit) {
     TextButton(onClick = onBack) { Text("‹ بازگشت") }
-    Spacer(Modifier.size(4.dp))
+    Spacer(Modifier.size(Spacing.S1))
 }
 
 /**
@@ -181,7 +184,7 @@ private fun BatteryRow() {
             }.getOrDefault(false),
         )
     }
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.S1)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
                 if (ignored) "بهینه‌سازی باتری: خاموش (اعلان‌ها دقیق می‌رسند)"
@@ -219,11 +222,11 @@ private fun TimeRow(label: String, minuteOfDay: Int, onChange: (Int) -> Unit) {
     var showPicker by remember { mutableStateOf(false) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.S1),
     ) {
         Text(label, modifier = Modifier.weight(1f))
         Text(PersianDigits.time(minuteOfDay))
-        Spacer(Modifier.size(8.dp))
+        Spacer(Modifier.size(Spacing.S2))
         TextButton(onClick = { showPicker = true }) { Text("تغییر") }
     }
     if (showPicker) {

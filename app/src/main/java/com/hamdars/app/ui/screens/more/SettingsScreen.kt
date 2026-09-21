@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import com.hamdars.app.core.time.JalaliDate
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -17,7 +18,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -78,14 +78,14 @@ fun SettingsScreen(onBack: () -> Unit = {}, vm: SettingsVm = hiltViewModel()) {
 @Composable
 internal fun SectionTitle(t: String) {
     Text(t, style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+        modifier = Modifier.padding(top = Spacing.S3, bottom = Spacing.S1))
 }
 
 @Composable
 internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     androidx.compose.foundation.layout.Row(
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.S1),
     ) {
         Text(label, modifier = Modifier.weight(1f))
         androidx.compose.material3.Switch(checked = checked, onCheckedChange = onChange)
@@ -104,11 +104,11 @@ internal fun SemesterRow(label: String, iso: String?, persian: Boolean = true, o
     } catch (e: Exception) { "نامعتبر" }
     androidx.compose.foundation.layout.Row(
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.S1),
     ) {
         Text(label, modifier = Modifier.weight(1f))
         Text(txt, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
-        androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+        androidx.compose.foundation.layout.Spacer(Modifier.size(Spacing.S2))
         androidx.compose.material3.TextButton(onClick = onPick) { Text("انتخاب") }
         if (iso != null) {
             androidx.compose.material3.TextButton(onClick = onClear) { Text("حذف") }

@@ -1,22 +1,31 @@
 package com.hamdars.app.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Help
+import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.hamdars.app.ui.kit.ham.HamListRow
 import com.hamdars.app.ui.theme.Spacing
 
 /**
@@ -44,27 +53,27 @@ fun MoreScreen(
         Spacer(Modifier.height(Spacing.S3))
 
         SectionHeader("درس‌ها و برنامه")
-        MoreItem("درس‌ها و کلاس‌ها") { navController?.navigate("courses") }
-        MoreItem("کارهای ثابت (خواب، غذا و …)") { navController?.navigate("fixed") }
-        MoreItem("عادت‌ها") { navController?.navigate("habits") }
+        MoreItem("درس‌ها و کلاس‌ها", Icons.Default.School, "درس‌ها و کلاس‌ها") { navController?.navigate("courses") }
+        MoreItem("کارهای ثابت (خواب، غذا و …)", Icons.Default.Bedtime, "کارهای ثابت") { navController?.navigate("fixed") }
+        MoreItem("عادت‌ها", Icons.Default.FitnessCenter, "عادت‌ها") { navController?.navigate("habits") }
 
         SectionHeader("تسک‌ها و گزارش")
-        MoreItem("گزارش هفتگی") { navController?.navigate("report") }
-        MoreItem("پومودورو") { navController?.navigate("pomodoro") }
+        MoreItem("گزارش هفتگی", Icons.Default.Assessment, "گزارش هفتگی") { navController?.navigate("report") }
+        MoreItem("پومودورو", Icons.Default.Timer, "پومودورو") { navController?.navigate("pomodoro") }
 
         SectionHeader("تنظیمات")
-        MoreItem("تنظیمات") { navController?.navigate("settings") }
-        MoreItem("هوش مصنوعی (خاموش)") { navController?.navigate("ai-settings") }
-        MoreItem("کار با مرورگر رایانه") { navController?.navigate("webremote") }
-        MoreItem("پشتیبان‌گیری و بازیابی") { navController?.navigate("backup") }
+        MoreItem("تنظیمات", Icons.Default.Settings, "تنظیمات") { navController?.navigate("settings") }
+        MoreItem("هوش مصنوعی (خاموش)", Icons.Default.Psychology, "هوش مصنوعی") { navController?.navigate("ai-settings") }
+        MoreItem("کار با مرورگر رایانه", Icons.Default.Computer, "کار با مرورگر رایانه") { navController?.navigate("webremote") }
+        MoreItem("پشتیبان‌گیری و بازیابی", Icons.Default.Backup, "پشتیبان‌گیری و بازیابی") { navController?.navigate("backup") }
 
         SectionHeader("درباره")
-        MoreItem("درباره برنامه") { navController?.navigate("about") }
-        MoreItem("راهنما") { onOpenGuide() }
+        MoreItem("درباره برنامه", Icons.Default.Info, "درباره برنامه") { navController?.navigate("about") }
+        MoreItem("راهنما", Icons.AutoMirrored.Filled.Help, "راهنما") { onOpenGuide() }
         // Design gallery (D3): debug builds only, never in release.
         if (com.hamdars.app.BuildConfig.DEBUG) {
             SectionHeader("توسعه")
-            MoreItem("گالری کامپوننت") { navController?.navigate("design-gallery") }
+            MoreItem("گالری کامپوننت", Icons.Default.Settings, "گالری کامپوننت") { navController?.navigate("design-gallery") }
         }
     }
 }
@@ -81,17 +90,17 @@ private fun SectionHeader(label: String) {
 }
 
 @Composable
-private fun MoreItem(label: String, onClick: () -> Unit = {}) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = Spacing.S4),
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Text("‹", style = MaterialTheme.typography.titleLarge)
-    }
-    HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.S4))
+private fun MoreItem(label: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit = {}) {
+    HamListRow(
+        title = label,
+        onClick = onClick,
+        leading = {
+            Icon(
+                icon,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+    )
 }
 

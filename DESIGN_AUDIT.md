@@ -169,3 +169,28 @@ rows now paint `background` first. Verified in `d4_tasks_light_grouped`
 rerecapture. Checkbox states confirmed via dump (`checked=false`).
 130%: wraps without clipping (tab labels go two-line — acceptable).
 Seed data wiped after (empty restore), theme back to system.
+
+## D4 — Timetable, round 1 of 3
+
+Shots: `test-evidence/design/d4_timetable_light.png`,
+`d4_timetable_dark.png`, `d4_timetable_font130.png` (+ D0
+`baseline/timetable.png` as before). Seed: 2 overlapping Monday classes
+(14:00–15:30 + 15:00–16:00 LAB) to exercise banner + outlines + now-line.
+VM gains `nowMinute`/`todayDow` (AppClock — same data flow, no new logic).
+
+| Axis | Score | Reason | Fix (<4 only) |
+|---|---|---|---|
+| Hierarchy | 4 | Banner → today pill → blocks reads top-down | — |
+| Rhythm | 4 | Grid + S4/S2 spacing; 20dp block radius consistent | — |
+| Readability | 4 | Gutter digits + block times legible both themes | — |
+| Consistency | 4 | Same ramp roles as Tasks/Today; no literals | — |
+| Interaction | 3 | Tap/long-press unchanged; now-line is display-only | D5: press spring on blocks |
+| Motion | 3 | Now-line pulses; tab/sheet motion is D5 | D5 |
+| Clutter | 4 | Focused grid | — |
+| Feel | 4 | Today pill + now-line make it feel alive vs the void | — |
+
+Notes: gutter labels clip slightly at the screen edge (pre-existing;
+round-2 candidate). `StrokeWidth` tokens added (Hairline 1dp/Thick 3dp —
+new values enter token files first, per rules). Grid geometry
+(HOUR_DP/column widths) kept as layout constants, documented. Seed wiped
+after, theme back to system, 0 FATAL.

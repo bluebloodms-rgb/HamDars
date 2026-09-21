@@ -56,6 +56,12 @@ object ElevationDp {
     val Level3: Dp = 8.dp
 }
 
+/** Outline widths (v3): hairlines, standard borders, thick overlap emphasis. */
+object StrokeWidth {
+    val Hairline: Dp = 1.dp
+    val Thick: Dp = 3.dp
+}
+
 /** Unified status colors (§15.1) with AA on both themes. */
 object Status {
     val Success = Color(0xFF2E7D32)

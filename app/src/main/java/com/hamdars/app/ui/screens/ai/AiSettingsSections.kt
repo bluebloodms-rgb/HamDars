@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.unit.dp
 import com.hamdars.app.ui.kit.SectionLabel
 
@@ -32,7 +33,7 @@ internal fun RemoteSection(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewModel) 
     var key by remember { mutableStateOf("") }
     var sendNames by remember(ui.sendCourseNames) { mutableStateOf(ui.sendCourseNames) }
 
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.S2))
     SectionLabel("اتصال (سازگار با OpenAI)")
     OutlinedTextField(
         value = baseUrl,
@@ -43,7 +44,7 @@ internal fun RemoteSection(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewModel) 
         isError = vm.endpointError != null,
     )
     if (com.hamdars.app.ai.provider.RemoteAiProvider.isInsecureHttp(baseUrl)) {
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.S1))
         Text(
             "این آدرس امن نیست و داده‌ها بدون رمز منتقل می‌شوند",
             style = MaterialTheme.typography.bodySmall,
@@ -51,10 +52,10 @@ internal fun RemoteSection(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewModel) 
         )
     }
     vm.endpointError?.let {
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.S1))
         com.hamdars.app.ui.kit.InlineError(it)
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.S2))
     OutlinedTextField(
         value = model,
         onValueChange = { model = it },
@@ -62,18 +63,18 @@ internal fun RemoteSection(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewModel) 
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.S2))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("ارسال نام درس‌ها", modifier = Modifier.weight(1f))
         Switch(checked = sendNames, onCheckedChange = { sendNames = it })
     }
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(Spacing.S1))
     Button(
         onClick = { vm.saveEndpoint(baseUrl, model, sendNames) },
         modifier = Modifier.fillMaxWidth(),
     ) { Text("ذخیره اتصال") }
 
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.S2))
     SectionLabel("کلید API (فقط در حافظه‌ی خصوصی دستگاه)")
     OutlinedTextField(
         value = key,
@@ -92,7 +93,7 @@ internal fun RemoteSection(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewModel) 
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.S2)) {
         OutlinedButton(onClick = { vm.saveKey(key, false); key = "" }) {
             Text("ذخیره کلید")
         }
@@ -100,10 +101,10 @@ internal fun RemoteSection(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewModel) 
     }
 
     vm.keyMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.S2))
     SectionLabel("تست اتصال")
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.S2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Button(
@@ -116,7 +117,7 @@ internal fun RemoteSection(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewModel) 
         }
     }
     vm.testResult?.let {
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.S1))
         Text(it, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -128,7 +129,7 @@ internal fun LocalPlaceholder(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewMode
         androidx.activity.result.contract.ActivityResultContracts.GetContent(),
     ) { uri -> if (uri != null) vm.importModel(uri) }
     val m = ui.local
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.S2))
     SectionLabel("مدل روی دستگاه")
     Text(
         when (m.status) {
@@ -147,9 +148,9 @@ internal fun LocalPlaceholder(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewMode
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(Spacing.S1))
     vm.localMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.S2)) {
         Button(
             onClick = { picker.launch("*/*") },
             enabled = !vm.localBusy,
@@ -161,7 +162,7 @@ internal fun LocalPlaceholder(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewMode
     }
     if (vm.localBusy) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.S2),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedButton(onClick = { vm.cancelImport() }) { Text("لغو") }

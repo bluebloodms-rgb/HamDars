@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -69,7 +70,7 @@ fun QuickAddBar(
 
         if (showPreview && ui.parsed != null) {
             val p = ui.parsed!!
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.S2))
             DraftPreview(
                 parsed = p,
                 busy = ui.busy,
@@ -86,7 +87,7 @@ fun QuickAddBar(
                 onDismiss = { vm.userRejected(); showPreview = false },
             )
         } else if (showPreview) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Spacing.S1))
             Text(
                 "چیزی فهمیده نشد — فرم دستی باز می‌شود",
                 style = MaterialTheme.typography.bodySmall,
@@ -109,7 +110,7 @@ private fun DraftPreview(
 ) {
     Column {
         Text(parsed.title, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.S1))
         Row(verticalAlignment = Alignment.CenterVertically) {
             val bits = listOfNotNull(
                 parsed.type?.let { taskTypeLabel(it.name) },
@@ -132,7 +133,7 @@ private fun DraftPreview(
             )
         }
         if (aiError != null) InlineError(aiError)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.S1))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = onConfirm) { Text("تایید و ویرایش در فرم") }
             TextButton(onClick = onDismiss) { Text("بی‌خیال") }

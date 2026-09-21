@@ -54,7 +54,7 @@ fun CoachMarksOverlay(screen: String, onDone: () -> Unit) {
         Column(
             Modifier
                 .padding(Spacing.S6)
-                .clip(RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(com.hamdars.app.ui.theme.Radius.Sheet))
                 .background(MaterialTheme.colorScheme.surface)
                 .padding(Spacing.S4),
         ) {

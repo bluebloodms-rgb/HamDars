@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hamdars.app.ai.provider.AiMode
@@ -48,21 +49,21 @@ fun AiSettingsScreen(
 
     Column(
         Modifier
-            .padding(16.dp)
+            .padding(Spacing.S4)
             .verticalScroll(rememberScrollState()),
     ) {
         Text("هوش مصنوعی", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.S1))
         Text(
             "پیش‌فرض خاموش است. حالت روی دستگاه حریم خصوصی را حفظ می‌کند؛ " +
                 "حالت از راه دور یک انتخاب آگاهانه‌ی شماست.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Spacing.S3))
 
         SectionLabel("حالت")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.S2)) {
             FilterChip(
                 selected = ui.mode == AiMode.NONE,
                 onClick = { vm.setMode(AiMode.NONE) },
@@ -90,7 +91,7 @@ fun AiSettingsScreen(
             LocalPlaceholder(ui = ui, vm = vm)
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Spacing.S3))
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("بازگشت")
         }

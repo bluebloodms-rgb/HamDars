@@ -252,3 +252,22 @@ grid. Behavior identical (same progress math, same service calls).
 | Motion | 3 | Static ring | D5 breathing + celebration |
 | Clutter | 5 | Single focus | — |
 | Feel | 4 | Warm ring vs the old flat dial | — |
+
+## D4 — Onboarding/Advisor/QuickAdd/Report alignment, round 1
+
+Scope: token pass only (no layout): coach card radius → Sheet token;
+QuickAdd/AI-settings/Report spacings → grid; report bars → radius-20.
+Bug found live: single-max bar used `fillMaxWidth(1.0)`, crushing its own
+label — now proportional `weight`. Verified in `d4_report_light.png`
+(«فیزیک — ۷۵ دقیقه»). 227/227 green, audit 0, 0 FATAL. Seed wiped after.
+
+| Axis | Score | Reason | Fix (<4 only) |
+|---|---|---|---|
+| Hierarchy | 4 | Unchanged structures | — |
+| Rhythm | 4 | Grid spacing | — |
+| Readability | 4 | Bar labels visible again | — |
+| Consistency | 4 | Tokens, no literals in touched files | — |
+| Interaction | 3 | Unchanged | D5 |
+| Motion | 3 | Unchanged | D5 |
+| Clutter | 4 | Unchanged | — |
+| Feel | 3 | Same look, warmer tokens only | Full feel pass belongs to their D4 owners (report has none — accepted as-is) |

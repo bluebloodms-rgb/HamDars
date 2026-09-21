@@ -61,6 +61,11 @@ fun MoreScreen(
         SectionHeader("درباره")
         MoreItem("درباره برنامه") { navController?.navigate("about") }
         MoreItem("راهنما") { onOpenGuide() }
+        // Design gallery (D3): debug builds only, never in release.
+        if (com.hamdars.app.BuildConfig.DEBUG) {
+            SectionHeader("توسعه")
+            MoreItem("گالری کامپوننت") { navController?.navigate("design-gallery") }
+        }
     }
 }
 

@@ -238,6 +238,14 @@ fun HamdarsNavApp() {
                     onBack = { navController.popBackStack() },
                 )
             }
+            // Design gallery (D3): debug builds only, never in release.
+            if (com.hamdars.app.BuildConfig.DEBUG) {
+                composable("design-gallery") {
+                    com.hamdars.app.ui.kit.ham.HamGalleryScreen(
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+            }
         }
 
         // Upgrade changelog (§16.3) renders above the shell, once per update.

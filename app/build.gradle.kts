@@ -52,6 +52,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // BuildConfig.DEBUG guards the D3 design gallery (debug-only route).
+        buildConfig = true
     }
     // lintVital requires downloading lint-gradle, unavailable in offline builds;
     // full lint runs are done separately when online.

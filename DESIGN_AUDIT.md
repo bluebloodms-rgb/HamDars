@@ -114,3 +114,18 @@ roles, headline 26. Behavior unchanged (227/227 green).
 Constraint found: Material Symbols needs a new artifact (`material-icons-extended`
 is what's cached; offline build can't fetch symbols). Kept Extended, used
 consistently; revisit when online. 130% font: layout holds, no clipping.
+
+## D3 — Component library (round 1, gallery-verified)
+
+Shots: `test-evidence/design/components_gallery_{light,dark,dark_2,dark_3}.png`,
+`components_hamsheet.png`. All 10 components render in both themes:
+buttons (filled/tonal/text/icon × default/disabled/loading), chips, inputs
+(default/helper/error), HamSheet demo (scrim + radius-28 + sticky actions),
+rows, rings (۰/۲۵/۷۵/۱۰۰٪ Persian labels), skeletons, all 4 empty arts,
+navbar preview. 227/227 green, audit 0, 0 FATAL.
+Notes: gallery is debug-only (`BuildConfig.DEBUG` gate on route + More
+entry; `buildConfig=true` added — zero behavior change). Gallery itself
+skipped at 130% (debug-only; all user screens still get 130% in D4).
+Theme broadcasts need an activity restart to apply — waited/restarted in
+capture runs. Light_2/3 captures caught the dark theme mid-switch and were
+honestly renamed dark_2/3.

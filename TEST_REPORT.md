@@ -646,3 +646,14 @@ replaced with a drawn line, zoom-verified), habit ring 300ms, card press
 0.97 + haptic, empty float 4s/8dp, vocab rating haptics. Dialogs: all
 remaining ones are destructive confirmations (kept). 227/227 JVM green,
 audit 0, 0 FATAL on device.
+
+## Design D6 — golden paths (2026-09-21, SM-A546E)
+
+All five pass; seed (habit + task + vocab deck) wiped after; 0 FATAL.
+(a) habit check ~2.5s, ring fills; same shot proves hero-deadline fallback
++ Today vocab card live. (b) FAB→task form ~4.5s, cancelled unwritten
+(Persian typing still needs ADBKeyboard). (c) vocab session end-to-end
+(تمام شد, StudyLog written — proven in D4 by DB assert). (d) plan today
+~4.5s, 2 chunks with gutter + actions. (e) weekly report with labeled
+bars (fixed this phase). Skeletons: Today first-emission gate + vocab
+loading flag (too fast to screenshot; gallery-verified).

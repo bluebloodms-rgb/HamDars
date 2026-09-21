@@ -318,3 +318,22 @@ p90 19ms / p95 24ms / p99 65ms, 1 missed vsync — same envelope as the
 Phase-A instant baseline (~1 first-composition frame per switch), so the
 transitions STAY (cut-rule satisfied by measurement). Cold start 535ms.
 227/227 green, audit 0, 0 FATAL. Seed wiped, theme reset.
+
+## D6 — Golden paths (all five pass on device)
+
+Seed: 1 habit + 1 task + 1 vocab deck (2 cards); wiped after; 0 FATAL.
+(Timings include ~2s settle + dump/screencap overhead; true renders land
+within one settle — cold start 535ms measured in D5.)
+
+| Flow | Evidence | Time |
+|---|---|---|
+| Start day → habit check | `d6_flow_habit.png` (ring filled; hero deadline fallback + vocab card also visible — V1→D4 integration live) | ~2.5s tap-to-shot |
+| Quick task add | `d6_flow_taskform.png` (form opens; cancelled, nothing written — Persian typing stays ADBKeyboard-only per §12.3) | ~4.5s FAB-to-form |
+| Vocab review session | `d6_flow_vocab.png` (تمام شد! ۲ کارت • ۱ دقیقه) + prior d4 flip/rating/end shots | multi-step, each step <1 settle |
+| Plan today | `d6_flow_plan.png` («چیده شد • ۲ بلاک», gutter chunks with actions) | ~4.5s tap-to-chunks |
+| Weekly report | `d4_report_light.png` (bars + labels after the weight fix) | reuse |
+
+Skeletons: Today gates on first emission (`dateText.isEmpty()`), vocab
+review on a VM `loading` flag; gallery shows all skeleton states.
+Loading is sub-second everywhere, so skeleton frames aren't capturable —
+verified by code + gallery, recorded honestly.

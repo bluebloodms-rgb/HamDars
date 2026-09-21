@@ -78,7 +78,11 @@ class VocabReviewViewModel @Inject constructor(
     private val _msg = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     val msg: kotlinx.coroutines.flow.StateFlow<String?> = _msg
 
+    private val _loading = kotlinx.coroutines.flow.MutableStateFlow(true)
+    val loading: kotlinx.coroutines.flow.StateFlow<Boolean> = _loading
+
     fun load(deckId: Long) = viewModelScope.launch {
+        _loading.value = true
         val deck = vocab.deckById(deckId)
         val queue = vocab.queueFor(deckId)
         _state.value = SessionState(
@@ -88,6 +92,7 @@ class VocabReviewViewModel @Inject constructor(
             finished = queue.isEmpty(),
             startedAt = SystemClock.elapsedRealtime(),
         )
+        _loading.value = false
     }
 
     fun todayEpoch(): Long = vocab.today().toEpochDay()
@@ -171,9 +176,30 @@ fun VocabReviewScreen(
 ) {
     val s by viewModel.state.collectAsState()
     val msg by viewModel.msg.collectAsState()
+    val loading by viewModel.loading.collectAsState()
     var flipped by remember { mutableStateOf(false) }
 
     LaunchedEffect(deckId) { viewModel.load(deckId) }
+
+    // Queue-loading skeleton (D6): replaced by content on first load.
+    if (loading) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(Spacing.S4),
+        ) {
+            com.hamdars.app.ui.kit.ham.HamSkeleton(
+                width = Spacing.S7 * 4,
+                height = Spacing.S6,
+            )
+            Spacer(Modifier.height(Spacing.S4))
+            com.hamdars.app.ui.kit.ham.HamSkeleton(
+                width = Spacing.S7 * 7,
+                height = Spacing.S7 * 5,
+            )
+        }
+        return
+    }
 
     Column(
         Modifier

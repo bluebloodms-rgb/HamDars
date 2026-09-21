@@ -681,6 +681,34 @@ private fun VocabDeckPickerSheet(
     }
 }
 
+/** Loading skeletons for the first frame (D6): hero + timeline rows. */
+@Composable
+private fun SkeletonBody(modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .padding(Spacing.S4),
+    ) {
+        com.hamdars.app.ui.kit.ham.HamSkeleton(
+            width = Spacing.S7 * 3,
+            height = Spacing.S6,
+        )
+        Spacer(Modifier.height(Spacing.S2))
+        com.hamdars.app.ui.kit.ham.HamSkeleton(
+            width = Spacing.S7 * 7,
+            height = Spacing.S7 * 3,
+        )
+        Spacer(Modifier.height(Spacing.S2))
+        repeat(3) {
+            com.hamdars.app.ui.kit.ham.HamSkeleton(
+                width = Spacing.S7 * 7,
+                height = Spacing.S6,
+            )
+            Spacer(Modifier.height(Spacing.S1))
+        }
+    }
+}
+
 /** TODAY home screen (D4 "Blossom"): greeting + week strip + hero + timeline + deadlines + habits. */
 @Composable
 fun TodayScreen(
@@ -708,6 +736,11 @@ fun TodayScreen(
             )
         },
     ) { pad ->
+        // Loading skeletons (D6): the initial UiState has an empty dateText;
+        // first real emission replaces these with content. No timers involved.
+        if (state.dateText.isEmpty()) {
+            SkeletonBody(Modifier.padding(pad))
+        } else {
         // LazyColumn (§13): only visible rows are composed, cutting first-frame
         // cost on tab switch from ~35ms to ~2 frames of work.
         androidx.compose.foundation.lazy.LazyColumn(
@@ -991,6 +1024,7 @@ fun TodayScreen(
                 }
             }
         }
+        } // else: content
     }
 
     // Deck picker when several decks have queues (D4).

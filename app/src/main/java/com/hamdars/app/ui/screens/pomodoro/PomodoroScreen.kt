@@ -24,6 +24,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.hamdars.app.ui.kit.ham.HamButton
+import com.hamdars.app.ui.kit.ham.HamButtonVariant
+import com.hamdars.app.ui.kit.ham.HamProgressRing
+import com.hamdars.app.ui.theme.Spacing
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hamdars.app.data.db.Task
@@ -106,26 +110,27 @@ fun PomodoroScreen(taskId: Long? = null, onBack: () -> Unit = {}) {
         "Cycle ${snap.completedWork} of 4"
     }
 
-    Column(Modifier.padding(16.dp)) {
+    Column(Modifier.padding(Spacing.S4)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "برگرد") }
             Text("پومودورو", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
         }
-        Spacer(Modifier.size(8.dp))
+        Spacer(Modifier.size(Spacing.S2))
         val task = ui.task
         if (task != null) {
             Text("تسک: ${task.title}", style = MaterialTheme.typography.bodyLarge)
-            Spacer(Modifier.size(4.dp))
+            Spacer(Modifier.size(Spacing.S1))
         }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.S5),
         ) {
+            // Large ring (D4) with the big countdown overlaid.
             Box(contentAlignment = Alignment.Center) {
-                androidx.compose.material3.CircularProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.size(220.dp),
-                    strokeWidth = 14.dp,
+                HamProgressRing(
+                    progress = progress,
+                    size = 240.dp,
+                    strokeWidth = 12.dp,
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(timeText, style = MaterialTheme.typography.displayMedium)
@@ -135,47 +140,44 @@ fun PomodoroScreen(taskId: Long? = null, onBack: () -> Unit = {}) {
             }
         }
         if (phase == null) {
-            androidx.compose.material3.Button(
+            HamButton(
+                label = "شروع تمرکز",
                 onClick = { com.hamdars.app.service.PomodoroService.start(context, taskId?.takeIf { it > 0 }) },
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                androidx.compose.material3.Text("شروع تمرکز")
-            }
+            )
         } else {
-            androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
             Row(
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.S2),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (snap.running) {
-                    androidx.compose.material3.OutlinedButton(
+                    HamButton(
+                        label = "توقف",
                         onClick = { com.hamdars.app.service.PomodoroService.pause(context) },
+                        variant = HamButtonVariant.Tonal,
                         modifier = Modifier.weight(1f),
-                    ) {
-                        androidx.compose.material3.Text("توقف")
-                    }
+                    )
                 } else {
-                    androidx.compose.material3.Button(
+                    HamButton(
+                        label = "ادامه",
                         onClick = { com.hamdars.app.service.PomodoroService.resume(context) },
                         modifier = Modifier.weight(1f),
-                    ) {
-                        androidx.compose.material3.Text("ادامه")
-                    }
+                    )
                 }
-                androidx.compose.material3.OutlinedButton(
+                HamButton(
+                    label = "رد شدن",
                     onClick = { com.hamdars.app.service.PomodoroService.skip(context) },
+                    variant = HamButtonVariant.Tonal,
                     modifier = Modifier.weight(1f),
-                ) {
-                    androidx.compose.material3.Text("رد شدن")
-                }
-                androidx.compose.material3.OutlinedButton(
+                )
+                HamButton(
+                    label = "بازنشانی",
                     onClick = { com.hamdars.app.service.PomodoroService.reset(context) },
+                    variant = HamButtonVariant.Tonal,
                     modifier = Modifier.weight(1f),
-                ) {
-                    androidx.compose.material3.Text("بازنشانی")
-                }
+                )
             }
-            Spacer(Modifier.size(12.dp))
+            Spacer(Modifier.size(Spacing.S3))
             Text(
                 "با بستن برنامه، تایمر در پس‌زمینه ادامه می‌دهد.",
                 style = MaterialTheme.typography.bodySmall,

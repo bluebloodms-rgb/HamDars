@@ -232,3 +232,23 @@ radius-14. 227/227 green, audit 0, 0 FATAL.
 | Motion | 3 | Stock pushes | D5 shared-axis |
 | Clutter | 4 | One concept per row | — |
 | Feel | 4 | Icons lift it from admin list to app | — |
+
+## D4 — Pomodoro, round 1 of 3
+
+Shots: `test-evidence/design/d4_pomodoro_light.png`,
+`d4_pomodoro_dark.png` (+ D0 `baseline/pomodoro.png` as before).
+Ring replaced with `HamProgressRing` (240dp, 12dp stroke, display
+countdown overlaid); controls are `HamButton` filled/tonal; spacing on
+grid. Behavior identical (same progress math, same service calls).
+227/227 green, audit 0, 0 FATAL.
+
+| Axis | Score | Reason | Fix (<4 only) |
+|---|---|---|---|
+| Hierarchy | 4 | Ring + timer + one start button | — |
+| Rhythm | 4 | Centered composition, S5 breathing room | — |
+| Readability | 4 | Display timer both themes | — |
+| Consistency | 4 | Ham ring/buttons like the rest | — |
+| Interaction | 3 | No press/haptic yet | D5 catalog |
+| Motion | 3 | Static ring | D5 breathing + celebration |
+| Clutter | 5 | Single focus | — |
+| Feel | 4 | Warm ring vs the old flat dial | — |

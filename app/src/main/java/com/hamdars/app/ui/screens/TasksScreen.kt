@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -32,6 +33,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +79,21 @@ class TasksViewModel @Inject constructor(
     fun markAiCoachSeen() =
         onboarding.markCoachSeen(com.hamdars.app.data.onboarding.CoachScreens.AI_QUICKADD)
 
-    data class RowUi(val task: Task, val course: Course?, val countdown: Countdown.Info)
+    data class RowUi(
+        val task: Task,
+        val course: Course?,
+        val countdown: Countdown.Info,
+        val group: TaskGroup = TaskGroup.LATER,
+    )
+
+    /** Sticky group headers (D4): overdue / today / this week / later / done. */
+    enum class TaskGroup(val label: String) {
+        OVERDUE("عقب‌افتاده"),
+        TODAY("امروز"),
+        WEEK("این هفته"),
+        LATER("بعداً"),
+        DONE("تمام‌شده"),
+    }
 
     /** Filter chips (§4.3): empty set = no filter. */
     var courseFilter: Long? by mutableStateOf(null)
@@ -107,6 +123,9 @@ class TasksViewModel @Inject constructor(
                 (statusFilter?.let { t.status == it } ?: true)
         }
         // Spec §4.3: overdue first, then dueAt ascending; DONE sinks to bottom.
+        // D4 groups that order into sticky headers (same relative order).
+        val (_, fri) = com.hamdars.app.core.report.WeeklyReportBuilder.weekRange(now.toLocalDate())
+        val todayIso = now.toLocalDate().toString()
         val sorted = filtered.sortedWith(
             compareBy<Task> { it.status == "DONE" }
                 .thenBy { it.dueAt >= nowIso }
@@ -116,7 +135,16 @@ class TasksViewModel @Inject constructor(
         UiState(
             rows = sorted.map { t ->
                 val due = try { LocalDateTime.parse(t.dueAt) } catch (e: Exception) { now }
-                RowUi(t, courses.find { it.id == t.courseId }, Countdown.text(due, now, s.persianDigits))
+                val countdown = Countdown.text(due, now, s.persianDigits)
+                val dueDate = try { t.dueAt.substring(0, 10) } catch (e: Exception) { todayIso }
+                val group = when {
+                    t.status == "DONE" -> TaskGroup.DONE
+                    countdown.overdue -> TaskGroup.OVERDUE
+                    dueDate == todayIso -> TaskGroup.TODAY
+                    dueDate <= fri.toString() -> TaskGroup.WEEK
+                    else -> TaskGroup.LATER
+                }
+                RowUi(t, courses.find { it.id == t.courseId }, countdown, group)
             },
             courses = courses,
             persian = s.persianDigits,
@@ -146,8 +174,8 @@ class TasksViewModel @Inject constructor(
 
     fun setDone(task: Task, done: Boolean) = viewModelScope.launch { taskService.setStatus(task, done) }
 }
-/** TASKS screen (§4.3): list + filters + detail + add/edit + done toggle. */
-@OptIn(ExperimentalLayoutApi::class)
+/** TASKS screen (D4): grouped list + swipe-to-done + detail + add/edit. */
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun TasksScreen(
     viewModel: TasksViewModel = hiltViewModel(),
@@ -168,8 +196,11 @@ fun TasksScreen(
     androidx.compose.runtime.LaunchedEffect(quickUi.aiOn) {
         showAiCoach = quickUi.aiOn && !viewModel.aiCoachSeen()
     }
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     Scaffold(
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { showForm = true },
@@ -220,14 +251,40 @@ fun TasksScreen(
                     actionHint = "با دکمه «تسک جدید» اولین تسکت رو اضافه کن",
                 )
             } else {
+                // D4: sticky group headers (overdue / today / this week / later / done).
                 LazyColumn(Modifier.fillMaxSize()) {
-                    items(state.rows, key = { it.task.id }) { row ->
-                        TaskRow(
-                            row = row,
-                            onToggleDone = { viewModel.setDone(row.task, it) },
-                            onOpen = { detailTask = row.task },
-                        )
-                        androidx.compose.material3.HorizontalDivider()
+                    TasksViewModel.TaskGroup.entries.forEach { group ->
+                        val grouped = state.rows.filter { it.group == group }
+                        if (grouped.isNotEmpty()) {
+                            stickyHeader(key = "grp_${group.name}") {
+                                Text(
+                                    group.label,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(MaterialTheme.colorScheme.background)
+                                        .padding(vertical = Spacing.S1),
+                                )
+                            }
+                            items(grouped, key = { "${it.task.id}_${it.task.status}" }) { row ->
+                                SwipeDoneRow(
+                                    row = row,
+                                    onToggleDone = { viewModel.setDone(row.task, it) },
+                                    onOpen = { detailTask = row.task },
+                                    onSwipeDone = {
+                                        viewModel.setDone(row.task, true)
+                                        scope.launch {
+                                            val r = snackbar.showSnackbar("انجام شد", actionLabel = "برگردان")
+                                            if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                                viewModel.setDone(row.task, false)
+                                            }
+                                        }
+                                    },
+                                )
+                                androidx.compose.material3.HorizontalDivider()
+                            }
+                        }
                     }
                 }
             }
@@ -294,10 +351,12 @@ private fun TaskRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
             .clickable(onClick = onOpen)
-            .padding(vertical = Spacing.S2),
+            .padding(vertical = Spacing.S1),
     ) {
         Checkbox(checked = done, onCheckedChange = onToggleDone)
+        // Compact row (D4): course color + type + countdown chip in one line.
         Column(Modifier.weight(1f)) {
             Text(
                 row.task.title,
@@ -314,25 +373,26 @@ private fun TaskRow(
                     Spacer(Modifier.size(Spacing.S1))
                 }
                 Text(taskTypeLabel(row.task.type), style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.size(Spacing.S2))
+                // Countdown chip: terracotta = overdue, amber container = due today (v3 ramp).
+                val bg = when {
+                    row.countdown.overdue -> MaterialTheme.colorScheme.tertiary
+                    row.countdown.text == "امروز!" -> MaterialTheme.colorScheme.secondaryContainer
+                    else -> MaterialTheme.colorScheme.surfaceVariant
+                }
+                val fg = when {
+                    row.countdown.overdue -> MaterialTheme.colorScheme.onTertiary
+                    row.countdown.text == "امروز!" -> MaterialTheme.colorScheme.onSecondaryContainer
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Box(
+                    Modifier
+                        .background(bg, CircleShape)
+                        .padding(horizontal = Spacing.S2, vertical = Spacing.S1),
+                ) {
+                    Text(row.countdown.text, style = MaterialTheme.typography.labelSmall, color = fg)
+                }
             }
-        }
-        // Countdown chip: terracotta = overdue, amber container = due today (v3 ramp).
-        val bg = when {
-            row.countdown.overdue -> MaterialTheme.colorScheme.tertiary
-            row.countdown.text == "امروز!" -> MaterialTheme.colorScheme.secondaryContainer
-            else -> MaterialTheme.colorScheme.surfaceVariant
-        }
-        val fg = when {
-            row.countdown.overdue -> MaterialTheme.colorScheme.onTertiary
-            row.countdown.text == "امروز!" -> MaterialTheme.colorScheme.onSecondaryContainer
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-        }
-        Box(
-            Modifier
-                .background(bg, CircleShape)
-                .padding(horizontal = Spacing.S3, vertical = Spacing.S1),
-        ) {
-            Text(row.countdown.text, style = MaterialTheme.typography.labelSmall, color = fg)
         }
         // Priority indicator
         val pColor = when (row.task.priority) {
@@ -346,6 +406,55 @@ private fun TaskRow(
                 .size(Spacing.S2)
                 .background(pColor, CircleShape),
         )
+    }
+}
+
+/**
+ * Swipe-to-done row (D4): either direction reveals primaryContainer + check;
+ * release marks done and the screen offers undo via snackbar. Already-done
+ * rows snap back (no-op). Check icon + container use v3 roles (terracotta is
+ * reserved for destructive deletes, not for completing).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeDoneRow(
+    row: TasksViewModel.RowUi,
+    onToggleDone: (Boolean) -> Unit,
+    onOpen: () -> Unit,
+    onSwipeDone: () -> Unit,
+) {
+    val done = row.task.status == "DONE"
+    val dismissState = androidx.compose.material3.rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            if (value != androidx.compose.material3.SwipeToDismissBoxValue.Settled && !done) {
+                onSwipeDone()
+                true
+            } else {
+                false
+            }
+        },
+    )
+    androidx.compose.material3.SwipeToDismissBox(
+        state = dismissState,
+        enableDismissFromStartToEnd = true,
+        enableDismissFromEndToStart = true,
+        backgroundContent = {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .padding(horizontal = Spacing.S4),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Icon(
+                    androidx.compose.material.icons.Icons.Default.Check,
+                    contentDescription = "انجام شد",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        },
+    ) {
+        TaskRow(row = row, onToggleDone = onToggleDone, onOpen = onOpen)
     }
 }
 

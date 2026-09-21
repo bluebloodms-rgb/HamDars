@@ -133,17 +133,39 @@ honestly renamed dark_2/3.
 
 ## D4 — Today redesign (code landed; screenshots pending phone)
 
-VM: greeting (day-part Persian), hero (next class by start time else nearest
-deadline, with tab target), Saturday-first week strip (single-letter days,
-today pill), vocab queues flow (empty until V2). UI: HamCard hero with
-display-size time + course dot + ramp chip, tappable week strip (opens
-timetable = week context), minute gutter + color bar on timeline rows,
-tertiary/secondaryContainer deadline ramp, at-risk + growth-success colors
-fixed to roles, vocab card + deck picker (navigates to V2's
-vocab/review/{id}; unreachable until V2 builds it — no creation UI exists).
-Nav: Today route gains onOpenTimetable/onOpenTasks (same popUpTo pattern as
-the bottom bar). 227/227 green, audit 0, assembleDebug green, installed OK.
-Round-1 screenshots (light/dark populated + empty + 130%) PENDING — phone
-dropped mid-capture twice tonight; seeded JSON ready at
-/tmp/opencode/today_seed.json (recreate on the day: course + session 22:00
-+ overdue/today tasks + habit via DEBUG_RESTORE).
+## D4 — Today redesign, continued (round-1 critique deferred)
+
+Code landed in `4ce13e1` (VM: greeting/hero/week/vocab; HamCard hero,
+tappable week strip, minute gutter, ramp, vocab card + picker; nav params
+mirror the bottom-bar pattern). Round-1 screenshots + scoring PENDING —
+phone dropped mid-capture; seeded JSON recipe kept at
+/tmp/opencode/today_seed.json (recreate on the day).
+
+## D4 — Tasks layout, round 1 of 3
+
+Shots: `test-evidence/design/d4_tasks_light_grouped.png`,
+`d4_tasks_dark_grouped.png`, `d4_tasks_font130.png`, `d4_tasks_swipe_done.png`
+(+ D0 `baseline/tasks.png`, D2 `d2_tasks_*` as before).
+VM: `RowUi.group` (OVERDUE/TODAY/WEEK/LATER/DONE via `WeeklyReportBuilder.weekRange`,
+same relative order as the old sort). UI: sticky headers, compact rows
+(course dot + type + chip one line), `SwipeDoneRow` (both directions,
+primaryContainer + check; terracotta stays reserved for deletes), undo
+snackbar («انجام شد» + «برگردان»). 227/227 green, audit 0, 0 FATAL.
+
+| Axis | Score | Reason | Fix (<4 only) |
+|---|---|---|---|
+| Hierarchy | 4 | Headers carry the list; hero task is the overdue group | — |
+| Rhythm | 4 | Grid spacing holds; headers breathe | — |
+| Readability | 4 | Ramp pairs verified both themes | — |
+| Consistency | 4 | Same ramp/chips as Today; no literals | — |
+| Interaction | 4 | Swipe + undo verified live; 48dp targets | — |
+| Motion | 3 | Stock swipe/spring; catalog micro-motion is D5 | D5 |
+| Clutter | 3 | Chip wall still shows for 4 tasks | D4 round 2: hide type filters when list is short/empty |
+| Feel | 4 | Grouped + warm + working undo reads calm | — |
+
+Round-1 bug found and fixed same session: `SwipeToDismissBox`
+background bled full-width behind every row (transparent row content) —
+rows now paint `background` first. Verified in `d4_tasks_light_grouped`
+rerecapture. Checkbox states confirmed via dump (`checked=false`).
+130%: wraps without clipping (tab labels go two-line — acceptable).
+Seed data wiped after (empty restore), theme back to system.

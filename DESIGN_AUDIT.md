@@ -194,3 +194,21 @@ round-2 candidate). `StrokeWidth` tokens added (Hairline 1dp/Thick 3dp —
 new values enter token files first, per rules). Grid geometry
 (HOUR_DP/column widths) kept as layout constants, documented. Seed wiped
 after, theme back to system, 0 FATAL.
+
+## D4 — Today redesign, round 1 of 3 (shot-verified)
+
+Shots: `test-evidence/design/d4_today_light_populated.png`,
+`d4_today_dark_populated.png`, `d4_today_font130.png` (+ D0
+`baseline/today.png` as before). Seed: course + Monday 22:00 class + overdue/
+today tasks + habit (wiped after; theme back to system; 0 FATAL).
+
+| Axis | Score | Reason | Fix (<4 only) |
+|---|---|---|---|
+| Hierarchy | 4 | Hero dominates; one glance = next class | — |
+| Rhythm | 4 | S4/S3/S2 grid holds | — |
+| Readability | 4 | Display numerals + ramp legible both themes | — |
+| Consistency | 4 | Same ramp/chips/cards as Tasks | — |
+| Interaction | 3 | Hero/strip taps work, no press feedback yet | D5 catalog |
+| Motion | 3 | Stock motion | D5 catalog |
+| Clutter | 4 | Greeting, strip, hero, planner, timeline, deadlines, habits = 7 max | — |
+| Feel | 4 | Greeting + hero + warm paper vs baseline 3 | — |

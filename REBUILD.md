@@ -305,8 +305,23 @@ Title = cleaned remainder. Example: `«تکلیف ریاضی فردا ساعت �
    chellehs→growth, bites→habit+chelleh) → write a safety copy of the
    current DB via `SafetyBackupStore` (Part C — produced inside, no
    caller pre-export) → single transaction
-   (clear all, re-insert preserving ids) → `scheduleAll()`. Replace-all,
-   never partial.
+  (clear all, re-insert preserving ids) → `scheduleAll()`. Replace-all,
+  never partial.
+- Backup compatibility (item 3): fixtures `test-evidence/fixtures/
+  backup_v{1,2,3,4}.json` + `BackupCompatTest` (androidTest, all green).
+  Backup versions shipped 1→2→4 (no v3 backup ever existed; the v3
+  fixture is a faithful v2+chelleh-settings reconstruction, labeled).
+  v6 export adds `vocab_decks/cards/review_logs` (+course attributes
+  since v5, AI tables since v4, Chelleh tables since v2).
+
+  | import ↓ | result on current code |
+  |---|---|
+  | v1 (M6 base keys) | base tables restored; courses normalized to importance/difficulty 3, volumePages 0; settings/AI/vocab fall back to defaults |
+  | v2 (+Chelleh rows) | + growth habit/chelleh/bite restored |
+  | v3 (v2 + chelleh settings) | custom `chellehGraceEnabled`/`chellehNudgeTime` pass through untouched |
+  | v4 (+AI rows) | AI settings/remote/local/history/suggestions restored |
+  | v5 (v4 + course attrs) | restored as-is (covered by `VocabBackupTest` minimal shape) |
+  | v6 (current) | byte-identical roundtrip (covered by `VocabBackupTest`) |
 - Pomodoro: `PomodoroState` (SharedPrefs snapshot: phase, endAt,
   remaining, total, taskId, completedWork, running). `PomodoroController`
   (`start` WORK snap, never clobbers a running cycle; `pause/resume/

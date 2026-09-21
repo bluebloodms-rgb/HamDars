@@ -708,3 +708,13 @@ Shipped instead: `AdviseStudyTest` 4/4 (tuning knobs travel untouched —
 currently maxTokens=1024/timeoutMs=90s; failure mapping; blank→Malformed;
 oversize truncated to 4000 by policy, never sent raw), so retuning is a
 one-constant change with a locked test. 230/230 JVM green; audit 0.
+
+## Item 3 — backup compat fixtures + tests (2026-09-22, SM-A546E)
+
+Fixtures `test-evidence/fixtures/backup_v{1,2,3,4}.json` (v1 = exact M6-era
+11 keys, courses without study-plan attrs, settings without chelleh fields;
+v2 = +Chelleh rows; v3 = v2 + custom chelleh settings — reconstructed, no v3
+backup ever shipped; v4 = +AI rows). `BackupCompatTest` **4/4 green** on
+device: v1 tables + normalization (3/3/0) + defaults; v2 Chelleh rows;
+v3 custom settings passthrough; v4 AI rows. Matrix published in REBUILD §3.6.
+230/230 JVM green; audit 0.

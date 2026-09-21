@@ -111,9 +111,10 @@ roles, headline 26. Behavior unchanged (227/227 green).
 | Clutter | 3 | Chip wall unchanged | D4: hide type filters when empty |
 | Feel | 4 | Warm paper + working ramp read calmer than baseline | — |
 
-Constraint found: Material Symbols needs a new artifact (`material-icons-extended`
-is what's cached; offline build can't fetch symbols). Kept Extended, used
-consistently; revisit when online. 130% font: layout holds, no clipping.
+Constraint (standing): Material Symbols needs a new artifact
+(`material-icons-extended` is what's cached; offline build can't fetch
+symbols). Kept Extended, used consistently; revisit when online. 130% font:
+layout holds, no clipping (Tasks pilot).
 
 ## D3 — Component library (round 1, gallery-verified)
 
@@ -129,3 +130,20 @@ skipped at 130% (debug-only; all user screens still get 130% in D4).
 Theme broadcasts need an activity restart to apply — waited/restarted in
 capture runs. Light_2/3 captures caught the dark theme mid-switch and were
 honestly renamed dark_2/3.
+
+## D4 — Today redesign (code landed; screenshots pending phone)
+
+VM: greeting (day-part Persian), hero (next class by start time else nearest
+deadline, with tab target), Saturday-first week strip (single-letter days,
+today pill), vocab queues flow (empty until V2). UI: HamCard hero with
+display-size time + course dot + ramp chip, tappable week strip (opens
+timetable = week context), minute gutter + color bar on timeline rows,
+tertiary/secondaryContainer deadline ramp, at-risk + growth-success colors
+fixed to roles, vocab card + deck picker (navigates to V2's
+vocab/review/{id}; unreachable until V2 builds it — no creation UI exists).
+Nav: Today route gains onOpenTimetable/onOpenTasks (same popUpTo pattern as
+the bottom bar). 227/227 green, audit 0, assembleDebug green, installed OK.
+Round-1 screenshots (light/dark populated + empty + 130%) PENDING — phone
+dropped mid-capture twice tonight; seeded JSON ready at
+/tmp/opencode/today_seed.json (recreate on the day: course + session 22:00
++ overdue/today tasks + habit via DEBUG_RESTORE).

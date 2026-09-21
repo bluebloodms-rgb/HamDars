@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,12 +16,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,7 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import com.hamdars.app.ui.theme.ElevationDp
+import com.hamdars.app.ui.theme.Radius
+import com.hamdars.app.ui.theme.Spacing
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hamdars.app.service.PlanService
 // __CHUNK2__
@@ -66,6 +71,7 @@ import com.hamdars.app.data.db.TaskDao
 import com.hamdars.app.data.repo.SettingsRepository
 import com.hamdars.app.service.ChellehService
 import com.hamdars.app.service.ReminderScheduler
+import com.hamdars.app.service.VocabService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -89,6 +95,7 @@ class TodayViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     private val taskService: com.hamdars.app.service.TaskService,
     private val planService: PlanService,
+    private val vocabService: VocabService,
 ) : ViewModel() {
 
     val appClock: AppClock get() = clock
@@ -115,8 +122,29 @@ class TodayViewModel @Inject constructor(
 
     data class DeadlineUi(val task: Task, val countdown: Countdown.Info)
 
+    /** Hero "Next" card (D4): next class today, else nearest deadline, else null. */
+    data class HeroUi(
+        val title: String,
+        val subtitle: String,
+        val timeText: String,
+        val colorHex: String,
+        val chipText: String,
+        val overdue: Boolean,
+        val toTimetable: Boolean, // true = class (timetable), false = deadline (tasks)
+    )
+
+    /** One week-strip cell (Saturday-first Jalali week containing today). */
+    data class WeekDayUi(
+        val label: String, // single-letter weekday (ش ی د س چ پ ج)
+        val dayText: String, // Jalali day number, Persian digits
+        val isToday: Boolean,
+    )
+
     data class UiState(
         val dateText: String = "",
+        val greeting: String = "",
+        val hero: HeroUi? = null,
+        val week: List<WeekDayUi> = emptyList(),
         val items: List<Item> = emptyList(),
         val deadlines: List<DeadlineUi> = emptyList(),
         val habits: List<Pair<Habit, Boolean>> = emptyList(),
@@ -256,8 +284,45 @@ class TodayViewModel @Inject constructor(
         // Habits checklist for today (§4.1).
         val checkedIds = checks.map { it.habitId }.toSet()
 
+        // D4 hero: next class today (by start time), else nearest deadline.
+        val nowMinute = now.hour * 60 + now.minute
+        val nextSession = c.sessions
+            .filter { it.dayOfWeek == dow && it.startMinute > nowMinute }
+            .minByOrNull { it.startMinute }
+        val hero = if (nextSession != null) {
+            val course = courseById[nextSession.courseId]
+            HeroUi(
+                title = course?.name ?: "؟",
+                subtitle = typeLabel(nextSession.type) +
+                    (if (!nextSession.location.isNullOrBlank()) " · " + nextSession.location else ""),
+                timeText = PersianDigits.time(nextSession.startMinute, persian),
+                colorHex = course?.color ?: "#2D6A4F",
+                chipText = Countdown.text(
+                    now.toLocalDate().atTime(nextSession.startMinute / 60, nextSession.startMinute % 60),
+                    now, persian,
+                ).text,
+                overdue = false,
+                toTimetable = true,
+            )
+        } else {
+            deadlines.firstOrNull()?.let { d ->
+                HeroUi(
+                    title = d.task.title,
+                    subtitle = taskTypeLabel(d.task.type),
+                    timeText = PersianDigits.toPersian(d.task.dueAt.substring(11, 16)),
+                    colorHex = "#2D6A4F",
+                    chipText = d.countdown.text,
+                    overdue = d.countdown.overdue,
+                    toTimetable = false,
+                )
+            }
+        }
+
         UiState(
             dateText = headerText(now.toLocalDate(), persian),
+            greeting = greetingFor(now.hour),
+            hero = hero,
+            week = weekStrip(now.toLocalDate(), persian),
             items = (sessionItems + blockItems + chunkItems).sortedBy { it.startMinute },
             deadlines = deadlines,
             habits = habits.map { h -> h to (h.id in checkedIds) },
@@ -379,6 +444,34 @@ class TodayViewModel @Inject constructor(
         val raw = "${JalaliDate.WEEKDAYS[dow]} ${j.jd} ${j.monthName} ${j.jy}"
         return if (persian) PersianDigits.toPersian(raw) else raw
     }
+
+    /** Short day-part greeting (D4 header). */
+    private fun greetingFor(hour: Int): String = when (hour) {
+        in 5..11 -> "صبح بخیر"
+        in 12..16 -> "ظهر بخیر"
+        in 17..19 -> "عصر بخیر"
+        else -> "شب بخیر"
+    }
+
+    /** Saturday-first Jalali week strip containing [today] (D4 header). */
+    private fun weekStrip(today: java.time.LocalDate, persian: Boolean): List<WeekDayUi> {
+        val dow = JalaliDate.iranDayOfWeek(today)
+        val sat = today.minusDays(dow.toLong())
+        return (0..6).map { i ->
+            val date = sat.plusDays(i.toLong())
+            val j = JalaliDate.fromGregorian(date)
+            WeekDayUi(
+                label = JalaliDate.WEEKDAYS[i].take(1),
+                dayText = if (persian) PersianDigits.toPersian(j.jd.toString()) else j.jd.toString(),
+                isToday = date == today,
+            )
+        }
+    }
+
+    /** Vocab decks with a non-empty queue, for the Today card (D4; empty forever until V2). */
+    val vocabQueues: kotlinx.coroutines.flow.StateFlow<List<VocabService.DeckQueue>> =
+        kotlinx.coroutines.flow.flow { emit(vocabService.decksWithQueue()) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 }
 
 @Composable
@@ -388,16 +481,16 @@ private fun TimelineItemRow(
     viewModel: TodayViewModel,
 ) {
     val color = CoursePalette.parse(item.colorHex)
-    // At-risk chunks render red (§5).
-    val accent = if (item.chunkAtRisk) Color(0xFFB3261E) else color
+    // At-risk chunks render terracotta (v3 urgency).
+    val accent = if (item.chunkAtRisk) MaterialTheme.colorScheme.tertiary else color
     var showActions by remember { mutableStateOf(false) }
     var showMove by remember { mutableStateOf(false) }
     var showResize by remember { mutableStateOf(false) }
     androidx.compose.material3.Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(Radius.Card),
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).then(
+        tonalElevation = ElevationDp.Level1,
+        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.S1).then(
             if (item.chunkId != null) {
                 Modifier.clickable { showActions = true }
             } else Modifier
@@ -405,29 +498,38 @@ private fun TimelineItemRow(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(Spacing.S3),
         ) {
-            Box(
-                Modifier
-                    .size(12.dp)
-                    .background(accent, RoundedCornerShape(4.dp)),
-            )
-            Spacer(Modifier.size(12.dp))
+            // Minute gutter (D4): start time + color bar.
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    PersianDigits.time(item.startMinute, persian),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.size(Spacing.S1))
+                Box(
+                    Modifier
+                        .size(width = Spacing.S1, height = Spacing.S6)
+                        .background(accent, CircleShape),
+                )
+            }
+            Spacer(Modifier.size(Spacing.S3))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (item.isLab) {
                         Icon(
                             Icons.Default.Science, "آزمایشگاه",
-                            tint = color, modifier = Modifier.size(16.dp),
+                            tint = color, modifier = Modifier.size(Spacing.S4),
                         )
-                        Spacer(Modifier.size(4.dp))
+                        Spacer(Modifier.size(Spacing.S1))
                     }
                     if (item.chunkPinned) {
                         Icon(
                             Icons.Default.PushPin, "سنجاق‌شده",
-                            tint = accent, modifier = Modifier.size(16.dp),
+                            tint = accent, modifier = Modifier.size(Spacing.S4),
                         )
-                        Spacer(Modifier.size(4.dp))
+                        Spacer(Modifier.size(Spacing.S1))
                     }
                     Text(item.title, style = MaterialTheme.typography.titleMedium)
                 }
@@ -479,35 +581,114 @@ private fun TimelineItemRow(
 
 @Composable
 private fun DeadlineRow(d: TodayViewModel.DeadlineUi) {
+    // Countdown ramp (v3): terracotta = overdue, amber container = due today.
     val bg = when {
-        d.countdown.overdue -> Color(0xFFB3261E)
-        d.countdown.text == "امروز!" -> Color(0xFFEE9B00)
+        d.countdown.overdue -> MaterialTheme.colorScheme.tertiary
+        d.countdown.text == "امروز!" -> MaterialTheme.colorScheme.secondaryContainer
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
     val fg = when {
-        d.countdown.overdue -> Color.White
-        d.countdown.text == "امروز!" -> Color(0xFF3A2B00)
+        d.countdown.overdue -> MaterialTheme.colorScheme.onTertiary
+        d.countdown.text == "امروز!" -> MaterialTheme.colorScheme.onSecondaryContainer
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.S2),
     ) {
         Text(d.task.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Box(
             Modifier
-                .background(bg, RoundedCornerShape(50))
-                .padding(horizontal = 10.dp, vertical = 4.dp),
+                .background(bg, androidx.compose.foundation.shape.CircleShape)
+                .padding(horizontal = Spacing.S3, vertical = Spacing.S1),
         ) {
             Text(d.countdown.text, style = MaterialTheme.typography.labelSmall, color = fg)
         }
     }
 }
 
-/** TODAY home screen (§4.1): merged timeline + deadlines card + habits (§17.4c growth). */
+/** Saturday-first week strip (D4): today pill highlighted; tap = week context (timetable). */
+@Composable
+private fun WeekStrip(
+    week: List<TodayViewModel.WeekDayUi>,
+    onDayClick: () -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        week.forEach { day ->
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = Spacing.S7)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .clickable(onClick = onDayClick)
+                    .background(
+                        if (day.isToday) MaterialTheme.colorScheme.primaryContainer
+                        else Color.Transparent,
+                    )
+                    .padding(vertical = Spacing.S1),
+            ) {
+                Text(
+                    day.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (day.isToday) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+                Text(
+                    day.dayText,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (day.isToday) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Deck picker sheet when several decks have queues (D4). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VocabDeckPickerSheet(
+    queues: List<VocabService.DeckQueue>,
+    onDismiss: () -> Unit,
+    onPick: (Long) -> Unit,
+) {
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(
+            topStart = com.hamdars.app.ui.theme.Radius.Sheet,
+            topEnd = com.hamdars.app.ui.theme.Radius.Sheet,
+        ),
+    ) {
+        Text(
+            "کدام دسته؟",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = Spacing.S4, vertical = Spacing.S1),
+        )
+        queues.forEach { q ->
+            com.hamdars.app.ui.kit.ham.HamListRow(
+                title = q.deck.name,
+                subtitle = "${PersianDigits.num(q.dueCount + q.newCount)} کارت",
+                onClick = { onPick(q.deck.id) },
+            )
+        }
+        Spacer(Modifier.height(Spacing.S4))
+    }
+}
+
+/** TODAY home screen (D4 "Blossom"): greeting + week strip + hero + timeline + deadlines + habits. */
 @Composable
 fun TodayScreen(
     onOpenGrowth: (Long) -> Unit = {},
+    onOpenTimetable: () -> Unit = {},
+    onOpenTasks: () -> Unit = {},
+    onOpenVocabDeck: (Long) -> Unit = {},
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
@@ -516,6 +697,8 @@ fun TodayScreen(
     var showTaskForm by remember { mutableStateOf(false) }
     var planning by remember { mutableStateOf(false) }
     val courses by viewModel.courses.collectAsState()
+    val vocabQueues by viewModel.vocabQueues.collectAsState()
+    var showVocabPicker by remember { mutableStateOf(false) }
 
     Scaffold(
         floatingActionButton = {
@@ -532,11 +715,72 @@ fun TodayScreen(
             modifier = Modifier
                 .padding(pad)
                 .fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(Spacing.S4),
         ) {
             item(key = "header") {
+                Text(state.greeting, style = MaterialTheme.typography.titleMedium)
                 Text(state.dateText.ifEmpty { "…" }, style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Spacing.S3))
+                WeekStrip(
+                    week = state.week,
+                    onDayClick = { onOpenTimetable() },
+                )
+                Spacer(Modifier.height(Spacing.S2))
+            }
+
+            // Hero "Next" card (D4): next class or nearest deadline; tap = open its tab.
+            state.hero?.let { hero ->
+                item(key = "hero") {
+                    com.hamdars.app.ui.kit.ham.HamCard(
+                        onClick = { if (hero.toTimetable) onOpenTimetable() else onOpenTasks() },
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(Spacing.S4),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(Spacing.S6)
+                                    .background(
+                                        CoursePalette.parse(hero.colorHex),
+                                        androidx.compose.foundation.shape.CircleShape,
+                                    ),
+                            )
+                            Spacer(Modifier.size(Spacing.S3))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    hero.timeText,
+                                    style = MaterialTheme.typography.displayMedium,
+                                )
+                                Text(hero.title, style = MaterialTheme.typography.titleLarge)
+                                Text(
+                                    hero.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            val chipBg = if (hero.overdue) {
+                                MaterialTheme.colorScheme.tertiary
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            }
+                            val chipFg = if (hero.overdue) {
+                                MaterialTheme.colorScheme.onTertiary
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            }
+                            Box(
+                                Modifier.background(
+                                    chipBg,
+                                    androidx.compose.foundation.shape.CircleShape,
+                                ).padding(horizontal = Spacing.S3, vertical = Spacing.S1),
+                            ) {
+                                Text(hero.chipText, style = MaterialTheme.typography.labelSmall, color = chipFg)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(Spacing.S2))
+                }
             }
 
             // Auto-planner entries (§5): daily + weekly variants.
@@ -559,7 +803,7 @@ fun TodayScreen(
                     }
                     if (state.planMessage == null) {
                         androidx.compose.material3.LinearProgressIndicator(
-                            Modifier.fillMaxWidth().padding(top = 8.dp),
+                            Modifier.fillMaxWidth().padding(top = Spacing.S2),
                         )
                     }
                 }
@@ -568,7 +812,7 @@ fun TodayScreen(
                         msg,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = Spacing.S2),
                     )
                 }
                 // At-risk warning banner (§5 edge case).
@@ -576,11 +820,11 @@ fun TodayScreen(
                     Text(
                         "هشدار: ${PersianDigits.toPersian(state.atRiskCount.toString())} بلاک بعد از مهلت تسک افتاده (قرمز)",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFB3261E),
-                        modifier = Modifier.padding(top = 8.dp),
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(top = Spacing.S2),
                     )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Spacing.S2))
             }
 
             // Timeline (merged, §4.1)
@@ -590,7 +834,7 @@ fun TodayScreen(
                         "امروز هنوز برنامه‌ای نداری",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 12.dp),
+                        modifier = Modifier.padding(vertical = Spacing.S3),
                     )
                 }
             } else {
@@ -603,9 +847,9 @@ fun TodayScreen(
             }
 
             item(key = "deadlinesTitle") {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(Spacing.S4))
                 Text("ددلاین‌ها", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(Spacing.S1))
             }
             if (state.deadlines.isEmpty()) {
                 item(key = "deadlinesEmpty") {
@@ -613,7 +857,7 @@ fun TodayScreen(
                         "تسکی با مهلت نداری",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp),
+                        modifier = Modifier.padding(vertical = Spacing.S2),
                     )
                 }
             } else {
@@ -627,9 +871,9 @@ fun TodayScreen(
             }
 
             item(key = "habitsTitle") {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(Spacing.S4))
                 Text("عادت‌های امروز", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(Spacing.S1))
             }
             if (state.habits.isEmpty()) {
                 item(key = "habitsEmpty") {
@@ -637,7 +881,7 @@ fun TodayScreen(
                         "عادتی ثبت نکردی — از بخش «بیشتر» اضافه کن",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp),
+                        modifier = Modifier.padding(vertical = Spacing.S2),
                     )
                 }
             } else {
@@ -661,9 +905,9 @@ fun TodayScreen(
             // §17.4c — growth (chelleh) habits: tap = check SMALL, button = open detail.
             if (growth.isNotEmpty()) {
                 item(key = "growthTitle") {
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(Spacing.S4))
                     Text("عادت‌های چله‌ای", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(Spacing.S1))
                 }
                 itemsIndexed(
                     growth,
@@ -676,7 +920,7 @@ fun TodayScreen(
                             .clickable { viewModel.checkGrowthSmall(g.habit.id) },
                     ) {
                         Text(g.habit.emoji, style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.size(8.dp))
+                        Spacer(Modifier.size(Spacing.S2))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 g.habit.name,
@@ -690,7 +934,7 @@ fun TodayScreen(
                             )
                         }
                         TextButton(onClick = { onOpenGrowth(g.habit.id) }) { Text("جزئیات") }
-                        Spacer(Modifier.size(8.dp))
+                        Spacer(Modifier.size(Spacing.S2))
                         IconButton(onClick = { viewModel.checkGrowthSmall(g.habit.id) }) {
                             Icon(Icons.Default.Add, "ثبت لقمه")
                         }
@@ -702,7 +946,7 @@ fun TodayScreen(
                             msg,
                             style = MaterialTheme.typography.bodySmall,
                             color = if (msg == "ثبت شد ✔") {
-                                MaterialTheme.colorScheme.tertiary
+                                MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.error
                             },
@@ -710,7 +954,51 @@ fun TodayScreen(
                     }
                 }
             }
+
+            // Vocab card (D4): only when a queue exists. V2 provides the
+            // vocab/review/{deckId} route that onOpenVocabDeck navigates to.
+            if (vocabQueues.isNotEmpty()) {
+                val total = vocabQueues.sumOf { it.dueCount + it.newCount }
+                item(key = "vocabCard") {
+                    Spacer(Modifier.height(Spacing.S4))
+                    com.hamdars.app.ui.kit.ham.HamCard(
+                        onClick = {
+                            if (vocabQueues.size == 1) onOpenVocabDeck(vocabQueues.first().deck.id)
+                            else showVocabPicker = true
+                        },
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(Spacing.S4),
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("مرور لغت", style = MaterialTheme.typography.titleLarge)
+                                Text(
+                                    "${PersianDigits.num(total)} کارت",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            androidx.compose.material3.Button(onClick = {
+                                if (vocabQueues.size == 1) onOpenVocabDeck(vocabQueues.first().deck.id)
+                                else showVocabPicker = true
+                            }) {
+                                Text("شروع")
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    // Deck picker when several decks have queues (D4).
+    if (showVocabPicker) {
+        VocabDeckPickerSheet(
+            queues = vocabQueues,
+            onDismiss = { showVocabPicker = false },
+            onPick = { id -> showVocabPicker = false; onOpenVocabDeck(id) },
+        )
     }
 
     if (showTaskForm) {
@@ -784,16 +1072,16 @@ private fun TimeFieldDialog(
                         value = hour,
                         onValueChange = { hour = it.filter { c -> c.isDigit() }.take(2) },
                         label = { Text("ساعت") },
-                        modifier = Modifier.weight(1f).padding(end = 4.dp),
+                        modifier = Modifier.weight(1f).padding(end = Spacing.S1),
                     )
                     androidx.compose.material3.OutlinedTextField(
                         value = minute,
                         onValueChange = { minute = it.filter { c -> c.isDigit() }.take(2) },
                         label = { Text("دقیقه") },
-                        modifier = Modifier.weight(1f).padding(start = 4.dp),
+                        modifier = Modifier.weight(1f).padding(start = Spacing.S1),
                     )
                 }
-                error?.let { Text(it, color = Color(0xFFB3261E)) }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
@@ -833,7 +1121,7 @@ private fun DurationFieldDialog(
                     onValueChange = { value = it.filter { c -> c.isDigit() }.take(3) },
                     label = { Text("دقیقه") },
                 )
-                error?.let { Text(it, color = Color(0xFFB3261E)) }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {

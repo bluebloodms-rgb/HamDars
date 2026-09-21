@@ -163,7 +163,25 @@ fun HamdarsNavApp() {
             popExitTransition = { ExitTransition.None },
         ) {
             composable(Tab.Today.route) {
-                TodayScreen(onOpenGrowth = { id -> navController.navigate("chelleh/$id") })
+                TodayScreen(
+                    onOpenGrowth = { id -> navController.navigate("chelleh/$id") },
+                    onOpenTimetable = {
+                        navController.navigate(Tab.Timetable.route) {
+                            popUpTo(navController.graph.startDestinationId) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onOpenTasks = {
+                        navController.navigate(Tab.Tasks.route) {
+                            popUpTo(navController.graph.startDestinationId) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    // V2 provides the vocab/review/{deckId} route.
+                    onOpenVocabDeck = { id -> navController.navigate("vocab/review/$id") },
+                )
             }
             composable(Tab.Timetable.route) {
                 TimetableScreen(onOpenCourse = { id -> navController.navigate("course/$id") })

@@ -48,6 +48,14 @@ object Elevation {
     val Level3: Float = 8f
 }
 
+/** Same levels as Dp for tonalElevation/surface APIs. */
+object ElevationDp {
+    val Level0: Dp = 0.dp
+    val Level1: Dp = 1.dp
+    val Level2: Dp = 4.dp
+    val Level3: Dp = 8.dp
+}
+
 /** Unified status colors (§15.1) with AA on both themes. */
 object Status {
     val Success = Color(0xFF2E7D32)

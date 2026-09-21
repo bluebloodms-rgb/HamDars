@@ -657,3 +657,39 @@ All five pass; seed (habit + task + vocab deck) wiped after; 0 FATAL.
 ~4.5s, 2 chunks with gutter + actions. (e) weekly report with labeled
 bars (fixed this phase). Skeletons: Today first-emission gate + vocab
 loading flag (too fast to screenshot; gallery-verified).
+
+## Item 1 — lighter local model comparison (2026-09-22, SM-A546E)
+
+Reality check first: litert-community publishes NO q4 for Qwen2.5-1.5B
+(f32 + q8 only, verified via HF API). Per the item's "(or a smaller
+model)" fallback, the candidate is Qwen2.5-0.5B-Instruct q8
+(`Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task`, Apache-2.0).
+Harness: new `ModelBenchTest` (androidTest) runs the 20 fixed Persian
+prompts in `test-evidence/fixtures/nlparse_fa_20.json` through production
+prompt-building (`PromptTemplates` + `fitPrompt`, budget 1024) and the
+production lenient parser; est. tok/s = chars/2 (no tokenizer counter in
+MediaPipe — documented in-test). Fixture count asserted == 20 in-test.
+
+| metric | q8 1.5B (current default) | 0.5B q8 (candidate) |
+|---|---|---|
+| file bytes | 1,597,913,616 | 546,660,344 |
+| sha256 | `8d867a7c…` (known) | `e608953f…` (local-only, no upstream ref) |
+| load | 8.3s / 3.1s (two runs) | 3.4s / 3.1s |
+| cold (load+first) | ~41.5s | ~11.5s |
+| warm mean (20 prompts) | ~34.4s (31–42s) | ~9.6s (7.6–17.5s) |
+| est. tok/s | ~3.0 | ~1.9 |
+| valid JSON (TaskDraftParser) | **18/20 (90%)** | **0/20 (0%), twice** |
+| resident PSS, loaded | ~2.26GB | ~1.11GB |
+| resident PSS, unloaded | 151MB | — |
+
+Candidate failure mode (log-verified, not a harness bug — same prompts,
+budget, parser as the 18/20 run): the 0.5B model ignores the JSON contract
+and rambles Persian prose (course lists, generic sentences), never emitting
+an object. Decision: 1.11GB < 1.5GB passes the RAM clause, but 0% validity
+would silently break NL refine for every local user (masked only by the
+rule-based fallback). **Default NOT swapped — q8 1.5B stays.** Revisit only
+with a model that holds ≥80% on this fixture. Test rows deleted after;
+owner's `files/models/model.task` (q8) left untouched; candidate file
+removed from the phone (kept at /tmp/qwen05b_q8.task on the build host).
+230/230 JVM green; `ModelBenchTest` green on device (both models, 20/20
+completed, no SIGABRT); audit 0.

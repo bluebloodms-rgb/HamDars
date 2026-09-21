@@ -60,9 +60,10 @@ android {
     lint {
         checkReleaseBuilds = false
     }
-    // MigrationTestHelper reads the exported schemas (B5).
+    // MigrationTestHelper reads the exported schemas (B5). The model-bench
+    // fixtures live in test-evidence/fixtures (single checked-in copy).
     sourceSets {
-        getByName("androidTest").assets.srcDirs("$projectDir/schemas")
+        getByName("androidTest").assets.srcDirs("$projectDir/schemas", "$projectDir/../test-evidence/fixtures")
     }
     composeOptions {
         // Compose compiler matched to Kotlin 1.9.22.

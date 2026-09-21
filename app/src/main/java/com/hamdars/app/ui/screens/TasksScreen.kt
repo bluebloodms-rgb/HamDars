@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -37,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import com.hamdars.app.ui.theme.Spacing
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -355,14 +355,11 @@ private fun TaskRow(
             .clickable(onClick = onOpen)
             .padding(vertical = Spacing.S1),
     ) {
-        Checkbox(checked = done, onCheckedChange = onToggleDone)
+        // Task check (v3 catalog): spring check + 250ms strike-through.
+        com.hamdars.app.ui.kit.ham.HamTaskCheck(checked = done, onCheckedChange = onToggleDone)
         // Compact row (D4): course color + type + countdown chip in one line.
         Column(Modifier.weight(1f)) {
-            Text(
-                row.task.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            )
+            StrikeTitle(title = row.task.title, done = done)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 row.course?.let { c ->
                     Box(
@@ -407,6 +404,58 @@ private fun TaskRow(
                 .background(pColor, CircleShape),
         )
     }
+}
+
+/**
+ * Title with progressive strike-through (v3 catalog, 250ms): the line draws
+ * across (from the reading-start side) when done, retracts on undo. Color
+ * snaps; the line animates. Static when animations are off.
+ */
+@Composable
+private fun StrikeTitle(title: String, done: Boolean) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val animScale = com.hamdars.app.core.format.Motion.systemAnimatorScale(context)
+    val fraction by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (done) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(
+            com.hamdars.app.core.format.Motion.scaled(250, animScale),
+        ),
+        label = "strike",
+    )
+    val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current ==
+        androidx.compose.ui.unit.LayoutDirection.Rtl
+    val lineColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Text(
+        title,
+        style = MaterialTheme.typography.titleMedium,
+        color = if (done) {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        modifier = Modifier.drawWithContent {
+            drawContent()
+            if (fraction > 0f) {
+                val y = size.height * 0.52f
+                val endX = size.width * fraction
+                if (isRtl) {
+                    drawLine(
+                        lineColor,
+                        androidx.compose.ui.geometry.Offset(size.width, y),
+                        androidx.compose.ui.geometry.Offset(size.width - endX, y),
+                        com.hamdars.app.ui.theme.StrokeWidth.Hairline.toPx(),
+                    )
+                } else {
+                    drawLine(
+                        lineColor,
+                        androidx.compose.ui.geometry.Offset(0f, y),
+                        androidx.compose.ui.geometry.Offset(endX, y),
+                        com.hamdars.app.ui.theme.StrokeWidth.Hairline.toPx(),
+                    )
+                }
+            }
+        },
+    )
 }
 
 /**

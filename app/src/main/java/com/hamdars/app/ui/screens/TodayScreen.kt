@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Science
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -893,9 +892,11 @@ fun TodayScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Checkbox(
+                        // Habit check (v3 catalog): ring fill 300ms + light haptic.
+                        com.hamdars.app.ui.kit.ham.HamHabitRing(
                             checked = checked,
                             onCheckedChange = { viewModel.toggleHabit(habit, it) },
+                            contentDescription = habit.name,
                         )
                         Text(habit.name, style = MaterialTheme.typography.bodyLarge)
                     }

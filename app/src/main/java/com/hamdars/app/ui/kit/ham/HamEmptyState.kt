@@ -1,17 +1,25 @@
 package com.hamdars.app.ui.kit.ham
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -21,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.hamdars.app.core.format.Motion
 import com.hamdars.app.ui.theme.Spacing
 
 /** Empty-state illustration set (v3): geometric vectors, brand palette, ≤12 paths each. */
@@ -45,7 +54,25 @@ fun HamEmptyState(
             .padding(Spacing.S4),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        EmptyArt(art, Modifier.size(120.dp))
+        // Gentle float (v3 catalog): 4s loop, 8dp bob. Static when off.
+        val scale = Motion.systemAnimatorScale(LocalContext.current)
+        val bob =
+            if (scale <= 0f) {
+                0.dp
+            } else {
+                val infinite = rememberInfiniteTransition(label = "float")
+                val y by infinite.animateFloat(
+                    initialValue = -4.dp.value,
+                    targetValue = 4.dp.value,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(2000),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                    label = "bob",
+                )
+                y.dp
+            }
+        EmptyArt(art, Modifier.size(120.dp).offset(y = bob))
         Spacer(Modifier.height(Spacing.S4))
         Text(message, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Spacer(Modifier.height(Spacing.S2))

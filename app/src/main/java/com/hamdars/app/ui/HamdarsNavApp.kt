@@ -16,6 +16,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,13 +28,18 @@ import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.hamdars.app.core.format.Motion
 
 import com.hamdars.app.data.db.ChellehDao
 import com.hamdars.app.data.db.CourseDao
@@ -131,12 +137,32 @@ fun HamdarsNavApp() {
         return
     }
 
+    // D5 shared-axis direction: forward slides from the reading-start side
+    // (mirrored for RTL). Captured for the transition lambdas below.
+    val fwd =
+        if (androidx.compose.ui.platform.LocalLayoutDirection.current ==
+            androidx.compose.ui.unit.LayoutDirection.Rtl
+        ) {
+            -1
+        } else {
+            1
+        }
+    fun sharedAxis(): androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset> =
+        tween(
+            durationMillis = 200,
+            easing = CubicBezierEasing(
+                Motion.EASING_X1, Motion.EASING_Y1,
+                Motion.EASING_X2, Motion.EASING_Y2,
+            ),
+        )
+
     Scaffold(
         bottomBar = {
             NavigationBar {
                 tabs.forEach { tab ->
+                    val selected = currentRoute == tab.route
                     NavigationBarItem(
-                        selected = currentRoute == tab.route,
+                        selected = selected,
                         onClick = {
                             navController.navigate(tab.route) {
                                 popUpTo(navController.graph.startDestinationId) { saveState = true }
@@ -144,7 +170,23 @@ fun HamdarsNavApp() {
                                 restoreState = true
                             }
                         },
-                        icon = tab.icon,
+                        // D5: subtle icon bounce on select (interaction spring).
+                        icon = {
+                            val s by androidx.compose.animation.core.animateFloatAsState(
+                                targetValue = if (selected) 1.15f else 1f,
+                                animationSpec = androidx.compose.animation.core.spring(
+                                    dampingRatio = Motion.SPRING_DAMPING,
+                                    stiffness = Motion.SPRING_STIFFNESS,
+                                ),
+                                label = "tab-bounce",
+                            )
+                            androidx.compose.foundation.layout.Box(
+                                androidx.compose.ui.Modifier.graphicsLayer {
+                                    scaleX = s
+                                    scaleY = s
+                                },
+                            ) { tab.icon() }
+                        },
                         label = { Text(tab.label) },
                     )
                 }
@@ -155,12 +197,21 @@ fun HamdarsNavApp() {
             navController = navController,
             startDestination = Tab.Today.route,
             modifier = Modifier.padding(padding),
-            // Tab fades are decorative and cost a GPU-blended frame per switch
-            // on the test device (§13 measured); instant switch = no jank.
-            enterTransition = { EnterTransition.None },
-            exitTransition = { ExitTransition.None },
-            popEnterTransition = { EnterTransition.None },
-            popExitTransition = { ExitTransition.None },
+            // D5 shared-axis horizontal (200ms, M3 standard easing). The sign
+            // flips in RTL so forward always slides from the reading-start
+            // side. Profile-measured in TEST_REPORT; cut if it drops frames.
+            enterTransition = {
+                slideInHorizontally(sharedAxis()) { fwd * it / 4 } + fadeIn(tween(200))
+            },
+            exitTransition = {
+                slideOutHorizontally(sharedAxis()) { -fwd * it / 4 } + fadeOut(tween(200))
+            },
+            popEnterTransition = {
+                slideInHorizontally(sharedAxis()) { -fwd * it / 4 } + fadeIn(tween(200))
+            },
+            popExitTransition = {
+                slideOutHorizontally(sharedAxis()) { fwd * it / 4 } + fadeOut(tween(200))
+            },
         ) {
             composable(Tab.Today.route) {
                 TodayScreen(

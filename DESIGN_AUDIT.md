@@ -299,3 +299,22 @@ Round-1 fix: exhausted-queue decks showed the wrong empty copy
 («دسته‌ای نیست» with a deck present) — now «همه مرورها تمام شد»
 (`d4_vocab_caughtup`). Bulk add/search/deck settings stay Task 2 V2.
 Seed wiped after, theme back to system.
+
+## D5 — Motion pass, round 1 (measured, kept)
+
+Wired: shared-axis tab transitions (200ms M3 easing, RTL-mirrored via
+reading-start sign), tab icon bounce (0.85/380 spring), `HamTaskCheck`
+(48dp, 0→1 spring + haptic), progressive title strike (250ms, verified
+zoomed on-device after fixing an invisible `TextDecoration` attempt),
+`HamHabitRing` (300ms fill + haptic, used on Today), `hamPress` (0.97 +
+spring return + haptic, applied to `HamCard`), empty-state 4s/8dp float,
+vocab rating haptics. Sheets keep M3 motion (280ms-class); dialogs are
+all destructive-confirmations (kept per catalog).
+Shots: `d5_tasks_check/d5_tasks_checked`, `d5_today_ring` (retaken after
+the owner's call cleared the screen — no taps landed in the call UI),
+strike zoom crops (before: no line; after: drawn line).
+Profile (release, 10 tab switches): 287 frames, 4.18% janky, p50 8ms /
+p90 19ms / p95 24ms / p99 65ms, 1 missed vsync — same envelope as the
+Phase-A instant baseline (~1 first-composition frame per switch), so the
+transitions STAY (cut-rule satisfied by measurement). Cold start 535ms.
+227/227 green, audit 0, 0 FATAL. Seed wiped, theme reset.

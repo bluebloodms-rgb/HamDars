@@ -633,3 +633,16 @@ VocabBackupTest, 10k perf, install + 0 FATAL) and must run with
 | V1.6 | Backup v6 on device: `VocabBackupTest` **2/2 green** (roundtrip identical modulo `exportedAt` + pre-existing null-vs-default `settings` object behavior — documented in-test; vocab sections compared exactly; SRS state intact after restore; v5 `{"version":5}` imports with empty vocab). `pretest_backup.sh` hardened from a real failure: fresh installs lack `databases/` until first launch → script now launches, waits for the DB, drops stale WAL/SHM, copies (WAL optional), relaunches |
 | V1.7 | `VocabService` compiles (only-writer seam: addCard/addCards/grade+log tx/queue/suspend/unsuspend/edit/delete/finishSession/habit-chip/ensureReviewBlock) — behavior verified on device in V3 flows |
 | V1.8 | Perf on device: naive sort-then-take measured **100.8ms** — over budget. Fixed by making `SrsQueue.build(dueSorted, freshSorted, …)` sort-free (DAO ORDER BY is the order; `buildUnsorted` kept for tests/one-shots) → **8.4ms @10k on the A54** (`VocabQueuePerfTest` green). JVM 10k: 30.8ms |
+
+## Design D5 — motion pass (profile-measured, 2026-09-21)
+
+Release build (29.3 MB, R8) on SM-A546E, 10 scripted tab switches with the
+new 200ms shared-axis transitions: 287 frames, janky 4.18% (12), p50 8ms,
+p90 19ms, p95 24ms, p99 65ms, 1 missed vsync, cold start 535ms. Verdict:
+same cost class as the Phase-A instant baseline — transitions kept.
+Catalog wired: shared-axis + tab bounce, task check spring + 250ms
+progressive strike (a `TextDecoration` crossfade attempt drew no line;
+replaced with a drawn line, zoom-verified), habit ring 300ms, card press
+0.97 + haptic, empty float 4s/8dp, vocab rating haptics. Dialogs: all
+remaining ones are destructive confirmations (kept). 227/227 JVM green,
+audit 0, 0 FATAL on device.

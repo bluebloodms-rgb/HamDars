@@ -223,10 +223,14 @@ fun VocabReviewScreen(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.S2),
                         verticalArrangement = Arrangement.spacedBy(Spacing.S2),
                     ) {
+                        val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
                         Rating.entries.forEach { rating ->
                             HamButton(
                                 label = previewText(card, rating, today),
                                 onClick = {
+                                    haptics.performHapticFeedback(
+                                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                                    )
                                     flipped = false
                                     viewModel.grade(rating)
                                 },

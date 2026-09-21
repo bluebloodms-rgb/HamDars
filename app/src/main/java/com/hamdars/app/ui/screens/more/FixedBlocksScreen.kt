@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -86,10 +87,10 @@ fun FixedBlocksScreen(onBack: () -> Unit, viewModel: FixedBlocksViewModel = hilt
             )
         },
     ) { pad ->
-        Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.padding(pad).padding(Spacing.S4).verticalScroll(rememberScrollState())) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") }
             Text("کارهای ثابت", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.S2))
             if (state.isEmpty()) {
                 EmptyState(
                     message = "هنوز کار ثابتی نداری",
@@ -99,7 +100,7 @@ fun FixedBlocksScreen(onBack: () -> Unit, viewModel: FixedBlocksViewModel = hilt
                 state.forEach { b ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().clickable { edit = b }.padding(vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { edit = b }.padding(vertical = Spacing.S3),
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(b.name, style = MaterialTheme.typography.titleMedium)
@@ -165,7 +166,7 @@ private fun FixedBlockFormDialog(existing: FixedBlock?, onDismiss: () -> Unit, o
     ) {
         LabeledField("نام *", name, { name = it; error = null })
         com.hamdars.app.ui.kit.SectionLabel("روزها")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.S2)) {
             JalaliDate.WEEKDAYS.forEachIndexed { i, label ->
                 FilterChip(
                     selected = (mask shr i) and 1 == 1,
@@ -181,7 +182,7 @@ private fun FixedBlockFormDialog(existing: FixedBlock?, onDismiss: () -> Unit, o
             onSelect = { kind = it },
         )
         com.hamdars.app.ui.kit.SectionLabel("زمان")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.S2)) {
             TimeField("شروع", startMinute) { startMinute = it; error = null }
             TimeField("پایان", endMinute) { endMinute = it; error = null }
         }

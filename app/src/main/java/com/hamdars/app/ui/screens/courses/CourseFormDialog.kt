@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import com.hamdars.app.data.db.Course
@@ -77,7 +78,7 @@ fun CourseFormDialog(
             focusRequester = focusRequester,
         )
         SectionLabel("رنگ درس")
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(Spacing.S2))
         ColorPickerRow(colorIndex) { colorIndex = it }
         // Credits stay visible: they drive the paired-session rule (3-credit
         // ⇒ 2 classes) and the planner weight.
@@ -88,7 +89,7 @@ fun CourseFormDialog(
             range = 0..24,
             unit = "واحد",
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.S2))
         // Study-plan attributes: drive the auto-planner weight/order (§5)
         // and the progress + AI advisor context.
         StepperField(
@@ -98,7 +99,7 @@ fun CourseFormDialog(
             range = 1..5,
             unit = "از ۵",
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.S2))
         StepperField(
             label = "سختی",
             value = difficulty,
@@ -106,7 +107,7 @@ fun CourseFormDialog(
             range = 1..5,
             unit = "از ۵",
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.S2))
         StepperField(
             label = "حجم",
             value = volumePages,
@@ -115,9 +116,9 @@ fun CourseFormDialog(
             step = 10,
             unit = "صفحه",
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.S2))
         LabeledField("استاد (اختیاری)", professor, { professor = it })
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.S2))
         LabeledField("یادداشت (اختیاری)", notes, { notes = it }, singleLine = false)
     }
 }

@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -194,24 +195,27 @@ fun CourseDetailScreen(
         },
     ) { pad ->
         Column(
-            Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()),
+            Modifier.padding(pad).padding(Spacing.S4).verticalScroll(rememberScrollState()),
         ) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") }
             if (course == null) {
-                EmptyState(message = "این درس پیدا نشد")
+                com.hamdars.app.ui.kit.ham.HamEmptyState(
+                    art = com.hamdars.app.ui.kit.ham.HamEmptyArt.Courses,
+                    message = "این درس پیدا نشد",
+                )
             } else {
                 CourseHeader(course, state.persian, onEditCourse = { showCourseForm = true })
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Spacing.S3))
                 ProgressCard(state.progress, state.persian)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(Spacing.S4))
                 Text("کلاس‌های هفتگی", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(Spacing.S1))
                 if (state.sessions.isEmpty()) {
                     Text(
                         "برای این درس هنوز کلاسی ثبت نکردی — با دکمه «کلاس جدید» اضافه کن",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 16.dp),
+                        modifier = Modifier.padding(vertical = Spacing.S4),
                     )
                 } else {
                     state.sessions.forEach { s ->
@@ -292,9 +296,9 @@ private fun CourseHeader(course: Course, persian: Boolean, onEditCourse: () -> U
 @Composable
 private fun ProgressCard(progress: CourseDetailViewModel.Progress, persian: Boolean) {
     androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
+        Column(Modifier.padding(Spacing.S3)) {
             Text("پیشرفت", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Spacing.S1))
             Text(
                 "۷ روز گذشته: " + PersianDigits.num(progress.minutes7d, persian) + " دقیقه مطالعه",
                 style = MaterialTheme.typography.bodyMedium,
@@ -334,7 +338,7 @@ private fun SessionRow(session: Session, persian: Boolean, onEdit: () -> Unit, o
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onEdit)
-            .padding(vertical = 12.dp),
+            .padding(vertical = Spacing.S3),
     ) {
         Column(Modifier.weight(1f)) {
             Text(day + " · " + typeLabel(session.type), style = MaterialTheme.typography.bodyLarge)

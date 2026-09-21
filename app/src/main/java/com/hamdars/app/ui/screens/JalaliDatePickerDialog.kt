@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.unit.dp
 import com.hamdars.app.core.format.PersianDigits
 import com.hamdars.app.core.time.JalaliDate
@@ -67,7 +68,7 @@ fun JalaliDatePickerDialog(
         title = { Text("انتخاب تاریخ") },
         text = {
             Column {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.S2)) {
                     TextButton(onClick = { jy -= 1; error = null }) { Text("−") }
                     Text(
                         PersianDigits.num(jy),
@@ -76,7 +77,7 @@ fun JalaliDatePickerDialog(
                     )
                     TextButton(onClick = { jy += 1; error = null }) { Text("+") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.S2)) {
                     TextButton(onClick = { if (jm > 1) jm -= 1; error = null }) { Text("›") }
                     Text(
                         JalaliDate.MONTHS[jm - 1],
@@ -86,8 +87,8 @@ fun JalaliDatePickerDialog(
                     TextButton(onClick = { if (jm < 12) jm += 1; error = null }) { Text("‹") }
                 }
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.S1),
+                    modifier = Modifier.padding(vertical = Spacing.S1),
                 ) {
                     (1..31).forEach { d ->
                         FilterChip(selected = jd == d, onClick = { jd = d; error = null },

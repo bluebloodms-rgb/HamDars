@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.unit.dp
 import com.hamdars.app.core.format.PersianDigits
 import com.hamdars.app.core.model.SessionType
@@ -81,13 +82,13 @@ fun SessionFormDialog(
     ) {
         SectionLabel("روز هفته")
         // §14.2: 7 options, short labels → FlowRow chips (2 rows max).
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.S2)) {
             JalaliDate.WEEKDAYS.take(4).forEachIndexed { i, label ->
                 FilterChip(selected = day == i, onClick = { day = i }, label = { Text(label) })
             }
         }
-        Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Spacer(Modifier.height(Spacing.S1))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.S2)) {
             JalaliDate.WEEKDAYS.drop(4).forEachIndexed { idx, label ->
                 val i = idx + 4
                 FilterChip(selected = day == i, onClick = { day = i }, label = { Text(label) })
@@ -101,7 +102,7 @@ fun SessionFormDialog(
             onSelect = { type = it },
         )
         SectionLabel("زمان")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.S2)) {
             TimeField("شروع", startMinute) { startMinute = it; error = null }
             TimeField("پایان", endMinute) { endMinute = it; error = null }
         }

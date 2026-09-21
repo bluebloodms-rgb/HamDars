@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.unit.dp
 import com.hamdars.app.core.format.PersianDigits
 
@@ -46,8 +47,8 @@ fun SimpleTimePickerDialog(
             Column {
                 Text("ساعت", style = MaterialTheme.typography.labelLarge)
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.S1),
+                    modifier = Modifier.padding(vertical = Spacing.S1),
                 ) {
                     (0..23).forEach { h ->
                         FilterChip(selected = hour == h, onClick = { hour = h },
@@ -56,8 +57,8 @@ fun SimpleTimePickerDialog(
                 }
                 Text("دقیقه", style = MaterialTheme.typography.labelLarge)
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.S1),
+                    modifier = Modifier.padding(vertical = Spacing.S1),
                 ) {
                     listOf(0, 15, 30, 45).forEach { m ->
                         FilterChip(selected = minute == m, onClick = { minute = m },
@@ -81,7 +82,7 @@ fun TimeField(label: String, minuteOfDay: Int, onChange: (Int) -> Unit) {
     var showPicker by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(0.48f)) {
         Text(label, style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.S1))
         OutlinedButton(onClick = { showPicker = true }, modifier = Modifier.fillMaxWidth()) {
             Text(PersianDigits.time(minuteOfDay))
         }

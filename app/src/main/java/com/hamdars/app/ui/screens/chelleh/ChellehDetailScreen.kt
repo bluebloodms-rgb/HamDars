@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
@@ -167,7 +168,7 @@ fun ChellehDetailScreen(
     var feedback by remember { mutableStateOf<String?>(null) }
 
     Scaffold() { pad ->
-        Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.padding(pad).padding(Spacing.S4).verticalScroll(rememberScrollState())) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") }
 
             val habit = state.habit
@@ -183,7 +184,11 @@ fun ChellehDetailScreen(
                 // First frame: still loading — draw nothing below the back button
                 // instead of flashing a wrong "not found" empty state.
             } else if (habit == null || active == null) {
-                EmptyState("عادت چله‌ای پیدا نشد", "از صفحه «عادت‌ها» یک عادت چله‌ای بساز.")
+                com.hamdars.app.ui.kit.ham.HamEmptyState(
+                    art = com.hamdars.app.ui.kit.ham.HamEmptyArt.Tasks,
+                    message = "عادت چله‌ای پیدا نشد",
+                    actionHint = "از صفحه «عادت‌ها» یک عادت چله‌ای بساز.",
+                )
             } else {
                 val today = clock.today()
                 val activeState = ChellehEngine.ChellehState(
@@ -219,7 +224,7 @@ fun ChellehDetailScreen(
                     "چله ${PersianDigits.num(active.number)} • تلاش ${PersianDigits.num(active.attempt)}",
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(Spacing.S4))
                 Card {
                     Box(Modifier.fillMaxWidth().height(190.dp), contentAlignment = Alignment.Center) {
                         androidx.compose.material3.CircularProgressIndicator(
@@ -238,12 +243,12 @@ fun ChellehDetailScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Spacing.S3))
                 // --------------------------------------------- today's bite card --
                 Card {
-                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(Spacing.S4)) {
                         Text("ثبت امروز", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(Spacing.S1))
                         val todayBite = state.todayBite
                         if (todayBite == null) {
                             val specLeft =
@@ -256,7 +261,7 @@ fun ChellehDetailScreen(
                                 enabled = true,
                                 onClick = { checkIn(BiteKind.SMALL) },
                             )
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(Spacing.S2))
                             BiteButton(
                                 label = "لقمه ویژه",
                                 value = "${ChellehFormat.biteValue(habit, activeState.specialValue)}" +
@@ -264,7 +269,7 @@ fun ChellehDetailScreen(
                                 enabled = specLeft > 0,
                                 onClick = { checkIn(BiteKind.SPECIAL) },
                             )
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(Spacing.S2))
                             BiteButton(
                                 label = "لقمه اضطراری",
                                 value = "${ChellehFormat.biteValue(habit, activeState.emergencyValue)}" +
@@ -282,13 +287,13 @@ fun ChellehDetailScreen(
                                 "امروز ثبت شد: «${ChellehFormat.biteSentence(habit, chellehBiteValue(activeState, kind))}»",
                                 style = MaterialTheme.typography.bodyMedium,
                             )
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(Spacing.S2))
                             OutlinedButton(onClick = { undo() }) { Text("برگشت ثبت (همون‌روز)") }
                         }
                     }
                 }
                 feedback?.let {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Spacing.S2))
                     if (it.startsWith("ثبت") || it.startsWith("برداشته") || it.startsWith("دیروز")) {
                         Text(it, color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodyMedium)
                     } else {
@@ -297,11 +302,11 @@ fun ChellehDetailScreen(
                 }
 
                 // --------------------------------------------- parameters card --
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(Spacing.S4))
                 Card {
-                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(Spacing.S4)) {
                         Text("مختصات چله ${PersianDigits.num(active.number)}", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(Spacing.S1))
                         ParamRow("لقمه کوچک", ChellehFormat.biteValue(habit, activeState.smallValue))
                         ParamRow("لقمه ویژه", ChellehFormat.biteValue(habit, activeState.specialValue))
                         ParamRow("لقمه اضطراری", ChellehFormat.biteValue(habit, activeState.emergencyValue))
@@ -310,9 +315,9 @@ fun ChellehDetailScreen(
                 }
 
                 // ------------------------------------------------------- stats --
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(Spacing.S4))
                 Card {
-                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(Spacing.S4)) {
                         Text("آمار", style = MaterialTheme.typography.titleMedium)
                         ParamRow("روزهای ثبت‌شده", PersianDigits.num(state.allBites.size))
                         ParamRow("به‌ترین دنباله", PersianDigits.num(bestStreak(state.allBites)))
@@ -322,12 +327,12 @@ fun ChellehDetailScreen(
 
                 // ----------------------------------------------------- history --
                 if (state.history.isNotEmpty()) {
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(Spacing.S4))
                     Text("تاریخچه چله‌ها", style = MaterialTheme.typography.titleLarge)
                     state.history.sortedByDescending { it.attempt }.forEach { c ->
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(Spacing.S2))
                         Card {
-                            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(Spacing.S4)) {
                                 Text(
                                     "چله ${PersianDigits.num(c.number)} • تلاش ${PersianDigits.num(c.attempt)} — ${chellehStatusLabel(c.status)}",
                                     style = MaterialTheme.typography.titleSmall,

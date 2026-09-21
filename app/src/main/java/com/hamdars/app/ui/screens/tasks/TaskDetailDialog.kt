@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.unit.dp
 import com.hamdars.app.core.format.PersianDigits
 import com.hamdars.app.data.db.Course
@@ -52,7 +53,7 @@ fun TaskDetailDialog(
                 Text("مهلت: ${formatDueFa(task.dueAt)} ($countdownText)")
                 Text("اولویت: ${priorityLabel(task.priority)} · تخمین: ${PersianDigits.num(task.estimateMinutes)} دقیقه")
                 if (!task.notes.isNullOrBlank()) {
-                    Spacer(Modifier.size(4.dp))
+                    Spacer(Modifier.size(Spacing.S1))
                     Text("یادداشت: ${task.notes}")
                 }
             }

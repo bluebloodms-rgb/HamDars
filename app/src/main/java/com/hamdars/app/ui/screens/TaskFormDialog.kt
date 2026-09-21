@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import com.hamdars.app.core.format.PersianDigits
@@ -148,7 +149,7 @@ fun TaskFormDialog(
             onSelect = { courseId = it },
         )
         SectionLabel("مهلت")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.S2)) {
             OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.weight(1f)) {
                 val j = JalaliDate.fromGregorian(dueDate ?: defaultDue)
                 Text(
@@ -172,7 +173,7 @@ fun TaskFormDialog(
             step = 15,
             unit = "دقیقه",
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.S2))
         LabeledField("یادداشت (اختیاری)", notes, { notes = it }, singleLine = false)
     }
 

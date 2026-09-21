@@ -1,11 +1,13 @@
 package com.hamdars.app.ui.kit.ham
 
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 
 /**
  * Standard filter chip (v3): full shape, primary-container selected state.
@@ -29,6 +31,6 @@ fun HamChip(
             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ),
-        modifier = modifier,
+        modifier = modifier.defaultMinSize(minHeight = Spacing.S7),
     )
 }

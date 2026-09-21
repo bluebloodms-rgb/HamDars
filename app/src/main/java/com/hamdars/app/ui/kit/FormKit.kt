@@ -28,6 +28,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.unit.dp
 import com.hamdars.app.core.format.PersianDigits
 
@@ -58,18 +59,18 @@ fun FormSheet(
         Text(
             title,
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = Spacing.S4, vertical = Spacing.S1),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.S2))
         Column(
             Modifier
                 .fillMaxWidth()
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = Spacing.S4),
         ) {
             content()
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.S2))
         }
         // Sticky bottom actions (§14.5): primary = ذخیره, secondary = انصراف.
         Button(
@@ -77,15 +78,15 @@ fun FormSheet(
             enabled = saveEnabled,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = Spacing.S4),
         ) { Text(saveLabel) }
         OutlinedButton(
             onClick = onDismiss,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = Spacing.S4, vertical = Spacing.S2),
         ) { Text("انصراف") }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Spacing.S3))
     }
 }
 
@@ -95,7 +96,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.labelLarge,
-        modifier = modifier.padding(top = 12.dp, bottom = 4.dp),
+        modifier = modifier.padding(top = Spacing.S3, bottom = Spacing.S1),
     )
 }
 
@@ -106,7 +107,7 @@ fun InlineError(msg: String, modifier: Modifier = Modifier) {
         msg,
         color = MaterialTheme.colorScheme.error,
         style = MaterialTheme.typography.bodySmall,
-        modifier = modifier.padding(top = 6.dp),
+        modifier = modifier.padding(top = Spacing.S2),
     )
 }
 
@@ -122,7 +123,7 @@ fun <T> ChipSelectRow(
     modifier: Modifier = Modifier,
 ) {
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.S2),
         modifier = modifier,
     ) {
         options.forEach { (value, label) ->
@@ -152,7 +153,7 @@ fun ValueField(
     // the picker never opens (regression: Chelleh wizard start date).
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.S1))
         OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
             Text(
                 valueText,
@@ -192,10 +193,10 @@ fun StepperField(
 ) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.S1))
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.S2),
         ) {
             // Code order is RTL reading order: + first (right side).
             OutlinedButton(onClick = { onValueChange((value + step).coerceIn(range)) }) {

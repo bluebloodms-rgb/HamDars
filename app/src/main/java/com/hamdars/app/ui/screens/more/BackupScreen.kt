@@ -24,6 +24,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -42,30 +43,30 @@ fun BackupScreen(onBack: () -> Unit = {}, vm: BackupVm = hiltViewModel()) {
         }
     }
 
-    Column(Modifier.padding(16.dp)) {
+    Column(Modifier.padding(Spacing.S4)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "برگرد") }
             Text("پشتیبان‌گیری و بازیابی", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
         }
-        Spacer(Modifier.size(12.dp))
+        Spacer(Modifier.size(Spacing.S3))
         Text("خروجی: کل پایگاه داده در یک فایل JSON", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.size(8.dp))
+        Spacer(Modifier.size(Spacing.S2))
         Row(Modifier.fillMaxWidth()) {
             Button(onClick = { vm.exportToDownloads() }, enabled = !ui.busy, modifier = Modifier.weight(1f)) {
                 Text("ذخیره در دانلودها")
             }
-            Spacer(Modifier.size(8.dp))
+            Spacer(Modifier.size(Spacing.S2))
             OutlinedButton(onClick = { vm.shareBackup(context) }, enabled = !ui.busy, modifier = Modifier.weight(1f)) {
                 Text("اشتراک‌گذاری")
             }
         }
-        Spacer(Modifier.size(16.dp))
+        Spacer(Modifier.size(Spacing.S4))
         Text("بازیابی: فایل را انتخاب کن، خلاصه را ببین، بعد تایید کن", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.size(8.dp))
+        Spacer(Modifier.size(Spacing.S2))
         OutlinedButton(onClick = { picker.launch("application/json") }, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
             Text("انتخاب فایل پشتیبان")
         }
-        Spacer(Modifier.size(12.dp))
+        Spacer(Modifier.size(Spacing.S3))
         if (ui.busy) CircularProgressIndicator(Modifier.size(28.dp))
         ui.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }

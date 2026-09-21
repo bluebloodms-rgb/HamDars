@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
@@ -28,15 +29,15 @@ fun AboutScreen(onBack: () -> Unit = {}) {
             p.versionName ?: "—"
         }.getOrDefault("—")
     }
-    Column(Modifier.padding(16.dp)) {
+    Column(Modifier.padding(Spacing.S4)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "برگرد") }
             Text("درباره برنامه", style = MaterialTheme.typography.headlineSmall)
         }
-        Spacer(Modifier.size(12.dp))
+        Spacer(Modifier.size(Spacing.S3))
         Text("هم‌درس", style = MaterialTheme.typography.titleLarge)
         Text("نسخه ${com.hamdars.app.core.format.PersianDigits.num(version)}", style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.size(8.dp))
+        Spacer(Modifier.size(Spacing.S2))
         Text(
             "برنامه‌ریز شخصی دانشجویی؛ کاملاً آفلاین، تک‌کاربره، بدون حساب و بدون سرور. " +
                 "فونت وزیرمتن (OFL).",

@@ -43,7 +43,7 @@ enum class HamEmptyArt { Courses, Tasks, Vocab, Report }
 fun HamEmptyState(
     art: HamEmptyArt,
     message: String,
-    actionHint: String,
+    actionHint: String = "",
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
@@ -75,13 +75,15 @@ fun HamEmptyState(
         EmptyArt(art, Modifier.size(120.dp).offset(y = bob))
         Spacer(Modifier.height(Spacing.S4))
         Text(message, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(Spacing.S2))
-        Text(
-            actionHint,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
+        if (actionHint.isNotBlank()) {
+            Spacer(Modifier.height(Spacing.S2))
+            Text(
+                actionHint,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(Spacing.S4))
             HamButton(label = actionLabel, onClick = onAction)

@@ -77,14 +77,14 @@ fun TimelineBar(name: String, timeText: String, color: Color) {
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(Spacing.S3),
         ) {
             Box(
                 Modifier
-                    .size(12.dp)
+                    .size(Spacing.S3)
                     .background(color, RoundedCornerShape(4.dp)),
             )
-            Spacer(Modifier.size(12.dp))
+            Spacer(Modifier.size(Spacing.S3))
             Column(Modifier.weight(1f)) {
                 Text(name, style = MaterialTheme.typography.titleMedium)
                 Text(timeText, style = MaterialTheme.typography.bodySmall)

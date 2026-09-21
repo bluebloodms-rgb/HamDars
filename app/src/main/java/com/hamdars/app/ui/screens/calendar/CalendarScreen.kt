@@ -29,6 +29,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Radius
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -185,10 +187,10 @@ fun CalendarScreen(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(Spacing.S4),
     ) {
         Text("تقویم", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.S2))
 
         // Month pager: [ماه قبل] [title + امروز] [ماه بعد] in code order
         // renders right-to-left, so قبل sits on the right. Unambiguous.
@@ -222,7 +224,7 @@ fun CalendarScreen(
                 )
             }
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.S1))
 
         cells.chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth()) {
@@ -238,7 +240,7 @@ fun CalendarScreen(
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(0.92f)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(CircleShape)
                             .background(
                                 when {
                                     isSelected -> MaterialTheme.colorScheme.primaryContainer
@@ -246,7 +248,7 @@ fun CalendarScreen(
                                 },
                             )
                             .clickable { vm.select(cell.date) }
-                            .padding(vertical = 4.dp)
+                            .padding(vertical = Spacing.S1)
                             .alpha(if (cell.inMonth) 1f else 0.38f),
                     ) {
                         Box(
@@ -265,10 +267,10 @@ fun CalendarScreen(
                                 else MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(Spacing.S1))
                         Row(
                             horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.height(8.dp),
+                            modifier = Modifier.height(Spacing.S2),
                         ) {
                             repeat(marks) { i ->
                                 val dotColor = when {
@@ -285,10 +287,10 @@ fun CalendarScreen(
                                 }
                                 Box(
                                     Modifier
-                                        .size(6.dp)
+                                        .size(Spacing.S2)
                                         .background(dotColor, CircleShape),
                                 )
-                                if (i < marks - 1) Spacer(Modifier.width(2.dp))
+                                if (i < marks - 1) Spacer(Modifier.width(Spacing.S1))
                             }
                         }
                     }
@@ -296,7 +298,7 @@ fun CalendarScreen(
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Spacing.S3))
         // ---- agenda for the selected day ----
         val selJ = JalaliDate.fromGregorian(vm.selected)
         val selTasks = tasksOn(vm.selected)
@@ -306,7 +308,7 @@ fun CalendarScreen(
                 "${PersianDigits.num(selJ.jd, persian)} ${selJ.monthName}",
             style = MaterialTheme.typography.titleMedium,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.S1))
         if (selSessions.isEmpty() && selTasks.isEmpty()) {
             Text(
                 "این روز چیزی نداری.",
@@ -321,18 +323,18 @@ fun CalendarScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onOpenCourse(s.courseId) }
-                    .padding(vertical = 6.dp),
+                    .padding(vertical = Spacing.S2),
             ) {
                 Box(
                     Modifier
-                        .size(10.dp)
+                        .size(Spacing.S2)
                         .background(
                             if (course != null) CoursePalette.parse(course.color)
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                             CircleShape,
                         ),
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Spacing.S2))
                 Column(Modifier.weight(1f)) {
                     Text(
                         course?.name ?: "",
@@ -353,7 +355,7 @@ fun CalendarScreen(
             val done = t.status == TaskStatus.DONE.name
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.S1),
             ) {
                 Checkbox(
                     checked = done,
@@ -382,9 +384,9 @@ fun CalendarScreen(
                         modifier = Modifier
                             .background(
                                 MaterialTheme.colorScheme.errorContainer,
-                                RoundedCornerShape(10.dp),
+                                RoundedCornerShape(Radius.Card),
                             )
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                            .padding(horizontal = Spacing.S2, vertical = Spacing.S1),
                     )
                 }
             }

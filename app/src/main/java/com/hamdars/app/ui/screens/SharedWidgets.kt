@@ -20,9 +20,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.hamdars.app.ui.theme.Neutral
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.StrokeWidth
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
@@ -65,14 +68,14 @@ object CoursePalette {
         Color(android.graphics.Color.parseColor(hex))
     } catch (e: Exception) {
         // Never crash on a corrupt color string — fall back to gray.
-        Color(0xFF9E9E9E)
+        Neutral.Gray
     }
 }
 
 /** Color picker row used in the course form. */
 @Composable
 fun ColorPickerRow(selected: Int, onSelect: (Int) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.S3)) {
         CoursePalette.COLORS.forEachIndexed { i, hex ->
             val color = CoursePalette.parse(hex)
             Box(
@@ -80,7 +83,7 @@ fun ColorPickerRow(selected: Int, onSelect: (Int) -> Unit) {
                     .size(36.dp)
                     .background(color, CircleShape)
                     .border(
-                        width = if (i == selected) 3.dp else 0.dp,
+                        width = if (i == selected) StrokeWidth.Thick else StrokeWidth.Hairline,
                         color = if (i == selected) MaterialTheme.colorScheme.onSurface
                         else Color.Transparent,
                         shape = CircleShape,
@@ -106,7 +109,7 @@ fun LabeledField(
 ) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.S1))
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,

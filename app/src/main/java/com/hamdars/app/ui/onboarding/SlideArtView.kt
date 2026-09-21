@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -25,7 +26,7 @@ import com.hamdars.app.ui.theme.Brand
 fun SlideArt(kind: SlideArt) {
     val seed = MaterialTheme.colorScheme.primary
     val tertiary = MaterialTheme.colorScheme.tertiary
-    Canvas(Modifier.size(120.dp).clip(RoundedCornerShape(28.dp))) {
+    Canvas(Modifier.size(120.dp).clip(RoundedCornerShape(com.hamdars.app.ui.theme.Radius.Sheet))) {
         when (kind) {
             SlideArt.TODAY -> {
                 drawCircle(seed.copy(alpha = 0.15f), radius = size.minDimension / 2f)
@@ -75,8 +76,8 @@ fun PagerDots(current: Int, total: Int, modifier: Modifier = Modifier) {
         repeat(total) { i ->
             Box(
                 Modifier
-                    .padding(horizontal = 4.dp)
-                    .size(if (i == current) 24.dp else 8.dp, 8.dp)
+                    .padding(horizontal = Spacing.S1)
+                    .size(if (i == current) Spacing.S5 else Spacing.S2, Spacing.S2)
                     .clip(CircleShape)
                     .background(
                         if (i == current) MaterialTheme.colorScheme.primary

@@ -337,3 +337,36 @@ Skeletons: Today gates on first emission (`dateText.isEmpty()`), vocab
 review on a VM `loading` flag; gallery shows all skeleton states.
 Loading is sub-second everywhere, so skeleton frames aren't capturable —
 verified by code + gallery, recorded honestly.
+
+## D7 — Full regression + accessibility (final)
+
+- Full suite `--rerun-tasks`: **230/230** (227 + 3 AA contrast). Audit 0,
+  AppClock grep 0. Debug + release builds green (29.3 MB R8).
+- `TokenContrastTest`: all body pairs ≥4.5 both themes; light
+  onSecondary ≥3.0 large-text-only (documented in Theme.kt + DESIGN_SYSTEM).
+- Icons: decorative nulls kept (adjacent text labels); GuideScreen back
+  arrow gained «برگشت»; Ham icon buttons take Persian descriptions.
+- Targets: Ham components 48dp (chips gained 48dp min-height); stock M3
+  buttons/chips documented as platform-standard.
+- Regression: 5-tab smoke on device, 0 FATAL, pid stable.
+- Residual literals: SlideArtView canvas geometry is artwork (exempt, like
+  Ham art); control sizes (48/96/240dp etc.) are sizes, not spacing —
+  kept deliberately. Legacy `EmptyState` superseded by `HamEmptyState`
+  (3 call sites migrated; dead `TimetableScreen.kt` placeholder untouched).
+- Legacy `theme/Color.kt` (fully unused v1 palette) deleted; fallback gray
+  lives in tokens as `Neutral.Gray`.
+
+## Final D0 → D7 comparison
+
+| Screen | D0 lows | Final |
+|---|---|---|
+| Today | Hierarchy 3, Motion 2, Feel 3 | Hero + strip + gutter; 4s except D5-owned 3s |
+| Tasks | Clutter 2, Motion 2 | Groups + swipe/undo; 4s except D5-owned 3s |
+| Timetable | Feel 2, Interaction 2 | Pill + now-line + outlines; 4s except D5-owned 3s |
+| More/Settings | Feel 3, Interaction 3 | Icons + Ham rows/inputs; Motion 3 → D5 |
+| Pomodoro | Motion 2 | Ham ring + buttons; Motion 3 (breathing ring + celebration deferred to a polish pass) |
+| Vocab (new) | — | Blossom-native list + session, round-1 4s (Motion 3; flip already 400ms, press/float from catalog apply) |
+
+Open threads for the owner: Material Symbols artifact (needs network);
+Tasks Clutter round 2 (hide filters when short); timetable gutter clip;
+Task-2 V2 management (bulk/search/settings) in Blossom style.

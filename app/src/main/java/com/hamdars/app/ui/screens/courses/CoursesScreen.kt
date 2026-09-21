@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -88,10 +90,10 @@ fun CoursesScreen(
             )
         },
     ) { pad ->
-        Column(Modifier.padding(pad).padding(16.dp)) {
+        Column(Modifier.padding(pad).padding(Spacing.S4)) {
             Text("درس‌ها", style = MaterialTheme.typography.headlineSmall)
             if (state.courses.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(Spacing.S1))
                 // The total credits the student is taking this semester.
                 Text(
                     "مجموع واحدها: " + PersianDigits.num(state.totalCredits, state.persian) + " واحد",
@@ -99,9 +101,10 @@ fun CoursesScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.S2))
             if (state.courses.isEmpty()) {
-                EmptyState(
+                com.hamdars.app.ui.kit.ham.HamEmptyState(
+                    art = com.hamdars.app.ui.kit.ham.HamEmptyArt.Courses,
                     message = "هنوز درسی اضافه نکردی",
                     actionHint = "با دکمه «درس جدید» اولین درست رو اضافه کن",
                 )
@@ -136,14 +139,14 @@ private fun CourseRow(course: Course, persian: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 14.dp),
+            .padding(vertical = Spacing.S3),
     ) {
         Box(
             Modifier
-                .size(16.dp)
-                .background(CoursePalette.parse(course.color), RoundedCornerShape(5.dp)),
+                .size(Spacing.S4)
+                .background(CoursePalette.parse(course.color), CircleShape),
         )
-        Spacer(Modifier.size(12.dp))
+        Spacer(Modifier.size(Spacing.S3))
         Column(Modifier.weight(1f)) {
             Text(course.name, style = MaterialTheme.typography.titleMedium)
             val sub = buildList {

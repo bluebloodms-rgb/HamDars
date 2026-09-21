@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -66,21 +67,21 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(Spacing.S4),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             TextButton(onClick = onBack) { Text("برگشت") }
             Text("کار با مرورگر رایانه", style = MaterialTheme.typography.headlineSmall)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.S2))
         Text(
             "وقتی روشن است، می‌توانی از مرورگر رایانه برنامه را ببینی و با آن کار کنی: " +
                 "کارهای امروز، درس‌ها، عادت‌ها، چله، تمرکز، کارنامه و پشتیبان.",
             style = MaterialTheme.typography.bodyMedium,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Spacing.S3))
         Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp)) {
+            Column(Modifier.padding(Spacing.S3)) {
                 SectionTitle("گذرواژه")
                 OutlinedTextField(
                     value = pass,
@@ -105,7 +106,7 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Spacing.S2))
                 Row {
                     Button(onClick = {
                         val err = vm.setPassphrase(pass)
@@ -115,7 +116,7 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                     }) { Text("ذخیره گذرواژه") }
                 }
                 if (passSaved) {
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(Spacing.S1))
                     Text(
                         "گذرواژه ذخیره شد. نشست‌های قبلی باطل شدند.",
                         style = MaterialTheme.typography.bodySmall,
@@ -124,7 +125,7 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.S2))
         SwitchRow(label = if (st.running) "روشن است" else "خاموش است", checked = st.running, onChange = {
             if (it) {
                 if (!st.hasPassphrase) {
@@ -136,7 +137,7 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
             } else vm.stop()
         })
         if (enableHint && !st.running) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Spacing.S1))
             Text(
                 "اول گذرواژه را ذخیره کن، بعد روشن کن.",
                 style = MaterialTheme.typography.bodySmall,
@@ -144,9 +145,9 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
             )
         }
         if (st.running) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.S2))
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
+                Column(Modifier.padding(Spacing.S3)) {
                     SectionTitle("هشدار امنیتی")
                     Text(
                         "ترافیک مرورگر روی شبکه محلی رمزنگاری نمی‌شود. " +
@@ -158,9 +159,9 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.S2))
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
+                Column(Modifier.padding(Spacing.S3)) {
                     SectionTitle("نشانی مرورگر")
                     SelectionContainer {
                         Text(
@@ -170,14 +171,14 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Spacing.S2))
                     Text(
                         "برای اتصال با کابل، اول روی رایانه این را بزن:\n" +
                             "adb forward tcp:${WebServer.DEFAULT_PORT} tcp:${WebServer.DEFAULT_PORT}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(Spacing.S1))
                     Text(
                         "ورود مرورگر با همین گذرواژه است. " +
                             "پس از هر خاموش و روشن باید دوباره وارد شوی.",
@@ -190,9 +191,9 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.S2))
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
+                Column(Modifier.padding(Spacing.S3)) {
                     SectionTitle("نگه‌داری خودکار")
                     SwitchRow(
                         label = "خاموشی خودکار پس از ۳۰ دقیقه بدون فعالیت",
@@ -209,7 +210,7 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(Spacing.S1))
                     Text(
                         "تلاش ناموفق: ${PersianDigits.num(st.failed401)}",
                         style = MaterialTheme.typography.bodySmall,
@@ -229,7 +230,7 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.S2))
             Text(
                 "تا وقتی روشن است، هر کس این نشانی و گذرواژه را داشته باشد می‌تواند برنامه‌ات را ببیند و تغییر بدهد. " +
                     "کارت که تمام شد، خاموشش کن.",
@@ -237,7 +238,7 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                 color = MaterialTheme.colorScheme.error,
             )
         } else {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.S2))
             Text(
                 "خاموش است و هیچ درگاهی باز نیست. برای شروع، اول گذرواژه بگذار بعد کلید بالا را روشن کن.",
                 style = MaterialTheme.typography.bodySmall,

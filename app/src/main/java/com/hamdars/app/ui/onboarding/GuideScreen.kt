@@ -33,7 +33,7 @@ fun GuideScreen(onReplay: (String) -> Unit = {}, onBack: () -> Unit = {}) {
         topBar = {
             TopAppBar(
                 title = { Text("راهنما") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "برگشت") } },
             )
         },
     ) { pad ->

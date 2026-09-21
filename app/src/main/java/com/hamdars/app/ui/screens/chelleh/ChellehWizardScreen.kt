@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -122,7 +123,7 @@ fun ChellehWizardScreen(
     val specialValue = parsePos(specialText) ?: smallValue?.let { ChellehEngine.roundHalf(it / 2) }
     val emergencyValue = parsePos(emergencyText)
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().padding(Spacing.S4)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت")
@@ -132,7 +133,7 @@ fun ChellehWizardScreen(
         Text("قدم ${PersianDigits.num(step + 1)} از ${PersianDigits.num(WIZARD_STEPS)}", style = MaterialTheme.typography.bodySmall)
         LinearProgressIndicator(
             progress = { (step + 1) / WIZARD_STEPS.toFloat() },
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.S2),
         )
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             WizardStepBody(
@@ -151,7 +152,7 @@ fun ChellehWizardScreen(
                 specialValue = specialValue, emergencyValue = emergencyValue,
             )
             if (error.isNotBlank()) InlineError(error)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Spacing.S4))
         }
         WizardNavRow(
             step = step, saved = saved,
@@ -207,7 +208,7 @@ private fun WizardNavRow(
     step: Int, saved: Boolean,
     onPrev: () -> Unit, onNext: () -> Unit, onSave: () -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.S2), modifier = Modifier.fillMaxWidth()) {
         if (step > 0) {
             OutlinedButton(onClick = onPrev, modifier = Modifier.weight(1f)) { Text("قبلی") }
         }
@@ -279,9 +280,9 @@ private fun WizardStepBody(
 private fun NameBody(name: String, onName: (String) -> Unit, emoji: String, onEmoji: (String) -> Unit) {
     SectionLabel("نام و ایموجی عادت")
     com.hamdars.app.ui.screens.LabeledField("نام *", name, onName)
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.S2))
     com.hamdars.app.ui.screens.LabeledField("ایموجی (اختیاری)", emoji, onEmoji)
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.S2))
     Text("یک عادت رشد که ۴۰ روز پشت سر هم انجامش می‌دی.", style = MaterialTheme.typography.bodySmall)
 }
 
@@ -293,7 +294,7 @@ private fun MetricBody(metric: ChellehMetric, onMetric: (ChellehMetric) -> Unit,
         selected = metric, onSelect = onMetric,
     )
     if (metric == ChellehMetric.QUANTITY) {
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.S2))
         com.hamdars.app.ui.screens.LabeledField("واحد (مثلاً صفحه) *", unit, onUnit)
     }
 }
@@ -303,7 +304,7 @@ private fun FinalBody(metric: ChellehMetric, unitLabel: String, finalText: Strin
     SectionLabel("لقمه نهایی — هدف پایان راه")
     val label = if (metric == ChellehMetric.TIME) "لقمه نهایی (دقیقه در روز) *" else "لقمه نهایی ($unitLabel در روز) *"
     com.hamdars.app.ui.screens.LabeledField(label, finalText, onFinal)
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.S2))
     Text("وقتی لقمه کوچکت به این عدد برسه، عادت فارغ‌التحصیل می‌شه.", style = MaterialTheme.typography.bodySmall)
 }
 
@@ -316,7 +317,7 @@ private fun BitesBody(
     SectionLabel("لقمه‌های چله اول")
     com.hamdars.app.ui.screens.LabeledField("لقمه کوچک (روزانه) * — $unitLabel", smallText, onSmall)
     Text("سختی اصلی هر روز.", style = MaterialTheme.typography.bodySmall)
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.S2))
     com.hamdars.app.ui.screens.LabeledField("لقمه ویژه (جایگزین آسان‌تر) * — $unitLabel", specialText, onSpecial)
     Text(
         "پیشنهاد: نصف لقمه کوچک" +
@@ -324,7 +325,7 @@ private fun BitesBody(
             "؛ حداکثر ۷ بار در هر چله.",
         style = MaterialTheme.typography.bodySmall,
     )
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.S2))
     com.hamdars.app.ui.screens.LabeledField("لقمه اضطراری (خیلی کوچک) * — $unitLabel", emergencyText, onEmergency)
     Text("فقط برای روزای خیلی سخت؛ فقط ۱ بار در هر چله.", style = MaterialTheme.typography.bodySmall)
 }
@@ -339,7 +340,7 @@ private fun StartBody(startDate: LocalDate, onPickDate: () -> Unit) {
         "نامعتبر"
     }
     ValueField(label = "تاریخ شروع *", valueText = txt, onClick = onPickDate)
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.S2))
     Text(
         "تاریخ گذشته هم می‌تونه باشه، ولی روزهای گذشته بدون ثبت، شکست حساب می‌شن.",
         style = MaterialTheme.typography.bodySmall,
@@ -356,14 +357,14 @@ private fun ReviewBody(
         "${emoji.ifBlank { "🌱" }} $name — روزانه ${ChellehFormat.number(smallValue ?: 0.0)} $unitLabel",
         style = MaterialTheme.typography.titleMedium,
     )
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(Spacing.S1))
     Text(
         "نهایی: ${ChellehFormat.number(finalValue ?: 0.0)}" +
             " • ویژه: ${ChellehFormat.number(specialValue ?: 0.0)}" +
             " • اضطراری: ${ChellehFormat.number(emergencyValue ?: 0.0)}",
         style = MaterialTheme.typography.bodyMedium,
     )
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.S2))
     Text("قوانین چله:", style = MaterialTheme.typography.titleSmall)
     Text(
         "• هر روز فقط یکی از سه لقمه را ثبت کن.\n" +

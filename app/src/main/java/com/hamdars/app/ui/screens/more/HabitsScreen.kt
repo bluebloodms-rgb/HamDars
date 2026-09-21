@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -141,11 +142,11 @@ fun HabitsScreen(
             )
         },
     ) { pad ->
-        Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.padding(pad).padding(Spacing.S4).verticalScroll(rememberScrollState())) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") }
             Text("عادت‌ها", style = MaterialTheme.typography.headlineSmall)
             Text("عادت‌ها", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.S2))
             if (state.isEmpty()) {
                 EmptyState(
                     message = "هنوز عادتی نداری",
@@ -155,7 +156,7 @@ fun HabitsScreen(
                 state.forEach { h ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().clickable { edit = h }.padding(vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { edit = h }.padding(vertical = Spacing.S3),
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(h.name, style = MaterialTheme.typography.titleMedium)
@@ -174,13 +175,13 @@ fun HabitsScreen(
 
             // GROWTH habits (chelleh engine, §17.1): one merged list, rows are
             // visually distinct (emoji + progress subtitle + چله chip).
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Spacing.S4))
             Text("عادت‌های چله‌ای (رشد ۴۰ روزه)", style = MaterialTheme.typography.titleMedium)
             if (growth.isEmpty()) {
                 Text(
                     "هنوز عادت چله‌ای نساختی؛ با دکمه «عادت جدید» بساز.",
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(vertical = 4.dp),
+                    modifier = Modifier.padding(vertical = Spacing.S1),
                 )
             } else {
                 growth.forEach { g ->
@@ -188,7 +189,7 @@ fun HabitsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().clickable {
                             onOpenGrowth(g.habit.id)
-                        }.padding(vertical = 12.dp),
+                        }.padding(vertical = Spacing.S3),
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -238,22 +239,22 @@ fun HabitsScreen(
                         "کدوم نوع عادت می‌سازی؟",
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(Spacing.S4))
                     Button(
                         onClick = { showKindPicker = false; showSimpleForm = true },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("عادت ساده — تیک روزانه") }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Spacing.S2))
                     Text(
                         "فقط یک تیک در روز؛ برای کارهای روتین.",
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(Spacing.S4))
                     Button(
                         onClick = { showKindPicker = false; onAddGrowth() },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("عادت چله‌ای — ۴۰ روزه") }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Spacing.S2))
                     Text(
                         "روش چله: هر روز یک لقمه (کوچک، ویژه یا اضطراری).",
                         style = MaterialTheme.typography.bodySmall,
@@ -304,7 +305,7 @@ private fun HabitFormDialog(existing: Habit?, onDismiss: () -> Unit, onSave: (Ha
                     "نام *", name, { name = it; error = null },
                     focusRequester = focusRequester,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Spacing.S2))
                 // §14.2: small numeric range → ± stepper with unit.
                 com.hamdars.app.ui.kit.StepperField(
                     label = "هدف در هفته",

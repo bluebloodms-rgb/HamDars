@@ -69,6 +69,11 @@ object Status {
     val Error = Color(0xFFB3261E)
 }
 
+/** Theme-independent neutrals (corrupt-color fallback, fixed-block rows). */
+object Neutral {
+    val Gray = Color(0xFF9E9E9E)
+}
+
 /** Single brand seed for the M3 tonal palette (§15.1) — student green. */
 object Brand {
     val Seed = Color(0xFF2D6A4F)

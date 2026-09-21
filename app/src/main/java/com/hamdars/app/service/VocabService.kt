@@ -89,6 +89,12 @@ class VocabService @Inject constructor(
     /** Deleting a deck cascades to its cards + review logs (FK). */
     suspend fun deleteDeck(id: Long) = dao.deleteDeck(id)
 
+    /** Read-only deck lookup (for the review screen header). */
+    suspend fun deckById(id: Long) = dao.deckById(id)
+
+    /** All decks incl. empty queues (for list states). */
+    suspend fun allDecks() = dao.allDecks()
+
     // ---------------------------------------------------------------- cards --
 
     /** THE card-creation hook: every card in the app is born here. */

@@ -256,6 +256,23 @@ fun HamdarsNavApp() {
                     onBack = { navController.popBackStack() },
                 )
             }
+            // Vocabulary (D4, Blossom-native): deck list + review session.
+            composable("vocab") {
+                com.hamdars.app.ui.screens.vocab.VocabListScreen(
+                    onOpenDeck = { id -> navController.navigate("vocab/review/$id") },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(
+                route = "vocab/review/{deckId}",
+                arguments = listOf(navArgument("deckId") { type = androidx.navigation.NavType.LongType }),
+            ) { entry ->
+                val deckId = entry.arguments?.getLong("deckId") ?: 0L
+                com.hamdars.app.ui.screens.vocab.VocabReviewScreen(
+                    deckId = deckId,
+                    onBack = { navController.popBackStack() },
+                )
+            }
             // Design gallery (D3): debug builds only, never in release.
             if (com.hamdars.app.BuildConfig.DEBUG) {
                 composable("design-gallery") {

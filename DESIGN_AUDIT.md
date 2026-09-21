@@ -271,3 +271,31 @@ label — now proportional `weight`. Verified in `d4_report_light.png`
 | Motion | 3 | Unchanged | D5 |
 | Clutter | 4 | Unchanged | — |
 | Feel | 3 | Same look, warmer tokens only | Full feel pass belongs to their D4 owners (report has none — accepted as-is) |
+
+## D4 — Vocab deck list + review session, round 1 of 3 (Blossom-native)
+
+New screens (Task 2 UI starts here, in Blossom — no old-style pass):
+`ui/screens/vocab/` (list + review + VMs), routes `vocab` /
+`vocab/review/{deckId}`, More entry «واژگان» (Translate icon).
+Shots: `d4_vocab_list_light`, `d4_vocab_review_front/back/end`,
+`d4_vocab_dark`, `d4_vocab_font130`, `d4_vocab_caughtup`.
+Full on-device session: 3 cards flipped + graded Good → summary
+(«۳ کارت • ۳ دقیقه • ۰ دوباره»); DB asserts: 3 logs (4,0,1),
+intervals (1,1,1), StudyLog(VOCAB) written. Bidi verified (apple LTR,
+سیب RTL, previews «خوب — ۱ روز»). 227/227 green, audit 0, 0 FATAL.
+
+| Axis | Score | Reason | Fix (<4 only) |
+|---|---|---|---|
+| Hierarchy | 4 | Card + single action per step | — |
+| Rhythm | 4 | Grid spacing | — |
+| Readability | 4 | Bidi correct both directions | — |
+| Consistency | 4 | Ham components throughout | — |
+| Interaction | 4 | Flip + previews + progress verified live | — |
+| Motion | 3 | Flip works; press/float catalog is D5 | D5 |
+| Clutter | 4 | One card, one action | — |
+| Feel | 4 | Focused study object | — |
+
+Round-1 fix: exhausted-queue decks showed the wrong empty copy
+(«دسته‌ای نیست» with a deck present) — now «همه مرورها تمام شد»
+(`d4_vocab_caughtup`). Bulk add/search/deck settings stay Task 2 V2.
+Seed wiped after, theme back to system.

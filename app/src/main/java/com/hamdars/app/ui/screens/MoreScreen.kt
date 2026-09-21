@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,6 +61,7 @@ fun MoreScreen(
         SectionHeader("تسک‌ها و گزارش")
         MoreItem("گزارش هفتگی", Icons.Default.Assessment, "گزارش هفتگی") { navController?.navigate("report") }
         MoreItem("پومودورو", Icons.Default.Timer, "پومودورو") { navController?.navigate("pomodoro") }
+        MoreItem("واژگان", Icons.Default.Translate, "واژگان") { navController?.navigate("vocab") }
 
         SectionHeader("تنظیمات")
         MoreItem("تنظیمات", Icons.Default.Settings, "تنظیمات") { navController?.navigate("settings") }

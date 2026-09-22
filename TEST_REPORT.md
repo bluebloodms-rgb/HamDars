@@ -718,3 +718,26 @@ backup ever shipped; v4 = +AI rows). `BackupCompatTest` **4/4 green** on
 device: v1 tables + normalization (3/3/0) + defaults; v2 Chelleh rows;
 v3 custom settings passthrough; v4 AI rows. Matrix published in REBUILD §3.6.
 230/230 JVM green; audit 0.
+
+## Item 4 — real reboot path (2026-09-22, SM-A546E)
+
+Verified end-to-end on the live device, short window, watched continuously:
+seed task «تست ریبوت ۲» due 07:23 (id 6) → `FIRE_DEADLINE` armed for
+device-06:23 (confirmed in `dumpsys alarm` pre-reboot) → automatic
+`GET /api/backup` pulled first (`test-evidence/reboot_backup_v6.json`, v6) →
+`adb reboot` 06:15 → boot_completed 06:16 → alarm re-armed post-boot
+(`BootReceiver → scheduleAll`, seen in `dumpsys alarm` 06:18) → **fired
+exactly on time** (host-observed 06:22:32 = device-06:23; device clock runs
+~30s ahead of host) → `deadlines` channel notification (id 100049,
+importance 4, AUTO_CANCEL, Persian title+text) active in `dumpsys
+notification` → shade screenshot `test-evidence/reboot_shade.png`
+(«ددلاین تسک» — ««تست ریبوت ۲» تا ۱ ساعت دیگه باید تحویل بشه»).
+Seed task deleted after; task list empty; WebRemote server left OFF.
+234/234 JVM green; audit 0.
+
+Adjacent finding (not fixed, needs triage): the WebRemote passphrase does
+not survive process death on this device — «گذرواژه ذخیره شد» then
+force-stop/reboot → toggle refuses («اول گذرواژه را ذخیره کن»).
+`shared_prefs/hamdars_webremote.xml` IS on disk with salt+hash entries, so
+reads must be throwing (caught → `passphraseSet=false`); suspect
+MasterKey/KeyStore read failure post-restart, not a write bug.

@@ -1,0 +1,59 @@
+{
+  "version": 6,
+  "exportedAt": "2026-09-22T02:09:56.494373",
+  "courses": [],
+  "sessions": [],
+  "tasks": [],
+  "fixed_blocks": [],
+  "habits": [],
+  "habit_checks": [],
+  "plan_chunks": [],
+  "study_logs": [],
+  "growth_habits": [],
+  "chellehs": [],
+  "daily_bites": [],
+  "settings": {
+    "chellehGraceEnabled": true,
+    "chellehNudgeTime": 1260,
+    "classReminderLeadMinutes": 30,
+    "classRemindersEnabled": true,
+    "dailySummaryEnabled": false,
+    "dayEndMinute": 1380,
+    "dayStartMinute": 420,
+    "deadlineReminderOffsetsHours": "24,1",
+    "id": 1,
+    "longBreak": 15,
+    "persianDigits": true,
+    "pomodoroWork": 25,
+    "shortBreak": 5,
+    "vocabReminderTime": 1290
+  },
+  "ai_settings": {
+    "consentVersion": 0,
+    "id": 1,
+    "mode": "NONE"
+  },
+  "ai_remote_config": {
+    "baseUrl": "",
+    "id": 1,
+    "maxTokens": 512,
+    "model": "",
+    "retryMax": 2,
+    "sendCourseNames": 1,
+    "temperature": 0.2,
+    "timeoutSeconds": 60
+  },
+  "ai_local_model": {
+    "displayName": "",
+    "expectedSha256": "",
+    "fileName": "",
+    "id": 1,
+    "sizeBytes": 0,
+    "status": "NOT_INSTALLED"
+  },
+  "ai_history": [],
+  "ai_suggestions": [],
+  "vocab_decks": [],
+  "vocab_cards": [],
+  "vocab_review_logs": []
+}

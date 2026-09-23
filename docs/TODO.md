@@ -1,0 +1,60 @@
+# HamDars — Task List (2026-09-23)
+
+The repo is the memory; chat is not. Work top-to-bottom, one commit per item,
+updating the checkboxes here as you go.
+
+- [ ] ## P0 — WebRemote passphrase lost after process death
+(SKIP ONLY IF VERIFIABLY DONE AND COMMITTED)
+- Diagnose: capture and log the actual exception on the failing read path
+  (debug log + TEST_REPORT). Suspects: MasterKey/AndroidKeyStore read failure
+  after process death; the passphrase store swallowing read exceptions and
+  returning null ("unset"); a fresh implementation not reusing the proven
+  ApiKeyStore path (3-stage migration, survives restarts). Diff the two stores.
+- Preferred fix unless diagnosis says otherwise: route the passphrase through
+  the SAME resilient storage path as ApiKeyStore. Reuse, don't reinvent.
+- Also verify the AI API key across force-stop + reboot on this device — both
+  use Keystore-backed storage; the AI key may have the same silent failure.
+- SECURITY REQUIREMENT (test + on-device check): a failed/unreadable store must
+  FAIL CLOSED. If the passphrase hash cannot be read, WebRemote must refuse to
+  start / reject all auth — NEVER behave as "no passphrase required". Simulate
+  the failure and verify fail-closed behavior.
+- Acceptance: passphrase survives force-stop and adb reboot; same for the AI
+  key; fail-closed verified. One commit + TEST_REPORT update.
+
+- [ ] ## Item 5 — Battery optimization
+Completion = all of:
+1) Settings screen: a live battery-optimization status row (excluded / not
+   excluded) + a deep-link button to the battery settings + Samsung-specific
+   Persian guidance (Samsung kills alarms for non-exempted apps; path:
+   Settings > Battery > App battery usage > Unrestricted for HamDars).
+2) A unit test for the status-mapping logic (isIgnoringBatteryOptimizations ->
+   status row + guidance visibility).
+3) On-device evidence: the status row before and after un-restricting the app
+   via the deep-link, screenshots in test-evidence/.
+
+- [ ] ## Item 6 — RemoteAiProvider 3xx
+Map 3xx responses to a clear Persian error («این آدرس منتقل می‌شود؛ آدرس نهایی
+را وارد کن») + a mock-301 test. Keep the no-follow-redirects policy.
+
+- [ ] ## Item 7 — HANDOFF.md
+Remove entirely, or reduce to a one-line pointer to REBUILD.md.
+
+- [ ] ## Item 8 — STATUS_FOR_REVIEW.md template
+Convert into a regenerable template (sections: dependency table with exact
+versions / summary / unverified items / open decisions needing human judgment).
+The current content becomes the first generated instance.
+
+- [ ] ## Item 9 — ai_history
+Prune to the last 100 rows after insert + unit test — OR, if you find a
+concrete reason to keep it unpruned, document that reason in REBUILD.md.
+Decide and record.
+
+- [ ] ## Item 10 — REBUILD.md additions
+Dependency table with exact versions (AGP / Kotlin / Compose BOM / Room /
+tasks-genai / JDK), the backup-compat matrix, the WebRemote threat model, and
+an "open decisions needing human judgment" section.
+
+- [ ] ## Item 11 — Release build receiver check
+Install a release build once and verify none of the debug receivers
+(AI_SELF_TEST / AI_SEED_MODEL / ...) are active in release (dumpsys + the
+broadcast being a no-op).

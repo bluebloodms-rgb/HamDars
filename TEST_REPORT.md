@@ -1199,3 +1199,74 @@ the gold file's `ai_settings` reset the consent: `mode=NONE`,
 owner's real first-use consent flow is untouched. The throwaway key lived in
 encrypted prefs (outside the DB) so it survived; deleted, verified absent after
 a relaunch. Nothing on the device points at the dead mock endpoint.
+
+## SPEC A V4 — FSRS evaluation note (text only, 2026-09-26)
+
+SPEC A V4 asks for an FSRS evaluation note. **No FSRS code was written** — the
+scheduler stays `Sm2Scheduler` behind the `SrsScheduler` interface, as the spec
+locked. This is the assessment of whether that should change.
+
+### What ships today
+
+`Sm2Scheduler` (core/srs/SrsScheduler.kt), day granularity, epoch-day due dates,
+no fuzz: ease init 2.5, floor 1.3, cap 365 days; Again q2 → lapse+1, ease −0.20,
+interval 0 (re-queued the same session); Hard q3 → max(1, prev×1.2); Good q4 →
+rep1→1, rep2→6, later round(prev×ease); Easy q5 → rep1→3, later
+round(prev×ease×1.3); ease for q≥3 is max(1.3, ease + 0.1 − (5−q)(0.08+(5−q)×0.02));
+leech at lapses ≥ 8. Locked by `Sm2SchedulerTest` and the 13 ported/added
+service-level cases in `VocabServiceTest`.
+
+### Would FSRS be better for this user?
+
+Probably yes on raw scheduling quality, and the case is stronger than usual here
+because of who this is: a language-course deck («زبان انگلیسی», ۳ واحد) is
+exactly the long-vocabulary, high-card-count, years-long case FSRS is built for.
+SM-2's two hardcoded early intervals (1 then 6 days) are its weakest property
+and the one that hurts most on a large deck.
+
+But three things argue for *not* switching yet:
+
+1. **The state shape does not fit.** FSRS's whole advantage is per-card
+   *stability* and *difficulty* — two continuous values that must be persisted
+   and updated. `SrsState` is (ease, interval, reps, lapses) and `vocab_cards`
+   persists ease/interval/reps/lapses with no room for either. A real FSRS port
+   needs a **schema migration (v6→v7)**, and the owner's live data and the gold
+   v6 backup are both pinned to v6. The phone DB was ground truth for v6; adding
+   columns means re-verifying `GoldBackupShapeTest` and re-running the on-device
+   restore. That is a real session of work, not a drop-in.
+2. **The seam is the point, and it is already paid for.** `SrsScheduler` exists
+   precisely so this decision can be made later with data instead of guesses.
+   `SrsState` is documented as algorithm-agnostic. The cost of switching is
+   confined to one object plus a migration.
+3. **The MVP was scoped with no fuzz on purpose.** Day granularity and
+   determinism are what let the golden tests assert exact intervals. FSRS wants
+   continuous elapsed time and fuzz; adopting it means the golden tests become
+   statistical (retention over N simulated reviews) rather than exact. That is a
+   better long-term test suite but a worse *regression* net.
+
+### Recommendation
+
+Keep SM-2 for the MVP, as locked. Revisit FSRS only when there is evidence
+rather than theory, and gate it on all three of:
+
+- a real review history (the module has been used for a few weeks, so
+  `vocab_review_logs` has thousands of rows rather than the handful a seeded test
+  produces), and
+- an offline simulation harness that replays that history through both
+  algorithms and reports true retention at 30/90/180 days, run on-device, and
+- the owner's own words that a deck feels mistuned — not a dashboard number.
+
+If those land, the migration is v6→v7 adding `stability REAL NOT NULL DEFAULT 0`
+and `difficulty REAL NOT NULL DEFAULT 0` to `vocab_cards`, with FSRS cards
+defaulting to a difficulty that reproduces SM-2's first interval, so a mixed
+deck is never worse than today's.
+
+### Cost, if done
+
+Roughly: schema migration + backup v7 + gold-JSON shape test update, an FSRS
+`SrsScheduler` implementation (~200 lines, pure Kotlin, testable on the JVM
+against the same log history), a simulation harness, and replacing ~9 exact
+interval assertions with a retention floor. No new dependency is required —
+FSRS-4/5 reference implementations are pure Kotlin — so the "no new
+dependencies" rule is not the obstacle. The obstacle is the migration plus the
+loss of exact golden intervals.

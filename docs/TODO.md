@@ -292,7 +292,16 @@ StudyLog(VOCAB) + one-tap habit chip + cards chip.
   embedded quote instead of DOUBLING it, so any word containing `"` produced a
   corrupt file that silently lost the quotes. 302/302 green, audit 0, clock
   grep 0, debug + release build.
-- [ ] V4.4 FSRS evaluation note in TEST_REPORT (text only, no implementation)
+- [x] V4.4 FSRS evaluation note: DONE 2026-09-26 — appended to TEST_REPORT.md.
+  No FSRS code (the spec locks SM-2 behind `SrsScheduler`). Assesses the case
+  both ways: a language-course deck is the strong case FOR FSRS, but the state
+  shape (ease/interval/reps/lapses) has no room for stability/difficulty, so it
+  is a v6→v7 migration against data and a gold backup both pinned to v6; day
+  granularity would also trade exact golden intervals for statistical retention
+  tests. Recommends keeping SM-2 until (a) real review history exists,
+  (b) an on-device simulation replays it through both algorithms, and (c) the
+  owner says a deck feels mistuned — and records the concrete migration shape
+  for that day.
 - [ ] V4.5 perf gate: 10k seeded cards queue build < 50ms on device; deck-page
   scroll 60fps in profile mode
 - [ ] G5 golden on-device flow: create deck -> paste 20 words -> full session ->

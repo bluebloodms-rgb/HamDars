@@ -1156,3 +1156,46 @@ on this device for process death (passphrase: file diff + live login;
 API key: file diff). Reboot survival is verified for the passphrase (live
 login after `adb reboot`) and *app-reported* for the API key, still short of
 the round-trip that the lock prevented.
+
+## Lineage integration + on-device restore (2026-09-25)
+
+`INTEGRATION_REPORT.md` has the full audit. Summary of the verification:
+
+**Data secured before any git work.** The gold JSON was **not on this
+machine** (`find / -xdev -name "hamdars-backup*.json"`, all three
+`~/Desktop/HamDars*` directories, no `recovery/` anywhere) — it was on the
+**phone**, at `/sdcard/Download/HamDars/`, exactly where the app had exported
+it. Pulled into `recovery/backup/` (gitignored) with two older exports and the
+current phone DB as insurance, before touching git.
+
+**Merge.** Local code canonical; 13 conflicted `app/src/**` files resolved to
+local, remote's parallel `vocab/` package + `PassphraseAuth`/
+`PassphraseStore`/`WebAuthSession` and their tests removed as superseded, remote
+docs taken, docs unioned. Two remote changes that auto-merged were reverted
+after failing the build: `gradle.properties` (its `/home/alireza` JDK path) and
+`WebServer.kt` (its `resp.headers` loop; local keeps `retryAfterSec` in the JSON
+envelope, locked by 19 tests).
+
+**Ground truth verified, not assumed.** Local schema 6 matches the pulled phone
+DB **identically** for every table via `PRAGMA table_info` (fields, affinities,
+notNull, FKs, all 5 index names). `GoldBackupShapeTest` 6/6 against the owner's
+real file — courses keep `importance=4`/`difficulty=4`/`credits=3`, the task
+keeps `dueAt=2026-09-27T16:00`, both decks keep `dailyNewLimit=10`/
+`dailyReviewLimit=200`/`createdAt` — i.e. no Gson-Unsafe field drift. **This is
+what retires the v6 version trap** the recovery session deferred R3.3 over.
+
+**Restore on the device.** Merged debug build installed, gold JSON imported
+in-app. The app's own summary dialog read «۲ درس، ۴ کلاس، ۱ تسک، ۲ دسته لغت»
+before confirming. After import: «بازیابی انجام شد», and verified **on screen**
+(`test-evidence/restore_courses.png`, `restore_timetable.png`,
+`restore_tasks.png`, `restore_vocab.png`): «الکترونیک ۱ · استاد: عرب · ۳ واحد»
+and «سیستم های تصویرگر · استاد: غفاری · ۳ واحد» with «مجموع واحدها: ۶ واحد»,
+both courses in the weekly grid, and «خواندن مباحث الک ۱» as تکلیف with
+«۳ روز مانده». DB confirms 2 courses / 4 sessions / 1 task / 2 vocab decks.
+
+**Deferred AI-key item closed by the restore itself.** Import is replace-all, so
+the gold file's `ai_settings` reset the consent: `mode=NONE`,
+`consentVersion=0`, `consentAt=NULL`, and `ai_remote_config` back to empty — the
+owner's real first-use consent flow is untouched. The throwaway key lived in
+encrypted prefs (outside the DB) so it survived; deleted, verified absent after
+a relaunch. Nothing on the device points at the dead mock endpoint.

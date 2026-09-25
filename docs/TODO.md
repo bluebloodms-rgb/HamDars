@@ -28,9 +28,40 @@
 - [x] R4.1 Diffed repo vs Situation list; phone DB ground truth used (v6 + vocab_* = vocab shipped; AI NONE; 2 courses/4 sessions/1 task/2 decks)
 - [x] R4.2 `RECOVERY_REPORT.md` written (survived/missing/verdict); version-trap path recorded; this TODO updated from verdict. STOP after push — no re-implementation without owner specs.
 
-## R5 — After owner confirmation only (verdict: vocab + passphrase specs awaited; sub-items already-done noted)
-- [ ] V6 Vocab/SRS rebuild (entities, MIGRATION_5_6, DAO, UI, backup v6 incl. vocab_*; 2 deck names preserved in gold JSON) — SPEC COMING NEXT
-- [ ] V6 BackupService BACKUP_VERSION bump + v5-import compat check
+## SPEC A — Vocabulary/SRS rebuild (lost module; phone DB is ground truth)
+Ground truth (dumped 2026-09-25 from recovery DB): 3 tables match spec exactly;
+phone `settings` ALSO has `vocabReminderTime INTEGER NOT NULL DEFAULT 1290`
+(=21:30); deck/course/habit links are plain columns (NO FK constraints);
+5 indexes (cards: deckId/due/unused+suspended; logs: cardId/reviewedAt).
+Gold JSON decks omit null keys (Gson -> nulls); settings carries 1290.
+Gson-Unsafe lesson: missing numeric fields import as 0 -> normalize like
+courses importance/difficulty (BackupService.kt:176-186).
+Sequencing: V1+V2 JVM-green + assemble (NO on-device install — old app stays
+usable per version-trap decision); MigrationTest 5->6 WRITTEN in V1, EXECUTED
+on device in V3 with the first v6-capable build + gold import.
+
+- [ ] A-V1 core: VocabEntities+VocabDao / DB v6 + MIGRATION_5_6 (3 CREATEs +
+  5 indexes + settings ALTER, exact phone SQL) + AppModule wiring /
+  Settings.vocabReminderTime=1290 + import normalize / BackupService v6
+  (export+import vocab_*, BACKUP_VERSION=6, v5 compat) /
+  Sm2Scheduler + SrsScheduler iface / VocabPasteParser / VocabService
+  (addCard/addDeck/queue/grade-txn/suspend/bulk) /
+  Tests: Sm2 goldens (1,6,15 / 1,6,20 / lapse / cap365 / floor1.3 / leech8),
+  queue (caps/order/Again/suspended), fake-clock rollover incl. Esfand-30 leap,
+  paste 6 delimiters, backup pure-helper roundtrip + v5 fixture + GOLD (gated),
+  MigrationTest 5->6 written / 6.json schema exported /
+  then: unit green + assembleDebug green + audit 0 + commit
+- [ ] A-V2 management UI: More->Vocabulary deck list + empty CTA, deck page
+  (counters/search/add sheet/bulk textarea+preview/card mgmt); RTL screenshots;
+  then same gates + commit
+- [ ] A-V3 session + integrations: review session + Today card + vocab channel
+  reminder (21:30, due>0, nothing-logged-today) + StudyLog/habit chip +
+  FixedBlock button; FIRST on-device switch (uninstall/install/gold import,
+  2 decks return; owner re-enters Keystore keys); SET_FAKE_NOW rollover +
+  dumpsys alarm evidence; MigrationTest 5->6 executed; then commit
+- [ ] A-V4 polish: leech badge+suggestion, deck stats (retention/streak/forecast),
+  CSV export/import, FSRS note in TEST_REPORT, TERMINOLOGY update; then commit
+## R5 — After owner confirmation only (SPEC A above supersedes the old V6 lines)
 - [ ] P0 WebRemote passphrase persistance fail-closed fix + AI key force-stop/reboot verify
 - [ ] 5 Battery: row EXISTS; needs status-mapping unit test + before/after screenshots
 - [ ] 6 RemoteAiProvider 3xx Persian error + mock-301 test, keep no-follow policy (OPEN: no 3xx mapping, no test)

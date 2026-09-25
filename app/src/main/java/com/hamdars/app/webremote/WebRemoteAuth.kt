@@ -149,29 +149,41 @@ class SessionValidator(private val sessions: SessionManager) : AuthValidator {
 
 /**
  * Passphrase-login flow (Part B), shared by the controller and unit tests.
- * [verify] is `WebRemoteStore::verifyPassphrase` in production, a fake in
+ * [verify] is `WebRemoteStore::checkPassphrase` in production, a fake in
  * tests. Rule failures and wrong passphrases report the same 401 so login
  * cannot probe the rules. Only [LoginResult.Ok] counts as activity.
+ *
+ * P0 (fail-closed): an unreadable passphrase store is NOT a wrong passphrase
+ * and NOT "no passphrase required" — it is a 503 with no session issued, and it
+ * does not consume a rate-limit attempt (the caller did nothing wrong).
  */
 class LoginService(
-    private val verify: (String) -> Boolean,
+    private val verify: (String) -> PassphraseCheck,
     private val sessions: SessionManager,
     private val limiter: LoginRateLimiter,
 ) {
     fun handle(body: Map<String, Any?>): LoginResult {
-        if (!limiter.tryBegin()) {
-            return LoginResult.Rejected(429, "چند لحظه دیگر تلاش کن", limiter.lockedRemainingSec())
-        }
         // Same shared normalize as the set-passphrase path (symmetric by
         // construction — trimming here cannot desync verification).
         val normalized = PassphraseRules.normalize((body["passphrase"] as? String).orEmpty())
-        val ok = PassphraseRules.validate(normalized) == null && verify(normalized)
-        return if (ok) {
-            limiter.onSuccess()
-            LoginResult.Ok(sessions.issue())
-        } else {
-            limiter.onFailure()
-            LoginResult.Rejected(401, "گذرواژه درست نیست")
+        if (PassphraseRules.validate(normalized) == null) {
+            when (verify(normalized)) {
+                is PassphraseCheck.Match -> {
+                    if (!limiter.tryBegin()) {
+                        return LoginResult.Rejected(429, "چند لحظه دیگر تلاش کن", limiter.lockedRemainingSec())
+                    }
+                    limiter.onSuccess()
+                    return LoginResult.Ok(sessions.issue())
+                }
+                is PassphraseCheck.Mismatch -> Unit // fall through to the locked/401 path below
+                is PassphraseCheck.Unavailable ->
+                    return LoginResult.Rejected(503, "گذرواژه خوانده نشد؛ دسترسی بسته است")
+            }
         }
+        if (!limiter.tryBegin()) {
+            return LoginResult.Rejected(429, "چند لحظه دیگر تلاش کن", limiter.lockedRemainingSec())
+        }
+        limiter.onFailure()
+        return LoginResult.Rejected(401, "گذرواژه درست نیست")
     }
 }

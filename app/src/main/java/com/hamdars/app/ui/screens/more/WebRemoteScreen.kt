@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,7 @@ class WebRemoteVm @Inject constructor(
     fun start() = controller.start()
     fun stop() = controller.stop()
     fun setAutoStop(enabled: Boolean) = controller.setAutoStop(enabled)
+    fun refresh() = controller.refresh()
 
     /** Null = saved; otherwise a Persian inline error to show. */
     fun setPassphrase(raw: String): String? = controller.setPassphrase(raw)
@@ -58,6 +60,10 @@ class WebRemoteVm @Inject constructor(
 @Composable
 fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) {
     val st by vm.status.collectAsState()
+    // P0: the status flow starts with its construction defaults, so without an
+    // explicit refresh on entry a stored passphrase reads as "not set" (the
+    // "passphrase lost" symptom) and the switch refuses to turn on.
+    LaunchedEffect(Unit) { vm.refresh() }
     var pass by remember { mutableStateOf("") }
     var showPass by remember { mutableStateOf(false) }
     var passError by remember { mutableStateOf<String?>(null) }
@@ -126,9 +132,19 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
             }
         }
         Spacer(Modifier.height(Spacing.S2))
+        if (st.storeError != null && !st.running) {
+            Text(
+                "گذرواژه ذخیره‌شده خوانده نشد؛ به همین دلیل روشن نمی‌شود. برنامه را ببند و دوباره باز کن.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            Spacer(Modifier.height(Spacing.S1))
+        }
         SwitchRow(label = if (st.running) "روشن است" else "خاموش است", checked = st.running, onChange = {
             if (it) {
-                if (!st.hasPassphrase) {
+                if (st.storeError != null) {
+                    enableHint = true
+                } else if (!st.hasPassphrase) {
                     enableHint = true
                 } else {
                     enableHint = false
@@ -136,7 +152,7 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                 }
             } else vm.stop()
         })
-        if (enableHint && !st.running) {
+        if (enableHint && !st.running && st.storeError == null) {
             Spacer(Modifier.height(Spacing.S1))
             Text(
                 "اول گذرواژه را ذخیره کن، بعد روشن کن.",

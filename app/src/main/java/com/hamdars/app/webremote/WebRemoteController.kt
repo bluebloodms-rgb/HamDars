@@ -53,6 +53,12 @@ class WebRemoteController @Inject constructor(
         val failed429: Int = 0,
         /** Live lockout countdown for the settings screen. */
         val lockoutRemainingSec: Long = 0L,
+        /**
+         * P0: non-null when the passphrase store could not be read. The screen
+         * shows this instead of the "set a passphrase" hint, and the server
+         * refuses to start (fail-closed) — never "no passphrase required".
+         */
+        val storeError: String? = null,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -62,7 +68,7 @@ class WebRemoteController @Inject constructor(
     @Volatile private var server: WebServer? = null
     private val sessions = SessionManager(::newSessionToken)
     private val limiter = LoginRateLimiter({ SystemClock.elapsedRealtime() })
-    private val loginService = LoginService(store::verifyPassphrase, sessions, limiter)
+    private val loginService = LoginService(store::checkPassphrase, sessions, limiter)
     private val counters = AuthCounters()
     private val inactivity = InactivityTracker({ SystemClock.elapsedRealtime() })
     private var watchJob: Job? = null
@@ -82,6 +88,15 @@ class WebRemoteController @Inject constructor(
     }
 
     /**
+     * Re-read the store and republish. The screen calls this on entry: without
+     * it the StateFlow keeps its `hasPassphrase = false` default from process
+     * construction, which made a stored passphrase look lost (P0 symptom).
+     */
+    fun refresh() {
+        publish(full = false, lanIp = findLanIp())
+    }
+
+    /**
      * Store a new passphrase (raw, unnormalized — normalization is shared).
      * Generates a fresh salt, invalidates all sessions, resets the rate
      * limiter. @return null on success, else a Persian inline error.
@@ -89,7 +104,12 @@ class WebRemoteController @Inject constructor(
     fun setPassphrase(raw: String): String? {
         val normalized = PassphraseRules.normalize(raw)
         PassphraseRules.validate(normalized)?.let { return it }
-        store.setPassphrase(normalized)
+        try {
+            store.setPassphrase(normalized)
+        } catch (e: Exception) {
+            // A write that did not persist must not look like a success.
+            return "ذخیره گذرواژه انجام نشد؛ دوباره تلاش کن"
+        }
         sessions.invalidateAll()
         limiter.reset()
         publish()
@@ -99,7 +119,23 @@ class WebRemoteController @Inject constructor(
     /** Start the server + foreground service. Idempotent. No token exists until login. */
     fun start() {
         if (server?.isRunning() == true) return
-        if (!store.passphraseSet) return
+        // P0 fail-closed: only a READABLE passphrase allows the server to run.
+        when (val decision = WebRemoteStart.decide(store.passphraseState())) {
+            is WebRemoteStart.Start -> Unit
+            is WebRemoteStart.RefuseNoPassphrase -> {
+                publish()
+                return
+            }
+            is WebRemoteStart.RefuseUnreadable -> {
+                _status.value = Status(
+                    running = false,
+                    hasPassphrase = false,
+                    autoStopEnabled = store.autoStopEnabled,
+                    storeError = decision.error,
+                )
+                return
+            }
+        }
         scope.launch {
             sessions.invalidateAll()
             limiter.reset()
@@ -116,8 +152,13 @@ class WebRemoteController @Inject constructor(
                     refreshRemaining()
                 },
                 onAuthDenied = { status ->
-                    if (status == 429) counters.rateLimited.incrementAndGet()
-                    else counters.unauthorized.incrementAndGet()
+                    // 503 = our own store is unreadable, not a user auth failure:
+                    // it must not inflate the "wrong key" counter.
+                    when (status) {
+                        429 -> counters.rateLimited.incrementAndGet()
+                        401 -> counters.unauthorized.incrementAndGet()
+                        else -> Unit
+                    }
                     publish()
                 },
                 handler = api,
@@ -153,12 +194,14 @@ class WebRemoteController @Inject constructor(
         limiter.reset()
         runCatching { server?.stop() }
         server = null
+        val state = store.passphraseState()
         _status.value = Status(
             running = false,
-            hasPassphrase = store.passphraseSet,
+            hasPassphrase = state is PassphraseState.Available,
             autoStopEnabled = store.autoStopEnabled,
             failed401 = counters.failed401(),
             failed429 = counters.failed429(),
+            storeError = (state as? PassphraseState.Unreadable)?.error,
         )
         runCatching {
             appCtx.stopService(Intent(appCtx, WebRemoteService::class.java))
@@ -220,10 +263,11 @@ class WebRemoteController @Inject constructor(
     private fun publish(full: Boolean = false, lanIp: String? = null) {
         val enabled = store.autoStopEnabled
         val cur = _status.value
+        val state = store.passphraseState()
         _status.value = cur.copy(
             running = server?.isRunning() == true,
             lanIp = lanIp ?: cur.lanIp,
-            hasPassphrase = store.passphraseSet,
+            hasPassphrase = state is PassphraseState.Available,
             autoStopEnabled = enabled,
             remainingMs = if (server?.isRunning() == true) {
                 inactivity.remainingMs(InactivityTracker.AUTO_STOP_MS, enabled)
@@ -233,6 +277,7 @@ class WebRemoteController @Inject constructor(
             failed401 = counters.failed401(),
             failed429 = counters.failed429(),
             lockoutRemainingSec = limiter.lockedRemainingSec(),
+            storeError = (state as? PassphraseState.Unreadable)?.error,
         )
         if (full) {
             lastShownMinute = (inactivity.remainingMs(

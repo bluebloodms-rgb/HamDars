@@ -741,3 +741,87 @@ force-stop/reboot → toggle refuses («اول گذرواژه را ذخیره ک
 `shared_prefs/hamdars_webremote.xml` IS on disk with salt+hash entries, so
 reads must be throwing (caught → `passphraseSet=false`); suspect
 MasterKey/KeyStore read failure post-restart, not a write bug.
+**Superseded by P0 below — that suspicion was wrong.**
+
+## P0 — WebRemote passphrase "lost after process death" (2026-09-25, SM-A546E)
+
+### Diagnosis first, on the device (the earlier guess was wrong)
+
+Instrumented `WebRemoteStore` with temporary logging and reproduced on the
+real phone. Findings, in order:
+
+1. **The store was never broken.** After `setPassphrase` the salt+hash are on
+   disk (2 encrypted entries in `shared_prefs/hamdars_webremote.xml`) and read
+   back as `passphraseSet=true` across `am force-stop` **and** `adb install -r`.
+   `ApiKeyStore` uses the identical `EncryptedSharedPreferences` +
+   `MasterKey(AES256_GCM)` mechanism, so there was no "more resilient path" to
+   copy — the premise of the original bug report (Keystore read failure after
+   process death) is **disproved**, and no store swap was made.
+2. **Real cause #1 — stale UI status.** `WebRemoteController.status` is a
+   `StateFlow` initialised to `Status()`, whose `hasPassphrase` defaults to
+   `false`, and `publish()` ran only on start/stop/toggle/passphrase events.
+   After a process restart the screen therefore rendered «اول گذرواژه را ذخیره
+   کن» (set a passphrase) **while a valid passphrase was stored**, and the
+   switch refused to start the server. This is exactly what "passphrase lost"
+   looked like. Fixed with `refresh()` on screen entry (`LaunchedEffect`).
+3. **Real cause #2 — the boolean that cannot fail.** `passphraseSet: Boolean`
+   collapsed "never set" and "could not be read" into one `false`, and both
+   `catch` blocks returned it silently, so a store failure was indistinguishable
+   from a fresh install. That is the design flaw the P0 spec pointed at.
+
+### Fix
+
+- `PassphraseState` = `Unset | Available(salt,hash) | Unreadable(error)`;
+  `PassphraseCheck` = `Match | Mismatch | Unavailable(reason)`. Reads are
+  typed, no longer boolean, and every failure is **logged** (class + message,
+  never values) instead of swallowed.
+- `WebRemoteStart.decide()` (pure, unit-tested) is the start gate: only
+  `Available` starts the server; `Unreadable` refuses **and** surfaces the
+  reason. Fail-closed by construction.
+- `LoginService` now takes a `PassphraseCheck`: `Unavailable` → **503** with no
+  session, and it does **not** consume a rate-limit attempt (a server-side
+  store failure is not the user's fault). 401/429 semantics unchanged.
+- `setPassphrase` uses `commit()` + a read-back round-trip and throws if the
+  value did not persist, so a dropped write can no longer masquerade as a
+  saved passphrase.
+- UI shows «گذرواژه ذخیره‌شده خوانده نشد؛ به همین دلیل روشن نمی‌شود» instead of
+  the misleading "set a passphrase" hint.
+
+### Fail-closed verified on the device (real read failure, not a fake)
+
+Tampered the keyset in `shared_prefs/hamdars_webremote.xml` (values replaced
+with same-length garbage, real keysets kept) and relaunched:
+
+```
+E HamDarsWebPass: passphrase read failed | CharConversionException: can't read
+  keyset; the pref value __androidx_security_crypto_encrypted_prefs_key_keyset__
+  is not a valid hex string
+```
+
+→ screen shows the store error, switch will not turn on, `/api/login` refuses
+(`000`, server never bound a port) — i.e. **not** "no passphrase required".
+Evidence `test-evidence/p0_failclosed.png`. Restoring the file restored normal
+behaviour immediately (server started, login 200).
+
+### Regression sweep
+
+- `am force-stop` → relaunch → server starts with the stored passphrase, login
+  200, wrong passphrase 401, no token 401. **PASS**
+- `adb reboot` (20:35) → relaunch → server starts, login token 48 chars.
+  **PASS**
+- 401/429 counters unaffected by the new 503 path; `WebRemoteFailClosedTest`
+  9/9 (incl. "unreadable is never treated as unset" and "503 does not consume
+  rate-limit attempts"). 243/243 JVM green; audit 0.
+
+### AI API key across force-stop + reboot — NOT verified, and why
+
+No API key is stored on this device (`shared_prefs/hamdars_ai_keys.xml` holds
+only its keysets), so there is nothing to round-trip. Storing one requires
+accepting the «رضایت استفاده از راه دور» consent, which enables sending the
+user's sentences/dates/course names to a remote server — **the owner's call,
+not mine**, so it was left untouched and the file is byte-identical apart from
+the keysets that Hilt materialised when the screen was opened. The mechanism is
+shared with the now-proven WebRemote path, but the specific claim
+"the AI key survives a reboot" remains **unverified** and is listed as an open
+item in `docs/TODO.md`.
+

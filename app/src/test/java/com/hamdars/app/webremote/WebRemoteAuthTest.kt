@@ -120,7 +120,9 @@ class WebRemoteAuthTest {
     // ---- LoginService: success / failure / lockout ----
 
     private fun service(
-        verify: (String) -> Boolean = { it == "correct horse" },
+        verify: (String) -> PassphraseCheck = {
+            if (it == "correct horse") PassphraseCheck.Match else PassphraseCheck.Mismatch
+        },
         now: () -> Long = { 0L },
     ): Triple<LoginService, SessionManager, LoginRateLimiter> {
         var n = 0
@@ -165,7 +167,9 @@ class WebRemoteAuthTest {
     // ---- Router: public login route + session gate ----
 
     private fun loginRouter(
-        verify: (String) -> Boolean = { it == "کتاب" },
+        verify: (String) -> PassphraseCheck = {
+            if (it == "کتاب") PassphraseCheck.Match else PassphraseCheck.Mismatch
+        },
         limiter: LoginRateLimiter = LoginRateLimiter { 0L },
         onSuccess: () -> Unit = {},
         onDenied: (Int) -> Unit = {},

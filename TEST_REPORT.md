@@ -984,3 +984,33 @@ Two failures during this work were bugs in the new test, not in the app: a
 prune-ordering check that fired on every insert after the first, and two wrong
 expected values (130 where 100 was meant, 1 where 130 prune calls were meant).
 266/266 JVM green; audit 0.
+
+## Item 10 — REBUILD.md additions (2026-09-25)
+
+Audited the four requested additions against what was already there:
+
+- **Dependency table (§2.1)** — existed but was missing four of the six
+  components the item names. Added exact-version rows for Compose BOM
+  2024.02.01, Room 2.6.1, tasks-genai 0.10.35, kotlinx-coroutines 1.7.3, plus
+  Gson 2.10.1 and security-crypto 1.1.0-alpha06 so the table is the single
+  place a version is read from.
+- **Backup-compat matrix** — already present (§3.6, from item 3), v1→v6, and
+  correct. Left as is.
+- **WebRemote threat model (§6.4)** — existed from Part A; extended with the
+  P0 **fail-closed store** rule: typed `Unset`/`Available`/`Unreadable`,
+  unreadable ⇒ server refuses to start and `/api/login` returns 503 with no
+  session (never 401, never "no passphrase required"), read failures logged,
+  and writes verified by read-back.
+- **Open decisions needing human judgment** — did not exist. Added **§7b**
+  with the five real ones: the AGP 8.5+ bump for B17, the remote-AI consent
+  (which is what blocks the one unverified P0 sub-item), the q8-1.5B model
+  default and its 2.2GB cost, the `pretest_backup.sh` empty-DB blind spot, and
+  the WebRemote 30-min/60s timing defaults. Each states what evidence exists,
+  what is missing, and that the call is the owner's.
+
+Also removed two stale hard-coded test counts ("197 JVM tests", "~197 unit
+tests") that the document had been carrying since long before the vocab and
+P0 work; they now point at `STATUS_FOR_REVIEW.md` §2, which is generated from
+the real test results, so the spec can no longer quote a number the code does
+not produce.
+266/266 JVM green; audit 0.

@@ -69,6 +69,12 @@ Global invariants:
 | `minSdk` | 26 | `app/build.gradle.kts` |
 | JVM target / Java compat | 17 | `app/build.gradle.kts` |
 | Compose compiler | 1.5.8 | `app/build.gradle.kts` |
+| Compose BOM | 2024.02.01 | `app/build.gradle.kts` |
+| Room | 2.6.1 (`runtime`, `ktx`, `compiler` via ksp, `room-testing` androidTest) | `app/build.gradle.kts` |
+| tasks-genai (MediaPipe on-device LLM) | 0.10.35 | `app/build.gradle.kts` |
+| kotlinx-coroutines-android | 1.7.3 | `app/build.gradle.kts` |
+| Gson | 2.10.1 (backup JSON + WebRemote) | `app/build.gradle.kts` |
+| security-crypto | 1.1.0-alpha06 (encrypted API-key + WebRemote passphrase stores) | `app/build.gradle.kts` |
 | ABIs | **arm64-v8a only** (MediaPipe ships 4 ABIs ~108 MB; keep APK lean) | `app/build.gradle.kts` `ndk.abiFilters` |
 
 Dependencies (`app/build.gradle.kts`): Compose BOM 2024.02.01
@@ -727,13 +733,24 @@ Residual risks: an attacker already on the LAN inside the exposure
 window gets full read/write until auto-stop or manual stop; a **short
 passphrase + LAN = home network only** (brute-forceable on-LAN —
 mitigated by lockout + auto-stop + home-only guidance, not eliminated).
+**Fail-closed store (P0).** The passphrase store answers with a *typed*
+state, never a boolean: `Unset` (never configured) / `Available(salt,hash)` /
+`Unreadable(error)`. Collapsing the last two into "no passphrase" is what once
+made a keystore-backed store failure look like a lost passphrase, so an
+unreadable store now **refuses to start the server** and surfaces the reason on
+the settings screen, and `/api/login` answers **503 with no session** — never
+401-as-wrong-passphrase, and never "no passphrase required". Read failures are
+logged (class + message, never values). A successful write is verified by
+read-back, so a dropped write cannot report itself as saved. Locked by
+`WebRemoteFailClosedTest`.
+
 There is deliberately no per-IP accounting — the app is single-user and
 the only legitimate client is the owner.
 
 ## 7. Verification regime
 
 Commands (offline-first; `--offline` mandatory): `./gradlew
-:app:testDebugUnitTest :app:assembleDebug --offline` (197 JVM tests),
+:app:testDebugUnitTest :app:assembleDebug --offline` (JVM test count in `STATUS_FOR_REVIEW.md` §2),
 `./gradlew :app:assembleRelease --offline` (R8), `./gradlew
 :app:connectedDebugAndroidTest
 -Pandroid.testInstrumentationRunnerArguments.class=….MigrationTest
@@ -757,6 +774,37 @@ screen timeout. Keep USB charging; gate heavy work on rising battery.
 Done-criteria per change: unit green + audit 0 + build(s) green +
 install + 0 FATAL + touched surfaces re-verified on device + docs
 (`TEST_REPORT.md` rows) + commit + push `master`.
+
+## 7b. Open decisions needing human judgment
+
+Engineering decisions that are *not* settled by evidence alone. Each needs an
+owner's call; the living copy (with the unverified items) is
+`STATUS_FOR_REVIEW.md` §3-§4, which `tooling/gen_status.sh` preserves across
+regeneration.
+
+1. **AGP 8.2.2 → 8.5+ (B17).** AGP 8.2.2 does not 16KB-align `.so` files in
+   the APK: a dialog on 16KB-page devices and a Play submission blocker.
+   Benign on the 4KB test device. The fix is a toolchain bump that moves
+   AGP + KSP + Kotlin + Room + Hilt together — real regression risk against a
+   shipping timeline that only the owner knows.
+2. **Remote-AI consent + a stored API key.** The AI key store shares its
+   mechanism with the WebRemote passphrase store, so "does the key survive a
+   reboot" is very likely yes — but it is **unverified**, because storing a key
+   requires the owner to accept «رضایت استفاده از راه دور», which sends
+   sentences/dates/course names to a remote server. Privacy call, not technical.
+3. **On-device model default.** q8 1.5B stays: on a 20-prompt Persian fixture it
+   produced 18/20 valid JSON, the 0.5B q8 candidate produced 0/20 (it rambles
+   prose). Cost: ~2.2GB resident. Revisit if the owner hits RAM pressure, or if
+   an upstream q4 1.5B ever appears (none does — the community repo ships
+   f32/q8 only, so the "smaller quant" idea in earlier notes is not currently
+   available).
+4. **`tooling/pretest_backup.sh` wipe detection.** `restore-if-wiped` detects a
+   *missing* package/database only. A `connectedAndroidTest` run that leaves an
+   **empty** database is reported as "no wipe detected" and restores nothing.
+   Hardening it (row-count assertion) is cheap and not yet done — needs a go-ahead
+   because it changes the safety script everyone relies on.
+5. **WebRemote timing defaults.** 30-minute auto-stop and the 5→60s login
+   lockout were chosen as conservative defaults with no usage data behind them.
 
 ## 8. Gotcha ledger (fixed — do not regress)
 
@@ -783,9 +831,10 @@ install + 0 FATAL + touched surfaces re-verified on device + docs
   record); `importJson` additionally writes its own internal safety copy,
   so restores are doubly covered.
 
-*End of REBUILD.md — ~197 unit tests, 4 migration tests, 13 router
-tests, audit, and the device matrices in §7 are the executable
-version of this document.*
+*End of REBUILD.md — the live test count is in `STATUS_FOR_REVIEW.md` §2
+(regenerated by `tooling/gen_status.sh`); 4 migration tests, 13 router tests,
+audit, and the device matrices in §7 are the executable version of this
+document.*
 
 
 

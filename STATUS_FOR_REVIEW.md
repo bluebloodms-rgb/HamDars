@@ -4,7 +4,7 @@
      Sections 3 and 4 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-09-25 21:12 +0330 · repo `master` · HEAD `b9955a0` (docs: item 7 — retire HANDOFF.md to a pointer to REBUILD.md) · uncommitted files: 1
+Generated: 2026-09-25 21:20 +0330 · repo `master` · HEAD `afc4c3f` (test(ai): item 9 — lock ai_history retention at 100 rows + record the decision) · uncommitted files: 3
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -28,7 +28,7 @@ Generated: 2026-09-25 21:12 +0330 · repo `master` · HEAD `b9955a0` (docs: item
 |---|---|---|
 | Room schema version | 6 | `app/schemas/` |
 | Backup JSON version | 6 | `BackupService` |
-| JVM unit tests | 260 (failures: 0) | `app/build/test-results/` |
+| JVM unit tests | 266 (failures: 0) | `app/build/test-results/` |
 | Device evidence PNGs | 95 | `test-evidence/` |
 | Test device | a54xnsxx (SM-A546E), Android 16 (SDK 36) | `adb` |
 

@@ -70,10 +70,14 @@ Decide and record.
   missing test (AiHistoryRetentionTest 6/6) and recorded the reasoning in
   REBUILD.md §2.3 + TEST_REPORT.
 
-- [ ] ## Item 10 — REBUILD.md additions
-Dependency table with exact versions (AGP / Kotlin / Compose BOM / Room /
+- [x] ## Item 10 — REBUILD.md additions
+[x] Dependency table with exact versions (AGP / Kotlin / Compose BOM / Room /
 tasks-genai / JDK), the backup-compat matrix, the WebRemote threat model, and
 an "open decisions needing human judgment" section.
+  → §2.1 table completed (Compose BOM/Room/tasks-genai/coroutines/Gson/
+  security-crypto rows), compat matrix already correct (§3.6), §6.4 extended
+  with the P0 fail-closed store rule, new §7b "open decisions" with the five
+  real calls. Stale hard-coded test counts now point at the generated §2.
 
 - [ ] ## Item 11 — Release build receiver check
 Install a release build once and verify none of the debug receivers

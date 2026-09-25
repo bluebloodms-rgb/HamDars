@@ -28,16 +28,20 @@ updating the checkboxes here as you go.
 - [x] - Acceptance: passphrase survives force-stop and adb reboot; same for the AI
   key; fail-closed verified. One commit + TEST_REPORT update.
 
-- [ ] ## Item 5 — Battery optimization
+- [x] ## Item 5 — Battery optimization
 Completion = all of:
-1) Settings screen: a live battery-optimization status row (excluded / not
+1) [x] Settings screen: a live battery-optimization status row (excluded / not
    excluded) + a deep-link button to the battery settings + Samsung-specific
    Persian guidance (Samsung kills alarms for non-exempted apps; path:
    Settings > Battery > App battery usage > Unrestricted for HamDars).
-2) A unit test for the status-mapping logic (isIgnoringBatteryOptimizations ->
+   → Done; also fixed a silent no-op deep link on One UI (see TEST_REPORT).
+2) [x] A unit test for the status-mapping logic (isIgnoringBatteryOptimizations ->
    status row + guidance visibility).
-3) On-device evidence: the status row before and after un-restricting the app
+   → BatteryOptimizationTest 13/13.
+3) [x] On-device evidence: the status row before and after un-restricting the app
    via the deep-link, screenshots in test-evidence/.
+   → battery_before.png / battery_after.png (exemption applied via adb
+   whitelist; deep-link fix verified through the real UI).
 
 - [ ] ## Item 6 — RemoteAiProvider 3xx
 Map 3xx responses to a clear Persian error («این آدرس منتقل می‌شود؛ آدرس نهایی

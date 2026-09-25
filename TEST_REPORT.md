@@ -825,3 +825,52 @@ shared with the now-proven WebRemote path, but the specific claim
 "the AI key survives a reboot" remains **unverified** and is listed as an open
 item in `docs/TODO.md`.
 
+
+## Item 5 — battery optimization row (2026-09-25, SM-A546E)
+
+The B4 row already existed but its mapping was inline in the composable
+(untestable) and the guidance was generic. Extracted to
+`ui/screens/more/BatteryOptimization.kt` (pure Kotlin) and extended:
+
+- `status(exempt, isSamsung)` → title / action label / `showGuidance`.
+  A `null` query result is treated as **not** exempt (fail-safe: keep nagging,
+  keep the deep link); guidance is hidden only once genuinely exempt.
+- `guidance(isSamsung)` — Samsung gets the real path
+  (تنظیمات ← باتری ← مصرف باتری برنامه ← هم‌درس ← بدون محدودیت), everyone
+  else the generic sentence. No Latin jargon in either.
+- `deepLinkTarget/deepLinkTargets(isSamsung)` — see the bug found below.
+- The row now re-reads `isIgnoringBatteryOptimizations` on `ON_RESUME` via a
+  `LifecycleEventObserver` (the old code re-read inside the click handler,
+  which runs *before* the settings screen closes, so it could never see the
+  change).
+
+`BatteryOptimizationTest` **13/13**: exempt / not-exempt / unknown mapping,
+guidance visibility, Samsung wording, no-jargon assertions, manufacturer
+detection, deep-link ordering and the de-duplicated fallback chain.
+255/255 JVM green; audit 0; clock grep clean.
+
+### Bug found while verifying: the deep link was a silent no-op on Samsung
+
+The button fired `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` with a
+`package:` URI. On this One UI device the intent **resolves and "succeeds"**,
+no exception is thrown, and focus never leaves the app — the user taps and
+nothing happens, with no way to tell why. Confirmed: focus stayed
+`com.hamdars.app` and `dumpsys deviceidle whitelist` stayed empty.
+`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` opens Samsung's
+`AppBatteryUsageActivity` correctly. Fix: Samsung goes straight to the list
+page, everything else keeps the direct dialog, with the other as a fallback if
+the preferred intent does not resolve. Re-verified after the fix — the tap now
+opens `com.android.settings/.Settings$AppBatteryUsageActivity`.
+
+### On-device evidence
+
+- Before: «بهینه‌سازی باتری: روشن — یادآوری‌ها ممکن است دیر برسند» + «خاموش
+  کردن» + Samsung guidance → `test-evidence/battery_before.png`.
+- After exemption: «بهینه‌سازی باتری: خاموش — یادآوری‌ها به‌موقع می‌رسند» +
+  «مدیریت», guidance gone → `test-evidence/battery_after.png`.
+
+Note on method: the "after" state was produced with
+`adb shell dumpsys deviceidle whitelist +com.hamdars.app` (the same doze
+whitelist entry Samsung's "Unrestricted" writes) rather than by driving
+Samsung's alphabetical app list to the HamDars row, which was not reliably
+reachable. The deep-link fix itself was verified through the real UI.

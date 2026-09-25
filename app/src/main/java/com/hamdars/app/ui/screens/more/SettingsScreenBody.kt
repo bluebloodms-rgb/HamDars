@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import android.os.Build
 import com.hamdars.app.core.format.PersianDigits
 import com.hamdars.app.ui.theme.Spacing
 import com.hamdars.app.data.db.Settings
@@ -168,52 +169,82 @@ private fun BackRow(onBack: () -> Unit) {
 }
 
 /**
- * Battery-optimization guard (BUG_REPORT B4): Samsung aggressively kills exact
- * alarms and the pomodoro service unless the app is whitelisted. One row shows
- * the current state and opens the system whitelist screen on tap.
+ * Battery-optimization guard (BUG_REPORT B4, item 5): Samsung aggressively
+ * kills exact alarms and the pomodoro service unless the app is whitelisted.
+ * The row shows the live state and opens the system whitelist screen on tap;
+ * the mapping itself lives in [BatteryOptimization] so it is unit-testable.
  */
 @Composable
 private fun BatteryRow() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val pkg = ctx.packageName
-    var ignored by remember {
+    var exempt by remember {
         mutableStateOf(
             runCatching {
-                val pm = ctx.getSystemService(android.os.PowerManager::class.java)
-                pm?.isIgnoringBatteryOptimizations(pkg) == true
-            }.getOrDefault(false),
+                ctx.getSystemService(android.os.PowerManager::class.java)
+                    ?.isIgnoringBatteryOptimizations(pkg)
+            }.getOrNull(),
         )
+    }
+    val isSamsung = remember { BatteryOptimization.isSamsung(runCatching { Build.MANUFACTURER }.getOrNull()) }
+    val status = BatteryOptimization.status(exempt = exempt, isSamsung = isSamsung)
+    // Re-read when the screen comes back from the system settings screen.
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                exempt = runCatching {
+                    ctx.getSystemService(android.os.PowerManager::class.java)
+                        ?.isIgnoringBatteryOptimizations(pkg)
+                }.getOrNull()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     Column(Modifier.fillMaxWidth().padding(vertical = Spacing.S1)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                if (ignored) "بهینه‌سازی باتری: خاموش (اعلان‌ها دقیق می‌رسند)"
-                else "بهینه‌سازی باتری: روشن (ممکن است اعلان‌ها دیر برسند)",
-                modifier = Modifier.weight(1f),
-            )
+            Text(status.title, modifier = Modifier.weight(1f))
             TextButton(
-                onClick = {
-                    runCatching {
-                        ctx.startActivity(
-                            android.content.Intent(
-                                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                android.net.Uri.parse("package:$pkg"),
-                            ),
-                        )
-                    }
-                    // Re-read on return; the activity resumes and recomposes.
-                    ignored = runCatching {
-                        ctx.getSystemService(android.os.PowerManager::class.java)
-                            ?.isIgnoringBatteryOptimizations(pkg) == true
-                    }.getOrDefault(ignored)
-                },
-            ) { Text(if (ignored) "مدیریت" else "خاموش کردن") }
+                onClick = { openBatterySettings(ctx, pkg, isSamsung) },
+            ) { Text(status.actionLabel) }
         }
-        Text(
-            "برای رسیدن به‌موقع یادآوری‌ها، هم‌درس را از بهینه‌سازی باتری خارج کن.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (status.showGuidance) {
+            Text(
+                BatteryOptimization.guidance(isSamsung),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * Open the battery-optimization screen, trying [targets] in order until one
+ * actually resolves. The Samsung-first ordering exists because the AOSP
+ * per-app dialog is a silent no-op on One UI (see [BatteryOptimization]).
+ */
+private fun openBatterySettings(
+    ctx: android.content.Context,
+    pkg: String,
+    isSamsung: Boolean,
+) {
+    for (target in BatteryOptimization.deepLinkTargets(isSamsung)) {
+        val intent = when (target) {
+            BatteryOptimization.DeepLinkTarget.APP_REQUEST -> android.content.Intent(
+                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                android.net.Uri.parse("package:$pkg"),
+            )
+            BatteryOptimization.DeepLinkTarget.APP_LIST -> android.content.Intent(
+                android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+            )
+        }
+        val launched = runCatching {
+            if (intent.resolveActivity(ctx.packageManager) == null) return@runCatching false
+            ctx.startActivity(intent)
+            true
+        }.getOrDefault(false)
+        if (launched) return
     }
 }
 

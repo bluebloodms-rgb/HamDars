@@ -4,7 +4,7 @@
      Sections 3 and 4 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-09-25 21:50 +0330 · repo `master` · HEAD `6de463a` (test(release): item 11 — release build carries no debug receivers) · uncommitted files: 0
+Generated: 2026-09-25 22:47 +0330 · repo `master` · HEAD `3287e95` (docs(todo): reconcile delivered items and record the owner's follow-ups) · uncommitted files: 1
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -37,12 +37,14 @@ Open work list: **`docs/TODO.md`**. `HANDOFF.md` is retired (pointer only).
 
 ## 3. Unverified items
 
-- **AI API key persistence across force-stop / reboot.** No API key is stored
-  on the test device, so the specific claim is unverified. Storing one requires
-  accepting the «رضایت استفاده از راه دور» consent, which sends the user's
-  sentences/dates/course names to a remote server — the owner's call. The
-  storage mechanism itself is shared with the WebRemote passphrase path, which
-  *is* verified across force-stop and reboot (TEST_REPORT "P0").
+- **AI API key persistence across REBOOT (partial).** Verified for process
+  death on 2026-09-25 with the owner-authorized loopback mock (throwaway key,
+  no real data): after `am force-stop` the key store was byte-identical —
+  **PASS**. After `adb reboot` the app still reported an encrypted key, but the
+  phone came back locked, so `run-as` was refused and neither the file diff nor
+  a mock round-trip could be completed. App-reported, not proven. (The
+  passphrase store *is* fully verified across force-stop and reboot with a
+  live login — TEST_REPORT "P0".)
 - **Remote `adviseStudy` latency < 30s (item 2).** Still unmeasurable: the
   owner's gateway at `localhost:20128` is down (502) and no authenticated
   timing run has been possible. The contract is locked by tests; the tuning
@@ -69,6 +71,27 @@ Open work list: **`docs/TODO.md`**. `HANDOFF.md` is retired (pointer only).
   reinstalls and leaves an **empty** database, the script reports "no wipe
   detected" and the restore silently does nothing. Hardening it (row-count
   check) is not in the current task list — needs an owner's go-ahead.
+- **Restoring the owner's data from the gold v6 JSON — DEFERRED, but the
+  blocker is gone.** The gold artifact is
+  `recovery/backup/hamdars-backup-2026-09-25.json` (backup v6, exported
+  through the app: 2 courses, 4 sessions, 1 task, plus 2 vocab decks with 0
+  cards). It lives in the *other* lineage's working copy (gitignored) and is
+  **not present in this worktree**. The device in this lineage currently holds
+  an empty database (0 courses / 0 sessions / 0 tasks / 0 cards). The
+  recovery note deferred the restore "until the vocabulary module (schema v6 +
+  backup v6) is [in]" — **that precondition is now met in this lineage**
+  (`MIGRATION_5_6`, backup v6 with `vocab_*` keys, `VocabBackupTest` 2/2,
+  `BackupCompatTest` 4/4 for v1-v4). So the restore is mechanically possible;
+  it needs the gold file placed in this worktree and an unlocked device. No
+  decision needed from the owner beyond "yes, restore it" — flagged here
+  because it is a data-restore action, not a code change.
+- **The `master` lineage split (see the push note).** `origin/master` and this
+  branch are separate lineages from a common base `433748b`: 8 commits on the
+  remote (recovery R0-R5, SPEC A-V1 vocab, SPEC B passphrase) versus 36 here
+  (design D0-D7, security A-D, vocab V1, P0, items 4-11). Both implemented
+  vocab V1 and the passphrase work independently, so a merge is a real
+  integration project, not a fast-forward. **Needs the owner's decision** on
+  which lineage is canonical.
 - **WebRemote auto-stop default (30 min) and the 5→60s lockout.** Both were
   chosen as "safe defaults" without usage data from the owner.
 

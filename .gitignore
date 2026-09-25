@@ -12,10 +12,13 @@ local.properties
 
 # Tooling: the vendored JDK is 300 MB and must not be committed, but the string
 # audit script IS part of the deliverable (README §14.6 references it), so ignore
-# the directory's contents rather than the directory itself and re-include the script.
+# the directory's contents rather than the directory itself and re-include the scripts.
 tooling/*
 !tooling/audit_strings.py
 !tooling/pretest_backup.sh
+# gen_status.sh generates STATUS_FOR_REVIEW.md — the doc is only regenerable
+# if the generator itself is in the repo.
+!tooling/gen_status.sh
 
 # Local device DB pulls (user data — never commit; see §12.1 run-as workflow)
 *.db

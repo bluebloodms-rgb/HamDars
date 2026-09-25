@@ -232,8 +232,27 @@ adb shell am broadcast -n com.hamdars.app/.debug.ThemeDebugReceiver -a com.hamda
 | بعدی / قبلی / رد کردن | Next / Previous / Skip | — |
 | لقمه | One daily bite of a Chelleh | — |
 
+### Vocabulary module (SPEC A)
+
+| Persian | Meaning | Never use |
+|---|---|---|
+| واژگان | the module (More entry, section titles) | — |
+| لغت / لغت‌ها | a single word, the plural | کلمه, واژه (both reserved: «گذرواژه» = passphrase) |
+| دسته | a deck | دک, فلش‌کارت |
+| کارت | a flashcard | فلش‌کارت, فلش کارت, کارت فلش |
+| مرور | the review session / to review | ریویو, تکراری (that word belongs to «کارهای تکراری» = routines) |
+| دوباره | the Again rating (q2) | مجدد, نکرده |
+| سخت / خوب / آسان | the Hard / Good / Easy ratings (q3/q4/q5) | متوسط, عادی |
+| مرور لغت | the 15-min daily block + the Today card title | — |
+
+The four rating labels are produced in exactly one place —
+`previewText()` in `ui/screens/vocab/VocabReviewScreen.kt`, which also builds
+the interval preview («خوب — ۶ روز»). Change them there or not at all.
+
 A scripted audit (`tooling/audit_strings.py`) enforces Persian characters
-(ی/ک, ZWNJ), rejects Arabic look-alikes (ي ك إ أ), and runs in CI-able mode.
+(ی/ک, ZWNJ), rejects Arabic look-alikes (ي ك إ أ), bans the vocabulary
+jargon listed above in user-facing string literals, asserts the rating labels
+and the vocabulary terms are still present, and runs in CI-able mode.
 
 ## Status
 

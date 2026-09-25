@@ -145,6 +145,16 @@ class VocabServiceTest {
             }.map { it.cardId }.distinct().size
 
         override suspend fun allLogs(): List<VocabReviewLog> = logs.toList()
+
+        override suspend fun anyDueCount(today: Long): Int =
+            cards.values.count { card ->
+                val d = card.dueEpochDay
+                !card.suspended && d != null && d <= today
+            }
+
+        override suspend fun logsCountSince(dayStartMillis: Long): Int =
+            logs.count { it.reviewedAt >= dayStartMillis }
+
         override suspend fun allCards(): List<VocabCard> = cards.values.toList()
         override suspend fun clearLogs() { logs.clear() }
         override suspend fun clearCards() { cards.clear() }
@@ -440,6 +450,50 @@ class VocabServiceTest {
             listOf(due, late, fresh, susp, elsewhere).sorted().subList(0, 4),
             svc.cardsInDeck(deck).map { it.id },
         )
+    }
+
+    /**
+     * The nightly reminder's decision, exercised at the DAO contract level:
+     * ReminderReceiver fires only when due > 0 AND nothing was reviewed today.
+     * The receiver itself needs AlarmManager/NotificationManager, so on-device
+     * dumpsys evidence closes that loop; this pins the two queries it reads.
+     */
+    @Test fun `nightly gate needs due cards and no log today`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val deck = svc.createDeck("انگلیسی")
+        val caughtUp = svc.addCard(deck, "a", "الف", null)
+        val due = svc.addCard(deck, "b", "ب", null)
+        val future = svc.addCard(deck, "c", "پ", null)
+        val suspended = svc.addCard(deck, "d", "ت", null)
+        dao.updateCard(dao.cardById(caughtUp)!!.copy(dueEpochDay = todayEpoch - 9))
+        dao.updateCard(dao.cardById(due)!!.copy(dueEpochDay = todayEpoch - 1))
+        dao.updateCard(dao.cardById(future)!!.copy(dueEpochDay = todayEpoch + 2))
+        dao.updateCard(dao.cardById(suspended)!!.copy(dueEpochDay = todayEpoch, suspended = true))
+
+        val dayStart = day.atStartOfDay(java.time.ZoneId.systemDefault())
+            .toInstant().toEpochMilli()
+
+        // overdue + due today count; a future card and a suspended one do not
+        assertEquals(2, dao.anyDueCount(todayEpoch))
+        // nothing answered yet -> the nudge is allowed
+        assertEquals(0, dao.logsCountSince(dayStart))
+        assertTrue("due>0 and nothing reviewed -> nudge fires",
+            dao.anyDueCount(todayEpoch) > 0 && dao.logsCountSince(dayStart) == 0)
+
+        // one answer today silences it, even though cards remain due
+        svc.grade(due, Rating.GOOD)
+        assertEquals(1, dao.logsCountSince(dayStart))
+        assertTrue("still due", dao.anyDueCount(todayEpoch) > 0)
+        assertTrue("but already reviewed -> silent", dao.logsCountSince(dayStart) > 0)
+
+        // Nothing is ever "caught up" on its own: a due card stays due until it
+        // is graded. Simulate a full day's reviewing by pushing every card out
+        // to a future date, then the nudge is silent for want of due work.
+        listOf(caughtUp, due, future).forEach { id ->
+            dao.updateCard(dao.cardById(id)!!.copy(dueEpochDay = todayEpoch + 30))
+        }
+        assertEquals(0, dao.anyDueCount(todayEpoch))
     }
 
     @Test fun `perf 10k cards queue builds fast`() = runTest {        val dao = FakeVocabDao()

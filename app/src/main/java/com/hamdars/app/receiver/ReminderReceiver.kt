@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+import java.time.ZoneId
 import javax.inject.Inject
 
 /**
@@ -31,11 +32,17 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class ReminderReceiver : BroadcastReceiver() {
 
+    private companion object {
+        /** Cap the deck list in the notification body; it is a nudge, not a report. */
+        const val MAX_DECKS_IN_NOTIFICATION = 3
+    }
+
     @Inject lateinit var taskDao: TaskDao
     @Inject lateinit var sessionDao: SessionDao
     @Inject lateinit var courseDao: CourseDao
     @Inject lateinit var scheduler: ReminderScheduler
     @Inject lateinit var chellehDao: com.hamdars.app.data.db.ChellehDao
+    @Inject lateinit var vocabDao: com.hamdars.app.data.db.VocabDao
     @Inject lateinit var clock: AppClock
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -58,6 +65,7 @@ class ReminderReceiver : BroadcastReceiver() {
             ReminderScheduler.ACTION_FIRE_CLASS -> fireClass(context, intent)
             ReminderScheduler.ACTION_FIRE_SUMMARY -> fireSummary(context, intent)
             ReminderScheduler.ACTION_FIRE_CHELLEH -> fireChelleh(context, intent)
+            ReminderScheduler.ACTION_FIRE_VOCAB -> fireVocab(context)
             ReminderScheduler.ACTION_RESCHEDULE -> scheduler.scheduleAll()
         }
     }
@@ -150,8 +158,42 @@ class ReminderReceiver : BroadcastReceiver() {
         )
     }
 
-    private fun notify(context: Context, channel: String, id: Int, title: String, body: String) {
-        val nm = context.getSystemService(NotificationManager::class.java)
+    /**
+     * G3 (SPEC A V3): nightly vocabulary nudge. Silent unless BOTH hold —
+     * something is due today, and nothing has been reviewed today yet.
+     *
+     * Re-schedules for tomorrow FIRST (like the chelleh nudge) so a suppressed
+     * night still leaves tomorrow's alarm armed, and so a bad read can never
+     * silently kill the recurring reminder.
+     */
+    private suspend fun fireVocab(context: Context) {
+        scheduler.scheduleVocabReminder()
+
+        val today = clock.today()
+        val dayStart = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        if (vocabDao.logsCountSince(dayStart) > 0) return // already reviewed today
+        val due = vocabDao.anyDueCount(today.toEpochDay())
+        if (due <= 0) return // nothing due: the module is caught up
+
+        val decks = vocabDao.allDecks()
+        val body = buildString {
+            append("${PersianDigits.num(due)} کارت آماده مرور")
+            decks.take(MAX_DECKS_IN_NOTIFICATION).forEach { deck ->
+                val n = vocabDao.dueCount(deck.id, today.toEpochDay())
+                if (n > 0) append("\n• ${deck.name}: ${PersianDigits.num(n)}")
+            }
+            if (decks.size > MAX_DECKS_IN_NOTIFICATION) append("\nو بقیه دسته‌ها")
+        }
+        notify(
+            context,
+            channel = HamdarsApp.CHANNEL_VOCAB,
+            id = ReminderScheduler.BASE_VOCAB,
+            title = "مرور لغت",
+            body = body,
+        )
+    }
+
+    private fun notify(context: Context, channel: String, id: Int, title: String, body: String) {        val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 33 && nm?.areNotificationsEnabled() != true) {
             Log.w("HamdarsRemind", "notifications disabled; skipping")
             return

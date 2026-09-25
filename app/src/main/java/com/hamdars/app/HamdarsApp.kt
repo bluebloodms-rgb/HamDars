@@ -30,6 +30,7 @@ class HamdarsApp : Application() {
         const val CHANNEL_SUMMARY = "daily_summary"
         const val CHANNEL_CHELLEH = "chelleh"
         const val CHANNEL_WEBREMOTE = "webremote"
+        const val CHANNEL_VOCAB = "vocab"
     }
 
     override fun onCreate() {
@@ -65,6 +66,10 @@ class HamdarsApp : Application() {
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_SUMMARY, "خلاصه روزانه", NotificationManager.IMPORTANCE_LOW)
                 .apply { description = "خلاصه کلاس‌ها و تسک‌های امروز" },
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_VOCAB, "مرور لغت", NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = "یادآوری شبانه مرور کارت‌های واژگان" },
         )
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_CHELLEH, "عادت‌های چله‌ای", NotificationManager.IMPORTANCE_DEFAULT)

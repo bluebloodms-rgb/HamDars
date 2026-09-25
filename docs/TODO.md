@@ -227,10 +227,22 @@ StudyLog(VOCAB) + one-tap habit chip + cards chip.
   release build. Screenshots still owed (G2).
 - [ ] G2 V2 screenshots: deck page light/dark + bulk preview in
   `test-evidence/vocab/`
-- [ ] G3 `vocab` notification channel + nightly reminder (default 21:30) via
-  ReminderScheduler + `scheduleAll` (boot-safe); fires only if due>0 AND no
-  review log today. Verify: dumpsys alarm + SET_FAKE_NOW rollover, plus
-  suppression when due=0 / already reviewed
+- [~] G3 `vocab` channel + nightly reminder: CODE DONE 2026-09-26 — new
+  `CHANNEL_VOCAB` (IMPORTANCE_DEFAULT, «مرور لغت»), `scheduleVocabReminder()`
+  on the single self-rescheduling `BASE_VOCAB` daily code at
+  `settings.vocabReminderTime` (default 1290 = 21:30), wired into
+  `scheduleAll()` so boot / app-start / the 00:05 daily refresh all re-arm it;
+  `ACTION_FIRE_VOCAB` registered in the manifest. The alarm is armed whenever
+  at least one deck exists; the REAL gate runs at fire time in the receiver
+  (due>0 AND no log today), because a user who pastes words at 22:00 must
+  still be nudged that evening. The receiver re-schedules tomorrow FIRST, so a
+  suppressed night never disarms the series. Two new DAO queries
+  (`anyDueCount`, `logsCountSince`) + a test pinning the gate's semantics
+  (overdue counts, future and suspended do not; one answer silences it;
+  a due card stays due until graded). 284/284 green, audit 0, clock grep 0,
+  debug + release build.
+  **STILL OWED (needs the device):** dumpsys alarm evidence + SET_FAKE_NOW
+  rollover + the suppressed cases on real hardware.
 - [ ] G4 Settings «واژگان» group: reminder-time picker +
   «افزودن مرور روزانه به برنامه» -> 15-min «مرور لغت» FixedBlock (manual,
   editable; AutoPlanner plans around it). No other settings rows.

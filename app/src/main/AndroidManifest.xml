@@ -56,6 +56,7 @@
                 <action android:name="com.hamdars.app.FIRE_CLASS" />
                 <action android:name="com.hamdars.app.FIRE_SUMMARY" />
                 <action android:name="com.hamdars.app.FIRE_CHELLEH" />
+                <action android:name="com.hamdars.app.FIRE_VOCAB" />
                 <action android:name="com.hamdars.app.RESCHEDULE" />
             </intent-filter>
         </receiver>

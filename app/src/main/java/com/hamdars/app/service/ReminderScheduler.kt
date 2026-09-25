@@ -41,6 +41,7 @@ class ReminderScheduler @Inject constructor(
     private val courseDao: CourseDao,
     private val settingsRepo: SettingsRepository,
     private val chellehDao: com.hamdars.app.data.db.ChellehDao,
+    private val vocabDao: com.hamdars.app.data.db.VocabDao,
     private val clock: AppClock,
 ) {
     companion object {
@@ -49,6 +50,7 @@ class ReminderScheduler @Inject constructor(
         const val ACTION_FIRE_CLASS = "com.hamdars.app.FIRE_CLASS"
         const val ACTION_FIRE_SUMMARY = "com.hamdars.app.FIRE_SUMMARY"
         const val ACTION_FIRE_CHELLEH = "com.hamdars.app.FIRE_CHELLEH"
+        const val ACTION_FIRE_VOCAB = "com.hamdars.app.FIRE_VOCAB"
         const val ACTION_RESCHEDULE = "com.hamdars.app.RESCHEDULE"
         const val EXTRA_TASK_ID = "taskId"
         const val EXTRA_OFFSET_HOURS = "offsetHours"
@@ -60,6 +62,7 @@ class ReminderScheduler @Inject constructor(
         const val BASE_CLASS = 200_000
         const val BASE_SUMMARY = 300_000
         const val BASE_CHELLEH = 400_000
+        const val BASE_VOCAB = 500_000
         const val REQ_DAILY_REFRESH = 310_000
 
         /** Max offsets stored per task (cancellation safety). */
@@ -216,6 +219,31 @@ class ReminderScheduler @Inject constructor(
         )
     }
 
+    /**
+     * G3 (SPEC A V3): nightly vocabulary review nudge at the user's configured
+     * time (default 21:30), single self-rescheduling daily code like the chelleh
+     * nudge.
+     *
+     * Only the coarse precondition is checked HERE (at least one deck exists),
+     * so the alarm survives boot and app restarts via [scheduleAll]. Whether
+     * anything is actually due is deliberately NOT decided at schedule time: a
+     * user who pastes words at 22:00 must still be nudged that same evening.
+     * The real gate ("due > 0 and nothing reviewed today") runs in the receiver
+     * at fire time, where the state is fresh.
+     */
+    suspend fun scheduleVocabReminder() {
+        if (vocabDao.allDecks().isEmpty()) return // feature unused: never nag
+        val time = settingsRepo.get().vocabReminderTime
+        val now = clock.now()
+        val trigger = now.toLocalDate().atTime(time / 60, time % 60)
+        val next = if (trigger.isAfter(now)) trigger else trigger.plusDays(1)
+        scheduleExact(
+            BASE_VOCAB,
+            Intent(context, ReminderReceiver::class.java).setAction(ACTION_FIRE_VOCAB),
+            millisAt(next),
+        )
+    }
+
     /** Daily summary at 08:00 (toggleable, §7). Fires → receiver re-schedules next day. */
     suspend fun scheduleSummary() {
         val settings = settingsRepo.get()
@@ -248,6 +276,7 @@ class ReminderScheduler @Inject constructor(
         scheduleClassReminders()
         scheduleSummary()
         scheduleChellehNudge()
+        scheduleVocabReminder()
         scheduleDailyRefresh()
         Log.d(TAG, "scheduleAll done at $now")
     }

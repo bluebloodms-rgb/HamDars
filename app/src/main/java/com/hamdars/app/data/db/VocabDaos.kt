@@ -116,6 +116,24 @@ interface VocabDao {
     @Query("SELECT * FROM vocab_review_logs ORDER BY id")
     suspend fun allLogs(): List<VocabReviewLog>
 
+    /**
+     * Any-deck nightly-reminder gate: how many cards are due today or earlier
+     * across EVERY deck (suspended excluded). 0 means nothing to review.
+     */
+    @Query(
+        "SELECT COUNT(*) FROM vocab_cards WHERE suspended = 0 " +
+            "AND dueEpochDay IS NOT NULL AND dueEpochDay <= :today"
+    )
+    suspend fun anyDueCount(today: Long): Int
+
+    /**
+     * Any-deck answers since [dayStartMillis] across every deck. The nightly
+     * reminder stays silent when this is > 0 (already reviewed today) — every
+     * answer is a row, Again re-answers included.
+     */
+    @Query("SELECT COUNT(*) FROM vocab_review_logs WHERE reviewedAt >= :dayStartMillis")
+    suspend fun logsCountSince(dayStartMillis: Long): Int
+
     // ---- Backup helpers ----
     @Query("SELECT * FROM vocab_decks ORDER BY id")
     suspend fun allDecksForBackup(): List<VocabDeck>

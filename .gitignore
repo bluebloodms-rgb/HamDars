@@ -25,6 +25,14 @@ tooling/*
 *.db-wal
 *.db-shm
 
+# Recovery artifacts: the owner's real data (gold backup JSON exported through
+# the app, plus the DB pulled off the phone). These are the ONLY copies of that
+# data in some cases — they must never reach a remote. Notes (*.md) are allowed
+# so the recovery story itself stays documented.
+recovery/backup/
+recovery/db/
+recovery/*.apk
+
 # Test evidence binary dumps stay, but keep the repo light
 *.hprof
 mintupgrade-*.log

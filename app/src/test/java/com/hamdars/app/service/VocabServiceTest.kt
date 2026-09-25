@@ -95,6 +95,18 @@ class VocabServiceTest {
             cards.values.filter { it.deckId == deckId && !it.suspended && it.dueEpochDay == null }
                 .sortedWith(compareBy({ it.createdAt }, { it.id }))
 
+        override suspend fun dueCount(deckId: Long, today: Long): Int =
+            cards.values.count { card ->
+                val d = card.dueEpochDay
+                card.deckId == deckId && !card.suspended && d != null && d <= today
+            }
+
+        override suspend fun newCount(deckId: Long): Int =
+            cards.values.count { it.deckId == deckId && !it.suspended && it.dueEpochDay == null }
+
+        override suspend fun cardCount(deckId: Long): Int =
+            cards.values.count { it.deckId == deckId }
+
         override suspend fun insertCard(card: VocabCard): Long {
             val id = nextId++; cards[id] = card.copy(id = id); return id
         }
@@ -399,8 +411,38 @@ class VocabServiceTest {
         assertTrue(dao.logs.isEmpty())
     }
 
-    @Test fun `perf 10k cards queue builds fast`() = runTest {
+    @Test fun `deck counters split due, new and reviewed today`() = runTest {
         val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val deck = svc.createDeck("انگلیسی")
+        val other = svc.createDeck("آلمانی")
+        val due = svc.addCard(deck, "a", "الف", null)
+        val late = svc.addCard(deck, "b", "ب", null)
+        val fresh = svc.addCard(deck, "c", "پ", null)
+        val susp = svc.addCard(deck, "d", "ت", null)
+        val elsewhere = svc.addCard(other, "e", "ث", null)
+        dao.updateCard(dao.cardById(due)!!.copy(dueEpochDay = todayEpoch - 1))
+        dao.updateCard(dao.cardById(late)!!.copy(dueEpochDay = todayEpoch + 3))
+        dao.updateCard(dao.cardById(susp)!!.copy(dueEpochDay = todayEpoch, suspended = true))
+        // one answer today, inside this deck
+        svc.grade(due, Rating.GOOD)
+        val c = svc.deckCounters(deck)
+        assertEquals("due today counts overdue only, not future", 0, c.dueToday)
+        assertEquals("future + suspended + new are not 'due today'", 1, c.newRemaining)
+        assertEquals(1, c.reviewedToday)
+        // two days on, the graded card (interval 1) is due again; the card
+        // scheduled for today+3 is not due yet
+        val soon = service(dao, day.plusDays(2))
+        assertEquals(1, soon.deckCounters(deck).dueToday)
+        assertEquals(4, svc.cardCount(deck))
+        assertEquals("other deck's card is not listed here", 1, svc.cardCount(other))
+        assertEquals(
+            listOf(due, late, fresh, susp, elsewhere).sorted().subList(0, 4),
+            svc.cardsInDeck(deck).map { it.id },
+        )
+    }
+
+    @Test fun `perf 10k cards queue builds fast`() = runTest {        val dao = FakeVocabDao()
         val svc = service(dao, day)
         // dailyReviewLimit is raised above the 5100 expected cards because local's
         // SrsQueue truncates the queue to the remaining review cap (see its KDoc

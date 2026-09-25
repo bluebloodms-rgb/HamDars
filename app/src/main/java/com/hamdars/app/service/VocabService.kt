@@ -95,6 +95,36 @@ class VocabService @Inject constructor(
     /** All decks incl. empty queues (for list states). */
     suspend fun allDecks() = dao.allDecks()
 
+    // ------------------------------------------------------- deck page (G1) --
+
+    /**
+     * The three counters on the deck page. Read-only: [dueToday] and
+     * [newRemaining] are COUNT queries so the page stays cheap on a 10k deck;
+     * [reviewedToday] counts answers since local midnight, Again re-answers
+     * included (every answer is a log row).
+     */
+    data class DeckCounters(
+        val dueToday: Int,
+        val newRemaining: Int,
+        val reviewedToday: Int,
+    )
+
+    suspend fun deckCounters(deckId: Long): DeckCounters = DeckCounters(
+        dueToday = dao.dueCount(deckId, todayEpochDay()),
+        newRemaining = dao.newCount(deckId),
+        reviewedToday = dao.logsSince(deckId, dayStartMillis()).size,
+    )
+
+    /**
+     * Every card in the deck, for the management list. Order is by id (the
+     * DAO's), i.e. creation order — the user edits what they typed, not a
+     * schedule. Suspension and SRS state are carried on each card.
+     */
+    suspend fun cardsInDeck(deckId: Long) = dao.cardsInDeck(deckId)
+
+    /** Total cards in the deck incl. suspended (footer copy). */
+    suspend fun cardCount(deckId: Long) = dao.cardCount(deckId)
+
     // ---------------------------------------------------------------- cards --
 
     /** THE card-creation hook: every card in the app is born here. */

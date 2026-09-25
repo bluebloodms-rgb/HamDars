@@ -310,8 +310,22 @@ fun HamdarsNavApp() {
             // Vocabulary (D4, Blossom-native): deck list + review session.
             composable("vocab") {
                 com.hamdars.app.ui.screens.vocab.VocabListScreen(
-                    onOpenDeck = { id -> navController.navigate("vocab/review/$id") },
+                    onOpenDeck = { id -> navController.navigate("vocab/deck/$id") },
+                    onStartReview = { id -> navController.navigate("vocab/review/$id") },
                     onBack = { navController.popBackStack() },
+                )
+            }
+            // Deck page (G1): counters, search, card management, single + bulk add.
+            // Tapping a deck lands here; «شروع مرور» then enters the session.
+            composable(
+                route = "vocab/deck/{deckId}",
+                arguments = listOf(navArgument("deckId") { type = androidx.navigation.NavType.LongType }),
+            ) { entry ->
+                val deckId = entry.arguments?.getLong("deckId") ?: 0L
+                com.hamdars.app.ui.screens.vocab.VocabDeckScreen(
+                    deckId = deckId,
+                    onBack = { navController.popBackStack() },
+                    onStartReview = { id -> navController.navigate("vocab/review/$id") },
                 )
             }
             composable(

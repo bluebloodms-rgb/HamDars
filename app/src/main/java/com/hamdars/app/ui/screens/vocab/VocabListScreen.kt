@@ -75,12 +75,16 @@ class VocabListViewModel @Inject constructor(
 /**
  * Vocabulary deck list (D4, Blossom-native): decks with due/new counts,
  * empty art + CTA, minimal create (name only) + delete with confirm.
- * Bulk add, search and deck settings arrive with Task 2 V2 — routes and
- * components stay the same.
+ *
+ * G1: tapping the card body now opens the deck page (counters, search, card
+ * management, single + bulk add). The «شروع» button is kept as the explicit
+ * one-tap shortcut straight into the review session, so the owner's daily path
+ * stays one tap. Styling is unchanged from D4.
  */
 @Composable
 fun VocabListScreen(
     onOpenDeck: (Long) -> Unit,
+    onStartReview: (Long) -> Unit,
     onBack: () -> Unit = {},
     viewModel: VocabListViewModel = hiltViewModel(),
 ) {
@@ -144,7 +148,7 @@ fun VocabListScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            HamButton(label = "شروع", onClick = { onOpenDeck(q.deck.id) })
+                            HamButton(label = "شروع", onClick = { onStartReview(q.deck.id) })
                             IconButton(onClick = { deleteTarget = q }) {
                                 Icon(
                                     Icons.Default.Delete,

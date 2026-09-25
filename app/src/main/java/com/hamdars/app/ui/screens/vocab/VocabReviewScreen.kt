@@ -159,7 +159,8 @@ private fun previewText(card: VocabCard, rating: Rating, today: Long): String {
     return "$label — $iv"
 }
 
-private fun directionOf(text: String) =
+/** Per-string direction for a flashcard face (D4). Shared with the deck page. */
+internal fun directionOf(text: String) =
     if (Bidi.isRtl(text)) TextDirection.Rtl else TextDirection.ContentOrLtr
 
 /**

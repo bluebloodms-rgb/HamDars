@@ -211,15 +211,20 @@ StudyLog(VOCAB) + one-tap habit chip + cards chip.
   not 1000 because local's `SrsQueue` truncates to the remaining review cap
   — the `5000 + 100` assertion is unchanged. **282/282 green** (272 + 10),
   assembleDebug OK, audit 0, clock grep 0.
-- [ ] G1 deck page (the whole V2 gap; D4 shipped none — `onOpenDeck` jumps
-  straight to review): counters row (در انتظار امروز / جدید باقی‌مانده /
-  مرورشده امروز), search, card list w/ edit+suspend+delete, single-add sheet
-  (front/back/example), bulk-add sheet (textarea + delimiter auto-detect +
-  table preview + numbered invalid lines + single-transaction insert), deck
-  settings (course link for the weekly report, habit link for the check-in
-  chip). Entry = tap the deck; «شروع مرور» stays a prominent primary action
-  on the page; the list's direct-review shortcut remains ONLY as an explicit
-  secondary action so the owner's daily path stays one tap.
+- [x] G1 deck page: DONE 2026-09-26 — new `VocabDeckScreen.kt` + route
+  `vocab/deck/{deckId}`. Counters (در انتظار امروز / جدید باقی‌مانده /
+  مرورشده امروز) as COUNT queries so a 10k deck stays cheap; search; one
+  LazyColumn (header+counters+search+rows scroll together, 60fps for V4.5);
+  card rows swipe-to-delete (confirms) and tap-to-edit; suspend toggle;
+  single-add sheet (front/back/example); bulk-add sheet (textarea +
+  BulkParser auto-detect + preview table + invalid lines BY LINE NUMBER with
+  the parser's Persian reason, one transaction on save); deck settings (name,
+  daily caps, course link -> «بدون درس» in the weekly report, habit link ->
+  the session-end chip). Entry = tap the card; the list's «شروع» button stays
+  the explicit one-tap review shortcut. Service/DAO additions are read-only
+  (`deckCounters`, `cardsInDeck`, `cardCount`, 3 COUNT queries) — VocabService
+  is still the only writer. 283/283 green, audit 0, clock grep 0, debug +
+  release build. Screenshots still owed (G2).
 - [ ] G2 V2 screenshots: deck page light/dark + bulk preview in
   `test-evidence/vocab/`
 - [ ] G3 `vocab` notification channel + nightly reminder (default 21:30) via

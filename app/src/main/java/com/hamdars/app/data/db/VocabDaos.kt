@@ -49,6 +49,26 @@ interface VocabDao {
     )
     suspend fun newCards(deckId: Long): List<VocabCard>
 
+    // ---- Deck-page counters (G1) ----
+
+    /** «در انتظار امروز» — due today or earlier, suspended excluded. */
+    @Query(
+        "SELECT COUNT(*) FROM vocab_cards WHERE deckId = :deckId AND suspended = 0 " +
+            "AND dueEpochDay IS NOT NULL AND dueEpochDay <= :today"
+    )
+    suspend fun dueCount(deckId: Long, today: Long): Int
+
+    /** «جدید باقی‌مانده» — never introduced, suspended excluded. */
+    @Query(
+        "SELECT COUNT(*) FROM vocab_cards WHERE deckId = :deckId AND suspended = 0 " +
+            "AND dueEpochDay IS NULL"
+    )
+    suspend fun newCount(deckId: Long): Int
+
+    /** Every card in the deck regardless of suspension (list footer copy). */
+    @Query("SELECT COUNT(*) FROM vocab_cards WHERE deckId = :deckId")
+    suspend fun cardCount(deckId: Long): Int
+
     @Insert
     suspend fun insertCard(card: VocabCard): Long
 

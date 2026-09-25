@@ -244,6 +244,7 @@ adb shell am broadcast -n com.hamdars.app/.debug.ThemeDebugReceiver -a com.hamda
 | دوباره | the Again rating (q2) | مجدد, نکرده |
 | سخت / خوب / آسان | the Hard / Good / Easy ratings (q3/q4/q5) | متوسط, عادی |
 | مرور لغت | the 15-min daily block + the Today card title | — |
+| جستجو | search (fields, sheets, toolbars) | سرچ, فیلتر |
 
 The four rating labels are produced in exactly one place —
 `previewText()` in `ui/screens/vocab/VocabReviewScreen.kt`, which also builds

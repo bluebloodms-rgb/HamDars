@@ -752,7 +752,12 @@ real phone. Findings, in order:
 
 1. **The store was never broken.** After `setPassphrase` the salt+hash are on
    disk (2 encrypted entries in `shared_prefs/hamdars_webremote.xml`) and read
-   back as `passphraseSet=true` across `am force-stop` **and** `adb install -r`.
+   back as `passphraseSet=true` across `am force-stop` and `adb reboot`.
+   (The reinstall leg was `adb install -r` — an **update**-install, which
+   preserves app data and the app's Keystore entries. A true `uninstall`
+   deliberately wipes Keystore-backed storage by design: that is exactly why
+   the gold backup never contains the passphrase or the API key, and why both
+   must be re-entered by the owner after an uninstall rather than restored.)
    `ApiKeyStore` uses the identical `EncryptedSharedPreferences` +
    `MasterKey(AES256_GCM)` mechanism, so there was no "more resilient path" to
    copy — the premise of the original bug report (Keystore read failure after
@@ -1053,3 +1058,14 @@ Device was left as found: the debug APK was reinstalled afterwards
 (`flags=[ DEBUGGABLE … ]`, 19 debug-action references back), the app launches,
 and the database is intact. A `tooling/pretest_backup.sh backup` was taken
 before touching the install (`/tmp/hamdars-pretest/20260925-212826`).
+
+### Owner-facing note: the test passphrase was removed from the device
+
+During the P0 verification I set a passphrase on the test device. Leaving it
+would have meant the owner was locked out of their own WebRemote behind a
+value chosen by me, so it was **cleared, not handed over**: the salt+hash
+entries were removed from `shared_prefs/hamdars_webremote.xml` (leaving only
+the androidx keysets), the screen now shows the empty «گذرواژه» field with
+«خاموش است», and a login attempt with the old value returns nothing
+(no session). The owner sets their own passphrase; WebRemote cannot start
+until they do. Verified: `token_len=0` for the old passphrase.

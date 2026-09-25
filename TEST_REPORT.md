@@ -1069,3 +1069,38 @@ the androidx keysets), the screen now shows the empty «گذرواژه» field w
 «خاموش است», and a login attempt with the old value returns nothing
 (no session). The owner sets their own passphrase; WebRemote cannot start
 until they do. Verified: `token_len=0` for the old passphrase.
+
+## Item 3 (approved patch) — `pretest_backup.sh` blind spot closed (2026-09-25)
+
+The old check asked one question: does the database *file* exist? That is not
+proof of anything. A `connectedAndroidTest` run can reinstall the app and leave
+a **valid but empty** database — file present, zero user rows — and the script
+would print "package + data present — no wipe detected" and restore nothing.
+That is precisely the failure mode that has cost real data twice on this
+project, so the hole was in the safety net itself.
+
+Now, per the approved spec:
+
+- **Before the run**, `backup` writes a `rowcount.digest` next to the pulled
+  DB: `table=count` for all 15 user tables (`courses`, `sessions`, `tasks`,
+  `fixed_blocks`, `habits`, `habit_checks`, `plan_chunks`, `study_logs`,
+  `settings`, `growth_habits`, `chellehs`, `daily_bites`, `vocab_decks`,
+  `vocab_cards`, `vocab_review_logs`). The digest is computed over the pulled
+  DB **together with its `-wal`**, so rows still sitting in the write-ahead log
+  are counted instead of being missed. Falls back to a byte-size digest when
+  the host has no `sqlite3`.
+- **After the run**, `restore-if-wiped` restores when the DB is **missing**,
+  **unreadable**, or when the live digest **differs from a non-empty snapshot**
+  — the emptied case, and also partial loss (e.g. only `tasks` wiped). When the
+  snapshot itself is empty it now says **"the backup itself holds no user rows
+  — nothing to protect"** instead of the misleading "no wipe detected". After a
+  restore it re-reads the live digest and reports whether it matches again.
+- **`selftest` covers three paths with no device**: intact (non-empty, stable
+  across runs), emptied (zero-row DB reported as nothing-to-protect *and*
+  detected as different from a populated snapshot), missing (unreadable), plus
+  a partial-loss case. `bash tooling/pretest_backup.sh selftest` → PASS (6
+  assertions).
+
+Verified against the real device: `backup` wrote a digest, and
+`restore-if-wiped` on that same backup reported "intact — row counts match the
+snapshot" instead of the old silent pass.

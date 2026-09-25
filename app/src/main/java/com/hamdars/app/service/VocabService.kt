@@ -9,6 +9,7 @@ import com.hamdars.app.core.srs.Rating
 import com.hamdars.app.core.srs.Sm2Scheduler
 import com.hamdars.app.core.srs.SrsQueue
 import com.hamdars.app.core.srs.SrsState
+import com.hamdars.app.core.srs.VocabCsv
 import com.hamdars.app.core.time.AppClock
 import com.hamdars.app.data.db.ChellehDao
 import com.hamdars.app.data.db.FixedBlock
@@ -361,6 +362,47 @@ class VocabService @Inject constructor(
     /** True when the daily review block is already on the plan. */
     suspend fun hasReviewBlock(): Boolean =
         fixedBlockDao.all().any { it.name == REVIEW_BLOCK_NAME }
+
+    // ------------------------------------------------------- deck CSV (V4.3) --
+
+    /**
+     * One deck as a CSV word list (front/back/example, UTF-8 with BOM).
+     *
+     * Deliberately NOT a state dump: SRS fields are left out, so importing the
+     * file anywhere — or back into another deck — yields fresh cards. Full state
+     * is preserved by the JSON backup, which is the only round-trip-exact path.
+     */
+    suspend fun exportDeckCsv(deckId: Long): ByteArray {
+        val rows = dao.cardsInDeck(deckId).map {
+            VocabCsv.Row(front = it.front, back = it.back, example = it.example)
+        }
+        return VocabCsv.encodeBytes(rows)
+    }
+
+    data class CsvImport(val inserted: Int, val invalidLines: List<Int>)
+
+    /**
+     * Import a CSV word list into a deck. Every valid row is inserted in ONE
+     * statement (same single-transaction path as bulk paste); unparseable rows
+     * are reported by their line number and never inserted. A file with no valid
+     * row changes nothing.
+     */
+    suspend fun importDeckCsv(deckId: Long, bytes: ByteArray): CsvImport {
+        val parsed = VocabCsv.decodeBytes(bytes)
+        if (parsed.rows.isEmpty()) return CsvImport(0, parsed.invalidLines.keys.sorted())
+        val ids = addCards(
+            deckId,
+            parsed.rows.map { BulkParser.ParsedLine(it.front, it.back) },
+        )
+        // addCards takes a front/back pair only, so the example is applied after
+        // the single insert rather than being dropped.
+        parsed.rows.zip(ids).forEach { (row, id) ->
+            if (!row.example.isNullOrBlank()) {
+                dao.cardById(id)?.let { dao.updateCard(it.copy(example = row.example)) }
+            }
+        }
+        return CsvImport(ids.size, parsed.invalidLines.keys.sorted())
+    }
 
     // --------------------------------------------------------- deck stats (V4) --
 

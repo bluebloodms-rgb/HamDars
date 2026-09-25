@@ -277,8 +277,21 @@ StudyLog(VOCAB) + one-tap habit chip + cards chip.
   from the whole next-7-days view until answered. Now clamped into today with
   `MAX(dueEpochDay, :fromEpochDay)`.
   288/288 green, audit 0, clock grep 0, debug + release build.
-- [ ] V4.3 CSV export/import per deck, UTF-8 **with BOM** for Excel,
-  round-trip unit test
+- [x] V4.3 deck CSV export/import: DONE 2026-09-26 — new pure `core/srs/
+  VocabCsv.kt` (RFC 4180, CRLF, Persian header, UTF-8 **BOM** so Excel on
+  Windows does not mojibake the Persian) + `VocabService.exportDeckCsv` /
+  `importDeckCsv` + «خروجی CSV» / «ورودی CSV» on the deck page (export to
+  Downloads/HamDars via the same MediaStore path as the JSON backup; import via
+  the system file picker). Import reuses the single-transaction
+  `addCards` insert and reports bad rows by line number, like bulk paste.
+  **A deck CSV is a WORD LIST, not a state dump** — front/back/example only.
+  Importing creates fresh cards with reset SRS state (like Anki's text export);
+  the JSON backup remains the only state-exact round trip. Stated in the KDoc
+  and covered by a test. 14 new tests (codec + service round-trip).
+  The round-trip test caught a real encoder bug: `encodeField` appended an
+  embedded quote instead of DOUBLING it, so any word containing `"` produced a
+  corrupt file that silently lost the quotes. 302/302 green, audit 0, clock
+  grep 0, debug + release build.
 - [ ] V4.4 FSRS evaluation note in TEST_REPORT (text only, no implementation)
 - [ ] V4.5 perf gate: 10k seeded cards queue build < 50ms on device; deck-page
   scroll 60fps in profile mode

@@ -1,5 +1,12 @@
 package com.hamdars.app.ui.screens.vocab
 
+import android.content.ContentValues
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -82,6 +90,7 @@ class VocabDeckViewModel @Inject constructor(
     private val vocab: VocabService,
     private val courseDao: CourseDao,
     private val habitDao: HabitDao,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appCtx: android.content.Context,
 ) : ViewModel() {
 
     data class Ui(
@@ -128,7 +137,7 @@ class VocabDeckViewModel @Inject constructor(
         _ui.value = _ui.value.copy(msg = null)
     }
 
-    private fun say(m: String) {
+    fun say(m: String) {
         _ui.value = _ui.value.copy(msg = m)
     }
 
@@ -176,6 +185,57 @@ class VocabDeckViewModel @Inject constructor(
         load(deckId)
     }
 
+    // ---- deck CSV (V4.3) ----
+
+    /** Writes the deck word list to Downloads/HamDars, same path as the JSON backup. */
+    fun exportCsv() = viewModelScope.launch {
+        runCatching {
+            val bytes = vocab.exportDeckCsv(deckId)
+            val deckName = (_ui.value.deck?.name ?: "deck").replace(Regex("[^\\p{L}\\p{N}-]"), "-")
+            val name = "vocab-$deckName-${vocab.today()}.csv"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, name)
+                    put(MediaStore.Downloads.MIME_TYPE, "text/csv")
+                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/HamDars")
+                }
+                val resolver = appCtx.contentResolver
+                val uri: Uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("insert failed")
+                resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    ?: throw IllegalStateException("write failed")
+            } else {
+                @Suppress("DEPRECATION")
+                val dir = java.io.File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                    "HamDars",
+                )
+                dir.mkdirs()
+                java.io.File(dir, name).writeBytes(bytes)
+            }
+            name
+        }.onSuccess { say("ذخیره شد در دانلودها: HamDars/$it") }
+            .onFailure { say("خطا در خروجی: ${it.message}") }
+    }
+
+    /** Reads a picked CSV and imports its valid rows in one transaction. */
+    fun importCsv(uri: Uri) = viewModelScope.launch {
+        runCatching {
+            val bytes = appCtx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: throw IllegalStateException("فایل خوانده نشد")
+            vocab.importDeckCsv(deckId, bytes)
+        }.onSuccess { res ->
+            val skipped = if (res.invalidLines.isEmpty()) {
+                ""
+            } else {
+                " • ${PersianDigits.num(res.invalidLines.size)} سطر نامعتبر: " +
+                    res.invalidLines.joinToString("، ") { PersianDigits.num(it) }
+            }
+            say("${PersianDigits.num(res.inserted)} کارت وارد شد$skipped")
+            load(deckId)
+        }.onFailure { say("خطا در ورودی: ${it.message}") }
+    }
+
     // ---- deck settings ----
 
     fun saveDeck(
@@ -218,6 +278,10 @@ fun VocabDeckScreen(
     val ui by viewModel.ui.collectAsState()
     var showAdd by remember { mutableStateOf(false) }
     var showBulk by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) viewModel.importCsv(uri)
+    }
     var showSettings by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<VocabCard?>(null) }
     var deleting by remember { mutableStateOf<VocabCard?>(null) }
@@ -293,6 +357,21 @@ fun VocabDeckScreen(
                     variant = HamButtonVariant.Tonal,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(Modifier.height(Spacing.S1))
+                Row(Modifier.fillMaxWidth()) {
+                    HamButton(
+                        label = "خروجی CSV",
+                        onClick = { viewModel.exportCsv() },
+                        variant = HamButtonVariant.Text,
+                        modifier = Modifier.weight(1f),
+                    )
+                    HamButton(
+                        label = "ورودی CSV",
+                        onClick = { csvPicker.launch("text/csv") },
+                        variant = HamButtonVariant.Text,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
 
             ui.stats?.let { stats ->

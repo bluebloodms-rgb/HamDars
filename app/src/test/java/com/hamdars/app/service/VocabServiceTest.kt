@@ -4,6 +4,7 @@ import com.hamdars.app.core.srs.BulkParser
 import com.hamdars.app.core.srs.Rating
 import com.hamdars.app.core.srs.Sm2Scheduler
 import com.hamdars.app.core.srs.SrsState
+import com.hamdars.app.core.srs.VocabCsv
 import com.hamdars.app.core.time.AppClock
 import com.hamdars.app.core.time.JalaliDate
 import com.hamdars.app.data.db.Chelleh
@@ -648,6 +649,62 @@ class VocabServiceTest {
         assertEquals(0, stats.streakDays)
         assertEquals(VocabService.FORECAST_DAYS, stats.forecast.size)
         assertTrue(stats.forecast.all { it.cards == 0 })
+    }
+
+    @Test fun `deck CSV round trips through export and import`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val source = svc.createDeck("منبع")
+        val target = svc.createDeck("مقصد")
+        svc.addCard(source, "apple", "سیب", "I ate an apple")
+        svc.addCard(source, "a,b", "x,y", null)
+        svc.addCard(source, "he said \"hi\"", "با \"کوتیشن\"", null)
+        svc.addCard(source, "comma, inside", "پریرامتر", null)
+
+        val bytes = svc.exportDeckCsv(source)
+        assertEquals("BOM first, or Excel mojibakes the Persian", 0xEF.toByte(), bytes[0])
+
+        val res = svc.importDeckCsv(target, bytes)
+        assertEquals(4, res.inserted)
+        assertTrue(res.invalidLines.isEmpty())
+
+        val back = svc.cardsInDeck(target)
+        assertEquals(
+            listOf("apple", "a,b", "he said \"hi\"", "comma, inside"),
+            back.map { it.front },
+        )
+        assertEquals(listOf("سیب", "x,y", "با \"کوتیشن\"", "پریرامتر"), back.map { it.back })
+        assertEquals("example survives the import", "I ate an apple", back[0].example)
+        assertNull(back[1].example)
+
+        // importing is a word list: fresh cards, no inherited SRS state
+        assertTrue(back.all { it.dueEpochDay == null && it.reps == 0 && it.lapses == 0 })
+        assertEquals(0, svc.deckCounters(target).dueToday)
+        assertEquals(4, svc.deckCounters(target).newRemaining)
+    }
+
+    @Test fun `deck CSV import reports bad lines and inserts the rest`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val deck = svc.createDeck("انگلیسی")
+        val csv = VocabCsv.HEADER.joinToString(",") + "\r\n" +
+            "apple,سیب\r\n" +
+            "orphan,\r\n" +
+            "book,کتاب,یک کتاب\r\n"
+        val res = svc.importDeckCsv(deck, csv.toByteArray(Charsets.UTF_8))
+        assertEquals(2, res.inserted)
+        assertEquals(listOf(3), res.invalidLines)
+        assertEquals(listOf("apple", "book"), svc.cardsInDeck(deck).map { it.front })
+    }
+
+    @Test fun `a CSV with no valid row changes nothing`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val deck = svc.createDeck("انگلیسی")
+        val res = svc.importDeckCsv(deck, "orphan,\r\nalso-orphan,\r\n".toByteArray())
+        assertEquals(0, res.inserted)
+        assertEquals("no header, so the bad rows are lines 1 and 2", listOf(1, 2), res.invalidLines)
+        assertEquals(0, svc.cardCount(deck))
     }
 
     @Test fun `perf 10k cards queue builds fast`() = runTest {        val dao = FakeVocabDao()

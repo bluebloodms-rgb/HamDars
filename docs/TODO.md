@@ -61,6 +61,35 @@ on device in V3 with the first v6-capable build + gold import.
   dumpsys alarm evidence; MigrationTest 5->6 executed; then commit
 - [ ] A-V4 polish: leech badge+suggestion, deck stats (retention/streak/forecast),
   CSV export/import, FSRS note in TEST_REPORT, TERMINOLOGY update; then commit
+
+## SPEC B — WebRemote hardening + user passphrase (lost feature; bug fix baked in)
+Design FINAL per spec. Reuse FileApiKeyStore path (EncryptedSharedPreferences
+"hamdars_ai_keys" pattern) for passphrase storage — new file
+`PassphraseStore` in ai/settings or webremote package. Router stays pure-Kotlin
+(JVM-testable): auth signal classification (success vs failed vs anonymous) drives
+auto-stop + counters + lockout.
+
+- [ ] B1 Passphrase core (pure): normalize (symmetric trim, keep inner incl.
+  ZWNJ; reject blank/controls/NUL) + codePointCount 4..32 validation +
+  SHA-256(salt+UTF8) + isEqual verify; tests: 4-char Persian valid, 3 rejected,
+  33 rejected, emoji counts as 1
+- [ ] B2 PassphraseStore via ApiKeyStore resilient path (own keys in same
+  EncryptedSharedPreferences file? or sibling file — reuse MasterKey pattern +
+  3-stage mindset); fail-CLOSED sentinel (unreadable store -> start refuses,
+  auth rejects); tests incl. fail-closed simulation
+- [ ] B3 Router auth v2: session tokens (SecureRandom, memory-only, reset per
+  start) + POST /api/login {passphrase} (+lockout 429+Retry-After) +
+  Bearer session gate; 401/429 counters (in-memory, reset on start);
+  SPA 401 handling (clear token, show login); tests: login ok/fail, 5-strikes
+  lockout 60s (injectable clock), attempts-during-lockout don't extend,
+  success resets
+- [ ] B4 Auto-stop 30min (setting default ON): signal classification tests
+  (only authed-request + successful-login reset); expiry stops server+FGS +
+  final notification; FGS remaining-time text (<=1/min refresh)
+- [ ] B5 Screen: passphrase set/change (new salt, sessions invalidated, counter
+  reset), insecure-traffic warning on enable, «تلاش ناموفق: n», auto-stop toggle;
+  on-device: force-stop + adb reboot survival of passphrase + AI key; screenshots
+- [ ] B6 REBUILD.md Threat Model section; then commit
 ## R5 — After owner confirmation only (SPEC A above supersedes the old V6 lines)
 - [ ] P0 WebRemote passphrase persistance fail-closed fix + AI key force-stop/reboot verify
 - [ ] 5 Battery: row EXISTS; needs status-mapping unit test + before/after screenshots

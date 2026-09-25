@@ -88,3 +88,40 @@ broadcast being a no-op).
   release has no DEBUGGABLE flag and resolves 0 receivers for all 12 debug
   actions; all 12 broadcasts are no-ops with 0 FATAL. Debug build reinstalled
   afterwards so the device is as found.
+
+## Reconciliation 2026-09-25 (item 5a of the owner's follow-up)
+
+The 12 delivered items vs the 9 rows this list started with — the two that
+were already finished before this list existed, now stated explicitly so
+TODO.md matches reality:
+
+- **Reboot re-verification (alarm slice) — DONE, committed `a7d7c21`.** Seed
+  task → `FIRE_DEADLINE` armed → `GET /api/backup` pulled → `adb reboot` →
+  `BootReceiver` reschedule → fired exactly on time (device-06:23, observed
+  06:22:32 host) → Persian deadline notification delivered
+  (`test-evidence/reboot_shade.png`). Device left clean: seed task deleted,
+  WebRemote server off. (An earlier attempt at 02:30 was unverifiable because
+  logcat had rotated; that attempt is superseded, not relied on.)
+- **Backup fixtures v1–v4 + import tests — DONE, committed `b195a55`.**
+  `test-evidence/fixtures/backup_v{1,2,3,4}.json` + `BackupCompatTest`
+  (androidTest) 4/4 green on device, matrix published in REBUILD §3.6.
+  Neither is open, deferred, or missing.
+
+## Follow-ups from the owner's 2026-09-25 review
+
+- [x] P0(a): TEST_REPORT clarifies that "survives reinstall" = update-install
+  (`adb install -r`); a true uninstall wipes Keystore storage by design, which
+  is why the gold backup holds neither the passphrase nor the API key.
+- [x] P0(b): the test passphrase was **cleared** from the device (not handed
+  over) so the owner sets their own; the old value no longer authenticates.
+- [x] `pretest_backup.sh` blind spot patched (row-count digest; missing /
+  unreadable / changed / partial all trigger a restore; explicit
+  "nothing to protect" when the snapshot is empty) + `selftest` covering
+  intact / emptied / missing.
+- [~] AI API key persistence: force-stop **PASS**, reboot **app-reported only**
+  (device came back locked; `run-as` refused). **Cleanup of the test config is
+  blocked on the owner unlocking the phone** — remote mode, consent and the
+  throwaway key `test-key-123` are still on the device, pointing at a dead
+  endpoint (mock stopped, `adb reverse` removed).
+- [ ] AI API key persistence: complete the reboot round-trip + delete the
+  throwaway key, reset consent, disable remote mode. **Needs one unlock.**

@@ -40,12 +40,14 @@ class VocabService @Inject constructor(
     private val chellehDao: ChellehDao,
     private val studyLogDao: StudyLogDao,
     private val fixedBlockDao: FixedBlockDao,
+    private val settingsRepo: com.hamdars.app.data.repo.SettingsRepository,
     private val clock: AppClock,
 ) {
     companion object {
         const val REVIEW_BLOCK_NAME = "مرور لغت"
         const val REVIEW_BLOCK_START = 21 * 60
-        const val REVIEW_BLOCK_END = 21 * 60 + 15
+        const val REVIEW_BLOCK_MINUTES = 15
+        const val REVIEW_BLOCK_END = REVIEW_BLOCK_START + REVIEW_BLOCK_MINUTES
         const val REVIEW_BLOCK_MASK = 0b1111111
     }
 
@@ -310,17 +312,28 @@ class VocabService @Inject constructor(
 
     // ------------------------------------------------------ review FixedBlock --
 
-    /** One-tap 15-min daily review block (manual, editable afterwards). Idempotent by name. */
+    /**
+     * One-tap 15-min daily review block (manual, editable afterwards). Idempotent
+     * by name. The block is placed at the user's own reminder time so the
+     * nightly nudge lands on the block they planned, not half an hour away from
+     * it; [REVIEW_BLOCK_START] stays the default when nothing is configured.
+     * Fixed blocks are `busy` input to AutoPlanner, so planning flows around it.
+     */
     suspend fun ensureReviewBlock(): Long {
         fixedBlockDao.all().firstOrNull { it.name == REVIEW_BLOCK_NAME }?.let { return it.id }
+        val start = settingsRepo.get().vocabReminderTime
         return fixedBlockDao.insert(
             FixedBlock(
                 name = REVIEW_BLOCK_NAME, dayMask = REVIEW_BLOCK_MASK,
-                startMinute = REVIEW_BLOCK_START, endMinute = REVIEW_BLOCK_END,
+                startMinute = start, endMinute = start + REVIEW_BLOCK_MINUTES,
                 kind = FixedKind.OTHER.name,
             ),
         )
     }
+
+    /** True when the daily review block is already on the plan. */
+    suspend fun hasReviewBlock(): Boolean =
+        fixedBlockDao.all().any { it.name == REVIEW_BLOCK_NAME }
 
     /** LocalDate for callers that need calendar math (Jalali display, forecasts). */
     fun today(): LocalDate = clock.today()

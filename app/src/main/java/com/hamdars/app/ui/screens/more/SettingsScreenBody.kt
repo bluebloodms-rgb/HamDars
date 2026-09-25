@@ -40,8 +40,10 @@ fun SettingsBody(
     initial: Settings,
     today: LocalDate,
     msg: String?,
+    reviewBlockExists: Boolean,
     onEdit: (Settings) -> Unit,
     onSave: (Settings) -> Unit,
+    onAddReviewBlock: () -> Unit,
     onBack: () -> Unit,
 ) {
     var cur by remember(initial) { mutableStateOf(initial) }
@@ -99,6 +101,32 @@ fun SettingsBody(
         TimeRow("یادآوری عصر (لقمه نزده)", cur.chellehNudgeTime) {
             cur = cur.copy(chellehNudgeTime = it); onEdit(cur)
         }
+        SectionTitle("واژگان")
+        TimeRow("یادآوری شبانه مرور", cur.vocabReminderTime) {
+            cur = cur.copy(vocabReminderTime = it); onEdit(cur)
+        }
+        Text(
+            "اگر کارتی سر موعد باشد و امروز مروری نکرده باشی، این ساعت یادآوری می‌گیری.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.size(Spacing.S2))
+        com.hamdars.app.ui.kit.ham.HamButton(
+            label = if (reviewBlockExists) {
+                "مرور روزانه در برنامه هست"
+            } else {
+                "افزودن مرور روزانه به برنامه"
+            },
+            onClick = onAddReviewBlock,
+            enabled = !reviewBlockExists,
+            variant = com.hamdars.app.ui.kit.ham.HamButtonVariant.Tonal,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            "بلوک ۱۵ دقیقه‌ای «مرور لغت» هر روز، هم‌ساعت یادآوری. بعداً می‌توانی در «برنامه هفتگی» ویرایشش کنی.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         SectionTitle("ترم تحصیلی")
         SemesterRow("شروع ترم", cur.semesterStartDate, persian = cur.persianDigits, onPick = {
             pickDateFor = PickTarget.START

@@ -24,9 +24,12 @@ import androidx.lifecycle.viewModelScope
 import com.hamdars.app.data.db.Settings
 import com.hamdars.app.data.repo.SettingsRepository
 import com.hamdars.app.service.ReminderScheduler
+import com.hamdars.app.service.VocabService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -34,9 +37,33 @@ import kotlinx.coroutines.launch
 class SettingsVm @Inject constructor(
     private val repo: SettingsRepository,
     private val scheduler: ReminderScheduler,
+    private val vocab: VocabService,
     private val clock: com.hamdars.app.core.time.AppClock,
 ) : ViewModel() {
     fun today() = clock.today()
+
+    /** True when the daily «مرور لغت» block is already on the plan. */
+    private val _hasReviewBlock = MutableStateFlow(false)
+    val hasReviewBlock: StateFlow<Boolean> = _hasReviewBlock
+
+    init {
+        viewModelScope.launch {
+            _hasReviewBlock.value = runCatching { vocab.hasReviewBlock() }.getOrDefault(false)
+        }
+    }
+
+    /**
+     * Adds the 15-min daily review block (G4). Idempotent, so a double tap is
+     * harmless; the button reflects the state via [hasReviewBlock].
+     */
+    fun addReviewBlock(done: (Boolean) -> Unit) = viewModelScope.launch {
+        runCatching { vocab.ensureReviewBlock() }
+            .onSuccess {
+                _hasReviewBlock.value = true
+                done(true)
+            }
+            .onFailure { done(false) }
+    }
     val state = repo.observe()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Settings())
 
@@ -54,13 +81,20 @@ class SettingsVm @Inject constructor(
 @Composable
 fun SettingsScreen(onBack: () -> Unit = {}, vm: SettingsVm = hiltViewModel()) {
     val s by vm.state.collectAsState()
+    val hasReviewBlock by vm.hasReviewBlock.collectAsState()
     var dirty by remember { mutableStateOf<Settings?>(null) }
     var msg by remember { mutableStateOf<String?>(null) }
     SettingsBody(
         initial = dirty ?: s,
         today = vm.today(),
         msg = msg,
+        reviewBlockExists = hasReviewBlock,
         onEdit = { dirty = it; msg = null },
+        onAddReviewBlock = {
+            vm.addReviewBlock { ok ->
+                msg = if (ok) "مرور روزانه به برنامه اضافه شد" else "افزودن به برنامه ناموفق بود"
+            }
+        },
         onSave = { cur ->
             if (cur.dayEndMinute <= cur.dayStartMinute) {
                 msg = "پایان روز باید بعد از شروع روز باشد"

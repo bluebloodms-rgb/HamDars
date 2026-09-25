@@ -243,9 +243,20 @@ StudyLog(VOCAB) + one-tap habit chip + cards chip.
   debug + release build.
   **STILL OWED (needs the device):** dumpsys alarm evidence + SET_FAKE_NOW
   rollover + the suppressed cases on real hardware.
-- [ ] G4 Settings «واژگان» group: reminder-time picker +
-  «افزودن مرور روزانه به برنامه» -> 15-min «مرور لغت» FixedBlock (manual,
-  editable; AutoPlanner plans around it). No other settings rows.
+- [x] G4 Settings «واژگان» group: DONE 2026-09-26 — a «واژگان» section between
+  the chelleh and semester groups: a `TimeRow` for «یادآوری شبانه مرور» and
+  the «افزودن مرور روزانه به برنامه» button (HamButton, tonal). No other
+  settings rows touched. `SettingsVm.save` already re-runs `scheduleAll()`, so
+  changing the time re-arms the alarm for free; the button reflects
+  `VocabService.hasReviewBlock()` so it reads «مرور روزانه در برنامه هست» and
+  disables once added, and `ensureReviewBlock` stays idempotent by name.
+  The block is now placed at the user's own reminder time (21:30 default) so
+  the nightly nudge lands ON the planned block rather than 30 min away from it;
+  `REVIEW_BLOCK_START` remains the fallback. It was never called before this
+  change, so no shipped behaviour moved. Fixed blocks are `busy` input to
+  AutoPlanner, which is what makes "the planner plans around it" true. A test
+  covers idempotency, the day mask and both the default and a custom time.
+  285/285 green, audit 0, clock grep 0, debug + release build.
 - [ ] V4.1 leech badge on card rows (end-of-session rewrite suggestion
   already ships; the row badge does not) — `Sm2Scheduler.isLeech` predicate
   is the single source

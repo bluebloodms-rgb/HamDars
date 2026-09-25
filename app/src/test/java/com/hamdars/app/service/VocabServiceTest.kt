@@ -16,11 +16,14 @@ import com.hamdars.app.data.db.Habit
 import com.hamdars.app.data.db.HabitCheck
 import com.hamdars.app.data.db.HabitDao
 import com.hamdars.app.data.db.StudyLog
+import com.hamdars.app.data.db.Settings
+import com.hamdars.app.data.db.SettingsDao
 import com.hamdars.app.data.db.StudyLogDao
 import com.hamdars.app.data.db.VocabCard
 import com.hamdars.app.data.db.VocabDao
 import com.hamdars.app.data.db.VocabDeck
 import com.hamdars.app.data.db.VocabReviewLog
+import com.hamdars.app.data.repo.SettingsRepository
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -247,12 +250,24 @@ class VocabServiceTest {
         override suspend fun clearAll() { logs.clear() }
     }
 
+    private class FakeSettingsDao : SettingsDao {
+        var row: Settings? = null
+        override fun observe(): Flow<Settings?> = MutableStateFlow(row)
+        override suspend fun get(): Settings? = row
+        override suspend fun insert(settings: Settings) { row = settings }
+        override suspend fun update(settings: Settings) { row = settings }
+        override suspend fun clear() { row = null }
+    }
+
     private class FakeFixedBlockDao : FixedBlockDao {
         val blocks = mutableListOf<FixedBlock>()
+        private var nextId = 1L
         override fun observeAll(): Flow<List<FixedBlock>> = MutableStateFlow(blocks.toList())
         override suspend fun all(): List<FixedBlock> = blocks.toList()
         override suspend fun insert(block: FixedBlock): Long {
-            blocks.add(block); return blocks.size.toLong()
+            val id = nextId++
+            blocks.add(block.copy(id = id))
+            return id
         }
 
         override suspend fun update(block: FixedBlock) = Unit
@@ -260,12 +275,18 @@ class VocabServiceTest {
         override suspend fun clearAll() { blocks.clear() }
     }
 
-    private fun service(dao: FakeVocabDao, date: LocalDate): VocabService = VocabService(
+    private fun service(
+        dao: FakeVocabDao,
+        date: LocalDate,
+        settings: Settings = Settings(),
+        fixedBlocks: FakeFixedBlockDao = FakeFixedBlockDao(),
+    ): VocabService = VocabService(
         dao = dao,
         habitDao = FakeHabitDao(),
         chellehDao = FakeChellehDao(),
         studyLogDao = FakeStudyLogDao(),
-        fixedBlockDao = FakeFixedBlockDao(),
+        fixedBlockDao = fixedBlocks,
+        settingsRepo = SettingsRepository(FakeSettingsDao().apply { row = settings }),
         clock = clockAt(date),
     )
 
@@ -494,6 +515,34 @@ class VocabServiceTest {
             dao.updateCard(dao.cardById(id)!!.copy(dueEpochDay = todayEpoch + 30))
         }
         assertEquals(0, dao.anyDueCount(todayEpoch))
+    }
+
+    @Test fun `review block is idempotent and sits on the reminder time`() = runTest {
+        val dao = FakeVocabDao()
+        val blocks = FakeFixedBlockDao()
+
+        // default reminder (21:30) -> the block must cover 21:30..21:45
+        val svc = service(dao, day, settings = Settings(), fixedBlocks = blocks)
+        assertFalse(svc.hasReviewBlock())
+        val first = svc.ensureReviewBlock()
+        assertTrue(svc.hasReviewBlock())
+        val b = blocks.blocks.single()
+        assertEquals(VocabService.REVIEW_BLOCK_NAME, b.name)
+        assertEquals(21 * 60 + 30, b.startMinute)
+        assertEquals(21 * 60 + 30 + VocabService.REVIEW_BLOCK_MINUTES, b.endMinute)
+        assertEquals("every day of the week", VocabService.REVIEW_BLOCK_MASK, b.dayMask)
+
+        // idempotent by name: a second tap must not add a second block
+        assertEquals(first, svc.ensureReviewBlock())
+        assertEquals(1, blocks.blocks.size)
+
+        // a custom reminder time moves the block with it
+        val custom = 20 * 60 + 15
+        val blocks2 = FakeFixedBlockDao()
+        val svc2 = service(dao, day, settings = Settings(vocabReminderTime = custom), fixedBlocks = blocks2)
+        svc2.ensureReviewBlock()
+        assertEquals(custom, blocks2.blocks.single().startMinute)
+        assertEquals(custom + VocabService.REVIEW_BLOCK_MINUTES, blocks2.blocks.single().endMinute)
     }
 
     @Test fun `perf 10k cards queue builds fast`() = runTest {        val dao = FakeVocabDao()

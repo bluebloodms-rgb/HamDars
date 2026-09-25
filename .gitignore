@@ -21,6 +21,13 @@ tooling/*
 *.db-wal
 *.db-shm
 
+# Recovery pulls (user data + large binaries stay local; only RECOVERY_NOTES.md is committed)
+recovery/apk/
+recovery/databases/
+recovery/backup/
+recovery/shared_prefs/
+recovery/files_models/
+
 # Test evidence binary dumps stay, but keep the repo light
 *.hprof
 mintupgrade-*.log

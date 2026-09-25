@@ -1104,3 +1104,55 @@ Now, per the approved spec:
 Verified against the real device: `backup` wrote a digest, and
 `restore-if-wiped` on that same backup reported "intact — row counts match the
 snapshot" instead of the old silent pass.
+
+## Item 4 — AI API key persistence (owner-authorized loopback mock test)
+
+**Result: force-stop leg PASS; reboot leg PARTIAL; cleanup BLOCKED on the
+device being locked. The device currently still holds the test config — see
+"Left on the device" below. This section is the honest state, not a green tick.**
+
+Setup, exactly as authorized: `tooling/mock_openai.py --port 8080 --mode ok`
+on the PC, `adb reverse tcp:8080 tcp:8080`, in-app remote consent granted
+**for this loopback test only**, base URL `http://127.0.0.1:8080/v1`, model
+`mock`, key `test-key-123` — a throwaway the mock itself hard-codes. **No real
+key, no real data, no real endpoint was used at any point.**
+
+- **Consent + key stored:** the remote-consent dialog was accepted, the key
+  field showed «کلید رمزگذاری و ذخیره شد», and
+  `shared_prefs/hamdars_ai_keys.xml` grew a third entry (the encrypted key)
+  alongside the two androidx keysets. `ai_settings` in Room read
+  `(mode=REMOTE, consentVersion=2, consentAt=…)`.
+- **force-stop: PASS.** After `am force-stop` + relaunch the key store was
+  **byte-identical** to the pre-stop snapshot (all three entries, same values).
+  So `ApiKeyStore` does survive process death, as expected from the shared
+  mechanism.
+- **reboot: PARTIAL.** After `adb reboot` the app's own AI settings screen
+  reported «کلید رمزگذاری و ذخیره شد» — i.e. the app still finds an
+  encrypted key, which is the behavior under test. I could **not** complete the
+  two stronger checks: reading the prefs file (to compare it byte-for-byte) and
+  a «تست اتصال» against the mock. The device came back from the reboot with
+  `mScreenLocked=true` / `mDreamingLockscreen=true`, and `run-as` is refused
+  while locked (`couldn't stat /data/user/0/com.hamdars.app`) — the exact
+  condition `tooling/pretest_backup.sh` warns about. `wm dismiss-keyguard` does
+  nothing on a secure lock, and unlocking the owner's phone is not something
+  to work around. So the reboot leg rests on the app's own report, not on a
+  file diff or a round-trip.
+- **Cleanup: BLOCKED, needs the owner.** Disabling remote mode, deleting the
+  key, clearing the endpoint and resetting the consent flags all need either
+  the UI (unreliable while the keyguard is up) or `run-as` (refused while
+  locked). Both are available the moment the phone is unlocked. Until then the
+  device has: `ai_settings.mode = REMOTE`, `consentVersion = 2`, and the
+  throwaway key `test-key-123` in the encrypted store. The endpoint it points
+  at is dead — the mock process is stopped and `adb reverse tcp:8080` is
+  removed — so nothing can reach a server even if something tried.
+
+**Left on the device (needs one unlock to finish):** remote mode ON, consent
+recorded, throwaway key stored. Owner action is either unlocking the phone so
+I can finish, or ~20s in the app: AI settings → mode «خاموش» → «حذف کلید» →
+clear the base URL → and the consent will re-prompt on first real use.
+
+**Conclusion to carry forward:** both Keystore-backed stores are now verified
+on this device for process death (passphrase: file diff + live login;
+API key: file diff). Reboot survival is verified for the passphrase (live
+login after `adb reboot`) and *app-reported* for the API key, still short of
+the round-trip that the lock prevented.

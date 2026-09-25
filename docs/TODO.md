@@ -49,8 +49,10 @@ Completion = all of:
   → AiError.Redirected + Persian message; pure mapStatus(); 6/6 incl. a real
   loopback 301 asserting the Location target is never fetched.
 
-- [ ] ## Item 7 — HANDOFF.md
-Remove entirely, or reduce to a one-line pointer to REBUILD.md.
+- [x] ## Item 7 — HANDOFF.md
+[x] Remove entirely, or reduce to a one-line pointer to REBUILD.md.
+  → Reduced to a 3-line pointer. Code comments that cited "HANDOFF §5" now
+  cite REBUILD.md's "Migration SQL" gotcha, so no dangling references remain.
 
 - [ ] ## Item 8 — STATUS_FOR_REVIEW.md template
 Convert into a regenerable template (sections: dependency table with exact

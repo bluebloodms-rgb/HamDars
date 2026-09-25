@@ -156,7 +156,7 @@ val MIGRATION_2_3 = object : Migration(2, 3) {    override fun migrate(db: Suppo
 /**
  * Schema v5 → v6: vocab module tables + nightly reminder time.
  * SQL matches the generated 6.json exactly (Room TableInfo validation,
- * HANDOFF §5 lesson). New tables carry NO DEFAULT clauses — Room generates
+ * REBUILD.md gotchas, "Migration SQL"). New tables carry NO DEFAULT clauses — Room generates
  * none for Kotlin-only defaults (same as the ai_* tables in 3→4). The
  * settings ALTER needs a DEFAULT for existing rows (2→3 precedent, proven
  * green under validate=true).

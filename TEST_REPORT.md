@@ -901,3 +901,20 @@ over-reads into the request body, which makes the mock block forever waiting
 for bytes it already holds (the symptom was a client-side read timeout, not an
 obvious mock bug).
 260/260 JVM green; audit 0.
+
+## Item 7 — HANDOFF.md retired (2026-09-25)
+
+`HANDOFF.md` was 424 lines of stale 2026-09-17 notes that contradicted the code
+(it still described backup v4 while the app is on v6, and pre-dated the vocab
+module entirely). Reduced to a three-line pointer to `REBUILD.md`, kept rather
+than deleted so old external links do not 404.
+
+Before shrinking it I checked that nothing load-bearing lived only there: the
+one lesson its removal orphaned — the Room `TableInfo` migration rule — is
+already recorded in REBUILD.md's gotchas ("Migration SQL: Room validates
+migrated tables exactly"). The three code comments that cited "HANDOFF §5"
+(`Migrations.kt`, `MigrationTest.kt` ×2) now cite that REBUILD.md gotcha, so
+the repo has no dangling references to the retired sections. Historical
+TEST_REPORT rows are left as written — they are a record of what past sessions
+actually did.
+260/260 JVM green; audit 0.

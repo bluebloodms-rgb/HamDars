@@ -12,7 +12,8 @@ import org.junit.runner.RunWith
 
 /**
  * Migration guards (BUG_REPORT B5): hand-written SQL must match Room's generated
- * CREATE TABLE exactly (see the v3→v4 crash in HANDOFF §5). Runs on device via
+ * CREATE TABLE exactly (see the v3→v4 crash; REBUILD.md gotchas, "Migration
+ * SQL"). Runs on device via
  * `connectedDebugAndroidTest` — needs an unlocked device for `am instrument`.
  */
 @RunWith(AndroidJUnit4::class)
@@ -70,7 +71,7 @@ class MigrationTest {
         )
         db.close()
         db = helper.runMigrationsAndValidate(TEST_DB, 4, true, MIGRATION_3_4)
-        // The exact regression from HANDOFF §5: Room re-validates migrated tables
+        // The exact regression behind the v3→v4 crash: Room re-validates migrated tables
         // against the entities — validate=true above already asserts it. Probe rows:
         db.execSQL("INSERT INTO ai_settings (id, mode, consentVersion, consentAt) VALUES (1, 'NONE', 0, NULL)")
         val c = db.query("SELECT mode FROM ai_settings WHERE id = 1")

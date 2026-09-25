@@ -255,6 +255,40 @@ class VocabService @Inject constructor(
 
     data class DeckQueue(val deck: VocabDeck, val dueCount: Int, val newCount: Int)
 
+    /**
+     * Every deck with its counters, for the deck LIST.
+     *
+     * Deliberately not [decksWithQueue]: a deck whose cards are all scheduled for
+     * later has an empty queue, and hiding it would make an existing deck
+     * unreachable — the user could not add words to it and would create a
+     * duplicate instead. Idle decks are listed with zero counters.
+     */
+    data class DeckSummary(
+        val deck: VocabDeck,
+        val dueCount: Int,
+        val newCount: Int,
+        val totalCards: Int,
+        /** Answers logged for this deck since local midnight. */
+        val reviewedToday: Int,
+    ) {
+        /** Cards the review session would offer right now. */
+        val readyCount: Int get() = dueCount + newCount
+    }
+
+    suspend fun deckSummaries(): List<DeckSummary> {
+        val today = todayEpochDay()
+        val dayStart = dayStartMillis()
+        return dao.allDecks().map { deck ->
+            DeckSummary(
+                deck = deck,
+                dueCount = dao.dueCount(deck.id, today),
+                newCount = dao.newCount(deck.id),
+                totalCards = dao.cardCount(deck.id),
+                reviewedToday = dao.logsSince(deck.id, dayStart).size,
+            )
+        }
+    }
+
     // --------------------------------------------------------------- grading --
 
     sealed interface GradeOutcome {

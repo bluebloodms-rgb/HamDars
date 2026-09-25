@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -49,15 +50,11 @@ import kotlinx.coroutines.launch
 class VocabListViewModel @Inject constructor(
     private val vocab: VocabService,
 ) : ViewModel() {
-    private val _queues = kotlinx.coroutines.flow.MutableStateFlow<List<VocabService.DeckQueue>>(emptyList())
-    val queues: kotlinx.coroutines.flow.StateFlow<List<VocabService.DeckQueue>> = _queues
-
-    private val _hasDecks = kotlinx.coroutines.flow.MutableStateFlow(false)
-    val hasDecks: kotlinx.coroutines.flow.StateFlow<Boolean> = _hasDecks
+    private val _decks = kotlinx.coroutines.flow.MutableStateFlow<List<VocabService.DeckSummary>>(emptyList())
+    val decks: kotlinx.coroutines.flow.StateFlow<List<VocabService.DeckSummary>> = _decks
 
     fun refresh() = viewModelScope.launch {
-        _queues.value = vocab.decksWithQueue()
-        _hasDecks.value = vocab.allDecks().isNotEmpty()
+        _decks.value = vocab.deckSummaries()
     }
 
     fun createDeck(name: String, onDone: () -> Unit) = viewModelScope.launch {
@@ -88,10 +85,9 @@ fun VocabListScreen(
     onBack: () -> Unit = {},
     viewModel: VocabListViewModel = hiltViewModel(),
 ) {
-    val queues by viewModel.queues.collectAsState()
-    val hasDecks by viewModel.hasDecks.collectAsState()
+    val decks by viewModel.decks.collectAsState()
     var showCreate by remember { mutableStateOf(false) }
-    var deleteTarget by remember { mutableStateOf<VocabService.DeckQueue?>(null) }
+    var deleteTarget by remember { mutableStateOf<VocabService.DeckSummary?>(null) }
 
     LaunchedEffect(Unit) { viewModel.refresh() }
 
@@ -116,25 +112,16 @@ fun VocabListScreen(
                 Text("واژگان", style = MaterialTheme.typography.headlineSmall)
             }
             Spacer(Modifier.height(Spacing.S2))
-            if (queues.isEmpty()) {
-                if (hasDecks) {
-                    // Decks exist but nothing is due: all caught up.
-                    HamEmptyState(
-                        art = HamEmptyArt.Vocab,
-                        message = "همه مرورها تمام شد",
-                        actionHint = "کارت‌های بعدی سر موعد می‌رسند",
-                    )
-                } else {
-                    HamEmptyState(
-                        art = HamEmptyArt.Vocab,
-                        message = "دسته‌ای نیست",
-                        actionHint = "اولین دسته را بساز، بعد لغت‌ها را اضافه کن",
-                        actionLabel = "دسته جدید",
-                        onAction = { showCreate = true },
-                    )
-                }
+            if (decks.isEmpty()) {
+                HamEmptyState(
+                    art = HamEmptyArt.Vocab,
+                    message = "دسته‌ای نیست",
+                    actionHint = "اولین دسته را بساز، بعد لغت‌ها را اضافه کن",
+                    actionLabel = "ساخت اولین دسته",
+                    onAction = { showCreate = true },
+                )
             } else {
-                queues.forEach { q ->
+                decks.forEach { q ->
                     com.hamdars.app.ui.kit.ham.HamCard(onClick = { onOpenDeck(q.deck.id) }) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -142,13 +129,27 @@ fun VocabListScreen(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(q.deck.name, style = MaterialTheme.typography.titleLarge)
+                                val counters = deckCountersLine(q)
                                 Text(
-                                    "${PersianDigits.num(q.dueCount + q.newCount)} کارت برای مرور",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    counters,
+                                    // mixed digits + Persian: pin the direction so
+                                    // the row never flips with the deck name
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        textDirection = directionOf(counters),
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    nextDueHint(q),
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            HamButton(label = "شروع", onClick = { onStartReview(q.deck.id) })
+                            HamButton(
+                                label = "شروع",
+                                onClick = { onStartReview(q.deck.id) },
+                                enabled = q.readyCount > 0,
+                            )
                             IconButton(onClick = { deleteTarget = q }) {
                                 Icon(
                                     Icons.Default.Delete,
@@ -180,6 +181,20 @@ fun VocabListScreen(
             onDismiss = { deleteTarget = null },
         )
     }
+}
+
+/** «در انتظار ۳ • جدید ۱۲ • مرورشده ۸» — zeros are dropped to keep it short. */
+private fun deckCountersLine(q: VocabService.DeckSummary): String = buildList {
+    if (q.dueCount > 0) add("در انتظار ${PersianDigits.num(q.dueCount)}")
+    if (q.newCount > 0) add("جدید ${PersianDigits.num(q.newCount)}")
+    if (q.reviewedToday > 0) add("مرورشده ${PersianDigits.num(q.reviewedToday)}")
+}.joinToString(" • ").ifEmpty { "${PersianDigits.num(q.totalCards)} کارت" }
+
+/** Why «شروع» is disabled, so an idle deck explains itself instead of going mute. */
+private fun nextDueHint(q: VocabService.DeckSummary): String = when {
+    q.totalCards == 0 -> "خالی — برای افزودن کارت ضربه بزن"
+    q.readyCount == 0 -> "همه مرورها تمام شد"
+    else -> "${PersianDigits.num(q.readyCount)} کارت آماده مرور"
 }
 
 @Composable

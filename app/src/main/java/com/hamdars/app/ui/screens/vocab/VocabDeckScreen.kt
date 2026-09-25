@@ -512,7 +512,9 @@ private fun StatsSection(stats: VocabService.DeckStats) {
             Row(Modifier.fillMaxWidth()) {
                 Counter(
                     "ماندگاری ۳۰ روزه",
-                    stats.retentionPercent?.let { "$it٪" } ?: "—",
+                    // PersianDigits, not string interpolation: an Int interpolates
+                    // to ASCII digits, which the rest of the app never shows.
+                    stats.retentionPercent?.let { "${PersianDigits.num(it)}٪" } ?: "—",
                     Modifier.weight(1f),
                 )
                 Counter(

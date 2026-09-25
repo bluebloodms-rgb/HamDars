@@ -11,7 +11,15 @@
 # Usage:
 #   bash tooling/pretest_backup.sh backup                  # pull db + write digest
 #   bash tooling/pretest_backup.sh restore-if-wiped <dir>  # restore if needed
-#   bash tooling/pretest_backup.sh selftest                # three paths, no device
+#   bash tooling/pretest_backup.sh selftest                # four paths, no device
+#
+# WHEN IS A RESTORE TRIGGERED? Only when the live database is MISSING,
+# UNREADABLE, or has EVERY user table at zero rows while the snapshot had rows
+# (the "valid but empty" failure this script exists for). It is NOT triggered by
+# the counts merely differing from the snapshot: run this after adding a task or
+# grading a flashcard and the difference is your own work, so a
+# differs-means-wipe rule would overwrite it. That bug destroyed real test data
+# on 2026-09-26; selftest path4 pins the fix.
 set -u
 PKG="com.hamdars.app"
 DB="hamdars.db"
@@ -135,8 +143,20 @@ do_restore() {
     reason="database file missing"
   elif [ "$live" = "unreadable" ]; then
     reason="database unreadable"
-  elif [ "$live" != "$snapshot" ]; then
-    reason="row counts changed since the snapshot (data lost)"
+  elif digest_is_empty "$live"; then
+    # The documented failure this script exists for: a test run leaves a VALID but
+    # EMPTY database. Only "every user table is now zero" counts as a wipe.
+    #
+    # It deliberately does NOT restore merely because the counts DIFFER from the
+    # snapshot. Doing so destroys data on any ordinary session: run this after
+    # adding a task or grading a flashcard and the "difference" is your own work,
+    # so the script would faithfully overwrite it with the older snapshot. That
+    # actually happened on 2026-09-26 — 19 cards, 11 review logs, a habit and a
+    # study log were wiped this way minutes after being created. A count that
+    # went UP is new data; a count that fell in only SOME tables is not
+    # distinguishable from a partial restore without a per-table baseline diff,
+    # so the conservative rule is emptiness, not inequality.
+    reason="all user tables are empty (the snapshot had rows)"
   fi
 
   if [ -z "$reason" ]; then
@@ -212,7 +232,7 @@ selftest() {
   mkdb "$tmp/empty.db" 0
   digest_of "$tmp/empty.db" > "$tmp/d2"
   if digest_is_empty "$(cat "$tmp/d2")"; then echo "ok   path2 emptied: zero-row db correctly reported as nothing-to-protect"; else echo "FAIL path2: zero-row db not treated as empty"; rc=1; fi
-  if [ "$(cat "$tmp/d1")" != "$(cat "$tmp/d2")" ]; then echo "ok   path2 emptied: digest differs from a populated snapshot (so it would trigger a restore)"; else echo "FAIL path2: digests identical — the blind spot is still there"; rc=1; fi
+  if [ "$(cat "$tmp/d1")" != "$(cat "$tmp/d2")" ]; then echo "ok   path2 emptied: digest differs from a populated snapshot"; else echo "FAIL path2: digests identical — the blind spot is still there"; rc=1; fi
 
   # 3) missing
   if [ "$(digest_of "$tmp/does-not-exist.db")" = "unreadable" ]; then echo "ok   path3 missing: reported unreadable"; else echo "FAIL path3: missing file not reported"; rc=1; fi
@@ -221,8 +241,26 @@ selftest() {
   sqlite3 "$tmp/partial.db" "DELETE FROM tasks;"
   if [ "$(digest_of "$tmp/partial.db")" != "$(cat "$tmp/d1")" ]; then echo "ok   path3 partial: losing only 'tasks' still changes the digest"; else echo "FAIL path3: partial loss invisible"; rc=1; fi
 
+  # 4) NEW DATA MUST NOT TRIGGER A RESTORE. Regression for the 2026-09-26 footgun:
+  # the old rule was "digest != snapshot -> wipe", so running restore-if-wiped
+  # after legitimately adding rows overwrote them with the older snapshot (it
+  # destroyed 19 cards, 11 review logs, a habit and a study log). A db with MORE
+  # rows than the snapshot is the opposite of a wipe.
+  mkdb "$tmp/more.db" 5
+  more="$(digest_of "$tmp/more.db")"
+  if [ "$more" != "$(cat "$tmp/d1")" ]; then
+    echo "ok   path4 grown: more rows than the snapshot (differs, as expected)"
+  else
+    echo "FAIL path4: a bigger db produced the same digest"; rc=1
+  fi
+  if digest_is_empty "$more"; then
+    echo "FAIL path4: a populated db would be treated as a wipe and restored over"; rc=1
+  else
+    echo "ok   path4 grown: not empty -> NOT treated as a wipe (no restore)"
+  fi
+
   rm -rf "$tmp"
-  [ "$rc" = "0" ] && echo "selftest: PASS (3 paths)" || echo "selftest: FAIL"
+  [ "$rc" = "0" ] && echo "selftest: PASS (4 paths)" || echo "selftest: FAIL"
   return $rc
 }
 

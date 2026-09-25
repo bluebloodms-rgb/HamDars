@@ -226,7 +226,8 @@ StudyLog(VOCAB) + one-tap habit chip + cards chip.
   is still the only writer. 283/283 green, audit 0, clock grep 0, debug +
   release build. Screenshots still owed (G2).
 - [ ] G2 V2 screenshots: deck page light/dark + bulk preview in
-  `test-evidence/vocab/`
+  `test-evidence/vocab/` (bulk preview + dark deck page captured
+  2026-09-26; light deck page still owed)
 - [~] G3 `vocab` channel + nightly reminder: CODE DONE 2026-09-26 — new
   `CHANNEL_VOCAB` (IMPORTANCE_DEFAULT, «مرور لغت»), `scheduleVocabReminder()`
   on the single self-rescheduling `BASE_VOCAB` daily code at

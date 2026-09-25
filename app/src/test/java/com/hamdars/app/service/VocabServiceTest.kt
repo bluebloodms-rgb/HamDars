@@ -707,6 +707,49 @@ class VocabServiceTest {
         assertEquals(0, svc.cardCount(deck))
     }
 
+    /**
+     * Regression: the deck list used to be built from decksWithQueue(), so a deck
+     * whose cards were all scheduled for later produced an empty list and became
+     * UNREACHABLE — the user could not add words to an existing deck and would
+     * create a duplicate instead. Idle decks must still be listed.
+     */
+    @Test fun `deck summaries list idle decks too`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val idle = svc.createDeck("انگلیسی")
+        val ready = svc.createDeck("آلمانی")
+        val empty = svc.createDeck("خالی")
+        val a = svc.addCard(idle, "a", "الف", null)
+        val b = svc.addCard(ready, "b", "ب", null)
+        val fresh = svc.addCard(ready, "c", "پ", null)
+        // push the first deck entirely into the future
+        dao.updateCard(dao.cardById(a)!!.copy(dueEpochDay = todayEpoch + 5))
+        dao.updateCard(dao.cardById(b)!!.copy(dueEpochDay = todayEpoch - 1))
+
+        val summaries = svc.deckSummaries()
+        assertEquals("all three decks are listed", 3, summaries.size)
+        val byId = summaries.associateBy { it.deck.id }
+
+        val idleRow = byId.getValue(idle)
+        assertEquals(0, idleRow.dueCount)
+        assertEquals(0, idleRow.newCount)
+        assertEquals(1, idleRow.totalCards)
+        assertEquals(0, idleRow.readyCount)
+
+        val readyRow = byId.getValue(ready)
+        assertEquals(1, readyRow.dueCount)
+        assertEquals(1, readyRow.newCount)
+        assertEquals(2, readyRow.readyCount)
+
+        assertEquals(0, byId.getValue(empty).totalCards)
+
+        // and the reviewed counter the deck list shows
+        svc.grade(b, Rating.GOOD)
+        assertEquals(1, svc.deckSummaries().first { it.deck.id == ready }.reviewedToday)
+        assertEquals(0, svc.deckSummaries().first { it.deck.id == idle }.reviewedToday)
+        assertTrue("the fresh card is not an answer yet", fresh > 0)
+    }
+
     @Test fun `perf 10k cards queue builds fast`() = runTest {        val dao = FakeVocabDao()
         val svc = service(dao, day)
         // dailyReviewLimit is raised above the 5100 expected cards because local's

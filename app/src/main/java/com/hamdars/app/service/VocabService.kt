@@ -49,6 +49,33 @@ class VocabService @Inject constructor(
         const val REVIEW_BLOCK_MINUTES = 15
         const val REVIEW_BLOCK_END = REVIEW_BLOCK_START + REVIEW_BLOCK_MINUTES
         const val REVIEW_BLOCK_MASK = 0b1111111
+
+        // ---- deck stats (V4) ----
+        const val RETENTION_WINDOW_DAYS = 30L
+        const val FORECAST_DAYS = 7
+
+        /**
+         * Consecutive days ending today that have at least one answer.
+         *
+         * Today not yet answered does NOT break the streak — the user may simply
+         * not have reviewed yet — so the walk starts at today when today has
+         * answers, else at yesterday, and reports the run that includes today or
+         * ends yesterday. A gap two days back therefore scores 0, not 1.
+         *
+         * Pure and AppClock-free, so it is unit-testable without a DB.
+         */
+        fun streakFrom(dayCounts: Set<Long>, todayEpochDay: Long): Int {
+            if (dayCounts.isEmpty()) return 0
+            var cursor =
+                if (dayCounts.contains(todayEpochDay)) todayEpochDay else todayEpochDay - 1
+            if (!dayCounts.contains(cursor)) return 0 // neither today nor yesterday
+            var streak = 0
+            while (dayCounts.contains(cursor)) {
+                streak++
+                cursor--
+            }
+            return streak
+        }
     }
 
     // ------------------------------------------------------------ time (AppClock) --
@@ -334,6 +361,52 @@ class VocabService @Inject constructor(
     /** True when the daily review block is already on the plan. */
     suspend fun hasReviewBlock(): Boolean =
         fixedBlockDao.all().any { it.name == REVIEW_BLOCK_NAME }
+
+    // --------------------------------------------------------- deck stats (V4) --
+
+    /** «ماندگاری ۳۰ روزه» — share of the deck actually reviewed in the window. */
+    data class DeckStats(
+        /** Cards reviewed at least once in the window, and the deck size it is a share of. */
+        val activeCards: Int,
+        val deckSize: Int,
+        /** Consecutive days with at least one answer, counting back from today. */
+        val streakDays: Int,
+        /** Cards due per day for the next [FORECAST_DAYS] days, from today. */
+        val forecast: List<ForecastDay>,
+    ) {
+        /** 0..100, or null when the deck is empty (an empty deck is not 0% retained). */
+        val retentionPercent: Int?
+            get() = if (deckSize <= 0) null else (activeCards * 100) / deckSize
+    }
+
+    data class ForecastDay(val epochDay: Long, val cards: Int)
+
+    suspend fun deckStats(deckId: Long): DeckStats {
+        val today = clock.today()
+        val zone = ZoneId.systemDefault()
+        val windowStart = today.minusDays(RETENTION_WINDOW_DAYS)
+            .atStartOfDay(zone).toInstant().toEpochMilli()
+        // Window ends at tomorrow's local midnight, so today's answers are in and
+        // tomorrow's are not.
+        val windowEnd = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val dayBuckets = dao.dailyAnswerCounts(deckId, windowStart, windowEnd)
+            .mapNotNull { row ->
+                runCatching { LocalDate.parse(row.day).toEpochDay() }.getOrNull()
+            }
+            .toSet()
+        val todayEpoch = today.toEpochDay()
+        val byDay = dao.dueCountsByDay(deckId, todayEpoch, todayEpoch + FORECAST_DAYS - 1)
+            .associate { it.day to it.cards }
+        return DeckStats(
+            activeCards = dao.distinctCardsAnswered(deckId, windowStart, windowEnd),
+            deckSize = dao.cardCount(deckId),
+            streakDays = streakFrom(dayBuckets, todayEpoch),
+            forecast = (0 until FORECAST_DAYS).map { offset ->
+                ForecastDay(todayEpoch + offset, byDay[todayEpoch + offset] ?: 0)
+            },
+        )
+    }
+
 
     /** LocalDate for callers that need calendar math (Jalali display, forecasts). */
     fun today(): LocalDate = clock.today()

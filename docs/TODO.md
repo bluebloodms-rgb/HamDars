@@ -257,11 +257,26 @@ StudyLog(VOCAB) + one-tap habit chip + cards chip.
   AutoPlanner, which is what makes "the planner plans around it" true. A test
   covers idempotency, the day mask and both the default and a custom time.
   285/285 green, audit 0, clock grep 0, debug + release build.
-- [ ] V4.1 leech badge on card rows (end-of-session rewrite suggestion
-  already ships; the row badge does not) — `Sm2Scheduler.isLeech` predicate
-  is the single source
-- [ ] V4.2 deck stats on the deck page: 30-day retention, streak, 7-day
-  due forecast
+- [x] V4.1 leech badge on card rows: DONE 2026-09-26 — a «نیاز به بازنویسی»
+  badge (tertiary) on any row whose card `Sm2Scheduler.isLeech`, i.e. the same
+  predicate and the same wording the end-of-session suggestion already uses,
+  so the threshold is never re-derived in the UI. The end-of-session suggestion
+  already shipped in D4. 288/288 green.
+- [x] V4.2 deck stats: DONE 2026-09-26 — «ماندگاری ۳۰ روزه» / «روز پیاپی» /
+  card count plus a 7-day «پیش‌بینی هفه» row of Jalali weekday columns on the
+  deck page. Three grouped DAO queries; `streakFrom` is pure + AppClock-free and
+  unit-tested separately. Retention is null (rendered «—») for an empty deck
+  rather than a misleading 0%.
+  **Two real bugs found and fixed by the tests, both would have shipped:**
+  (1) the streak SQL bucketed on `reviewedAt / 86400000`, a UTC day, while the
+  walk compares LOCAL epoch days — in any zone east of UTC (Iran +3:30) every
+  evening answer lands in the previous day's bucket and the streak is always
+  wrong. Now bucketed with SQLite `date(reviewedAt/1000,'unixepoch','localtime')`
+  and parsed back to an epoch day in Kotlin.
+  (2) the forecast filtered `dueEpochDay >= today`, so OVERDUE cards were absent
+  from the whole next-7-days view until answered. Now clamped into today with
+  `MAX(dueEpochDay, :fromEpochDay)`.
+  288/288 green, audit 0, clock grep 0, debug + release build.
 - [ ] V4.3 CSV export/import per deck, UTF-8 **with BOM** for Excel,
   round-trip unit test
 - [ ] V4.4 FSRS evaluation note in TEST_REPORT (text only, no implementation)

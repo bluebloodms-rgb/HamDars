@@ -134,6 +134,57 @@ interface VocabDao {
     @Query("SELECT COUNT(*) FROM vocab_review_logs WHERE reviewedAt >= :dayStartMillis")
     suspend fun logsCountSince(dayStartMillis: Long): Int
 
+    // ---- Deck stats (V4) ----
+
+    /**
+     * Per-day answer counts for one deck over [fromMillis]..[toMillis), for the
+     * streak walk. Bucketed in SQL so a 30-day window is one query no matter how
+     * many logs the deck holds.
+     *
+     * [DayAnswers.day] is a LOCAL calendar date ("yyyy-MM-dd"), not a UTC day:
+     * bucketing on `reviewedAt / 86400000` would floor to a UTC day and shift
+     * every evening answer to the previous day in any timezone east of UTC
+     * (Iran is +3:30), silently breaking the streak.
+     */
+    @Query(
+        "SELECT date(l.reviewedAt / 1000, 'unixepoch', 'localtime') AS day, COUNT(*) AS answers " +
+            "FROM vocab_review_logs l INNER JOIN vocab_cards c ON c.id = l.cardId " +
+            "WHERE c.deckId = :deckId AND l.reviewedAt >= :fromMillis AND l.reviewedAt < :toMillis " +
+            "GROUP BY day ORDER BY day ASC"
+    )
+    suspend fun dailyAnswerCounts(deckId: Long, fromMillis: Long, toMillis: Long): List<DayAnswers>
+
+    /** Distinct cards answered at least once in the window (30-day retention). */
+    @Query(
+        "SELECT COUNT(DISTINCT l.cardId) FROM vocab_review_logs l " +
+            "INNER JOIN vocab_cards c ON c.id = l.cardId " +
+            "WHERE c.deckId = :deckId AND l.reviewedAt >= :fromMillis AND l.reviewedAt < :toMillis"
+    )
+    suspend fun distinctCardsAnswered(deckId: Long, fromMillis: Long, toMillis: Long): Int
+
+    /**
+     * Cards due on each day of the next week, for the forecast.
+     * [DueOnDay.day] is an epoch day.
+     *
+     * Overdue cards (due before today) are CLAMPED into [fromEpochDay] rather
+     * than dropped: they are due now, so they belong in today's column. Filtering
+     * on `dueEpochDay >= :fromEpochDay` instead would make them vanish from the
+     * forecast until they were answered.
+     */
+    @Query(
+        "SELECT MAX(dueEpochDay, :fromEpochDay) AS day, COUNT(*) AS cards FROM vocab_cards " +
+            "WHERE deckId = :deckId AND suspended = 0 AND dueEpochDay IS NOT NULL " +
+            "AND dueEpochDay <= :toEpochDay " +
+            "GROUP BY day ORDER BY day ASC"
+    )
+    suspend fun dueCountsByDay(deckId: Long, fromEpochDay: Long, toEpochDay: Long): List<DueOnDay>
+
+    /** One row per day with answers. [day] is a LOCAL calendar date, yyyy-MM-dd. */
+    data class DayAnswers(val day: String, val answers: Int)
+
+    /** One row per due day. [day] is an epoch day. */
+    data class DueOnDay(val day: Long, val cards: Int)
+
     // ---- Backup helpers ----
     @Query("SELECT * FROM vocab_decks ORDER BY id")
     suspend fun allDecksForBackup(): List<VocabDeck>

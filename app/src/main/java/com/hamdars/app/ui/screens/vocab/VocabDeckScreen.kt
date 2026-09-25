@@ -41,6 +41,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hamdars.app.core.format.PersianDigits
 import com.hamdars.app.core.srs.BulkParser
+import com.hamdars.app.core.srs.Sm2Scheduler
+import com.hamdars.app.core.srs.SrsState
 import com.hamdars.app.data.db.Course
 import com.hamdars.app.data.db.CourseDao
 import com.hamdars.app.data.db.Habit
@@ -88,6 +90,7 @@ class VocabDeckViewModel @Inject constructor(
         val cards: List<VocabCard> = emptyList(),
         val totalCards: Int = 0,
         val queueSize: Int = 0,
+        val stats: VocabService.DeckStats? = null,
         val query: String = "",
         val courses: List<Course> = emptyList(),
         val habits: List<Habit> = emptyList(),
@@ -110,6 +113,7 @@ class VocabDeckViewModel @Inject constructor(
             cards = vocab.cardsInDeck(id),
             totalCards = vocab.cardCount(id),
             queueSize = vocab.queueFor(id).size,
+            stats = runCatching { vocab.deckStats(id) }.getOrNull(),
             courses = courseDao.allOrdered(),
             habits = habitDao.all(),
             loading = false,
@@ -199,6 +203,10 @@ class VocabDeckViewModel @Inject constructor(
     }
 }
 
+/** The card's scheduler state, for the leech predicate. */
+private fun VocabCard.srsState() =
+    SrsState(ease = ease, intervalDays = intervalDays, reps = reps, lapses = lapses)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VocabDeckScreen(
@@ -285,6 +293,10 @@ fun VocabDeckScreen(
                     variant = HamButtonVariant.Tonal,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+
+            ui.stats?.let { stats ->
+                item { StatsSection(stats) }
             }
 
             item {
@@ -403,17 +415,80 @@ private fun CountersRow(c: VocabService.DeckCounters) {
                 .padding(Spacing.S4),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Counter("در انتظار امروز", c.dueToday, Modifier.weight(1f))
-            Counter("جدید باقی‌مانده", c.newRemaining, Modifier.weight(1f))
-            Counter("مرورشده امروز", c.reviewedToday, Modifier.weight(1f))
+            Counter("در انتظار امروز", PersianDigits.num(c.dueToday), Modifier.weight(1f))
+            Counter("جدید باقی‌مانده", PersianDigits.num(c.newRemaining), Modifier.weight(1f))
+            Counter("مرورشده امروز", PersianDigits.num(c.reviewedToday), Modifier.weight(1f))
+        }
+    }
+}
+
+/**
+ * «ماندگاری ۳۰ روزه» / «پیاپی» / the 7-day forecast. Retention is a share of the
+ * deck, so an empty deck reads «—» rather than a misleading 0%.
+ */
+@Composable
+private fun StatsSection(stats: VocabService.DeckStats) {
+    HamCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Spacing.S4)) {
+            Row(Modifier.fillMaxWidth()) {
+                Counter(
+                    "ماندگاری ۳۰ روزه",
+                    stats.retentionPercent?.let { "$it٪" } ?: "—",
+                    Modifier.weight(1f),
+                )
+                Counter(
+                    "روز پیاپی",
+                    PersianDigits.num(stats.streakDays),
+                    Modifier.weight(1f),
+                )
+                Counter(
+                    "کارت",
+                    PersianDigits.num(stats.deckSize),
+                    Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(Spacing.S3))
+            Text("پیش‌بینی هفته", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(Spacing.S1))
+            ForecastRow(stats.forecast)
+        }
+    }
+}
+
+/** Seven day columns; each shows its Jalali weekday and the count due. */
+@Composable
+private fun ForecastRow(forecast: List<VocabService.ForecastDay>) {
+    val week = com.hamdars.app.core.time.JalaliDate.WEEKDAYS
+    val today = remember(forecast) { forecast.firstOrNull()?.epochDay }
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        forecast.forEach { day ->
+            val dow = remember(day.epochDay) {
+                com.hamdars.app.core.time.JalaliDate.iranDayOfWeek(
+                    java.time.LocalDate.ofEpochDay(day.epochDay),
+                )
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    if (day.epochDay == today) "امروز" else week[dow],
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    PersianDigits.num(day.cards),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun Counter(label: String, value: Int, modifier: Modifier = Modifier) {
+private fun Counter(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(PersianDigits.num(value), style = MaterialTheme.typography.headlineSmall)
+        Text(value, style = MaterialTheme.typography.headlineSmall)
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
@@ -502,19 +577,33 @@ private fun SwipeDeleteCardRow(
     }
 }
 
-/** Due/new state, or a «معلق» toggle for a suspended card. */
+/**
+ * Row state labels: a suspended card offers a «معلق» toggle, a leech (lapses >=
+ * [Sm2Scheduler.LEECH_LAPSES]) is badged with the same «نیاز به بازنویسی» wording
+ * the end-of-session suggestion already uses, and everything else shows whether
+ * it is new or already in the review pool. The predicate is the scheduler's —
+ * the UI never re-derives the threshold.
+ */
 @Composable
 private fun CardStateLabel(card: VocabCard, onSuspendToggle: () -> Unit) {
     if (card.suspended) {
         HamChip(label = "معلق", selected = true, onClick = onSuspendToggle)
         return
     }
-    val label = if (card.dueEpochDay == null) "جدید" else "در مرور"
-    Text(
-        label,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Column(horizontalAlignment = Alignment.End) {
+        if (Sm2Scheduler.isLeech(card.srsState())) {
+            Text(
+                "نیاز به بازنویسی",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        }
+        Text(
+            if (card.dueEpochDay == null) "جدید" else "در مرور",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @Composable

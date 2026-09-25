@@ -158,6 +158,34 @@ class VocabServiceTest {
         override suspend fun logsCountSince(dayStartMillis: Long): Int =
             logs.count { it.reviewedAt >= dayStartMillis }
 
+        override suspend fun dailyAnswerCounts(
+            deckId: Long, fromMillis: Long, toMillis: Long,
+        ): List<VocabDao.DayAnswers> =
+            logs.filter { it.reviewedAt >= fromMillis && it.reviewedAt < toMillis && cards[it.cardId]?.deckId == deckId }
+                .groupBy { localIsoDay(it.reviewedAt) }
+                .map { (day, rows) -> VocabDao.DayAnswers(day, rows.size) }
+                .sortedBy { it.day }
+
+        /** Local calendar date of an instant, matching SQLite's 'localtime'. */
+        private fun localIsoDay(millis: Long): String =
+            java.time.Instant.ofEpochMilli(millis)
+                .atZone(java.time.ZoneId.systemDefault())
+                .toLocalDate()
+                .toString()
+
+        override suspend fun distinctCardsAnswered(deckId: Long, fromMillis: Long, toMillis: Long): Int =
+            logs.filter { it.reviewedAt >= fromMillis && it.reviewedAt < toMillis && cards[it.cardId]?.deckId == deckId }
+                .map { it.cardId }.distinct().size
+
+        /** Overdue cards clamp into [fromEpochDay], matching MAX() in SQL. */
+        override suspend fun dueCountsByDay(deckId: Long, fromEpochDay: Long, toEpochDay: Long): List<VocabDao.DueOnDay> =
+            cards.values.filter { card ->
+                val d = card.dueEpochDay
+                card.deckId == deckId && !card.suspended && d != null && d <= toEpochDay
+            }.groupBy { maxOf(it.dueEpochDay ?: fromEpochDay, fromEpochDay) }
+                .map { (day, rows) -> VocabDao.DueOnDay(day, rows.size) }
+                .sortedBy { it.day }
+
         override suspend fun allCards(): List<VocabCard> = cards.values.toList()
         override suspend fun clearLogs() { logs.clear() }
         override suspend fun clearCards() { cards.clear() }
@@ -543,6 +571,83 @@ class VocabServiceTest {
         svc2.ensureReviewBlock()
         assertEquals(custom, blocks2.blocks.single().startMinute)
         assertEquals(custom + VocabService.REVIEW_BLOCK_MINUTES, blocks2.blocks.single().endMinute)
+    }
+
+    @Test fun `streak counts consecutive days and tolerates an unreviewed today`() {
+        val t = todayEpoch
+        // consecutive run ending today
+        assertEquals(3, VocabService.streakFrom(setOf(t, t - 1, t - 2), t))
+        // today not answered yet must not break yesterday's run
+        assertEquals(2, VocabService.streakFrom(setOf(t - 1, t - 2), t))
+        // a real gap does end it
+        assertEquals(0, VocabService.streakFrom(setOf(t - 2, t - 3), t))
+        // only a stale run, nothing near today
+        assertEquals(0, VocabService.streakFrom(setOf(t - 10), t))
+        assertEquals(0, VocabService.streakFrom(emptySet(), t))
+        // single day today
+        assertEquals(1, VocabService.streakFrom(setOf(t), t))
+    }
+
+    @Test fun `deck stats report retention, streak and a 7-day forecast`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val deck = svc.createDeck("انگلیسی")
+        val other = svc.createDeck("آلمانی")
+        // 4 cards here, 1 elsewhere
+        val c1 = svc.addCard(deck, "a", "الف", null)
+        val c2 = svc.addCard(deck, "b", "ب", null)
+        svc.addCard(deck, "c", "پ", null)
+        val hidden = svc.addCard(deck, "d", "ت", null)
+        val elsewhere = svc.addCard(other, "e", "ث", null)
+        // two cards due today, one due in three days, one far out, one suspended
+        dao.updateCard(dao.cardById(c1)!!.copy(dueEpochDay = todayEpoch))
+        dao.updateCard(dao.cardById(c2)!!.copy(dueEpochDay = todayEpoch - 2))
+        dao.updateCard(dao.cardById(hidden)!!.copy(dueEpochDay = todayEpoch + 1))
+        val far = svc.addCard(deck, "f", "ث", null)
+        dao.updateCard(dao.cardById(far)!!.copy(dueEpochDay = todayEpoch + 20))
+        val susp = svc.addCard(deck, "g", "ج", null)
+        dao.updateCard(dao.cardById(susp)!!.copy(dueEpochDay = todayEpoch, suspended = true))
+        assertEquals(6, svc.cardCount(deck))
+
+        // --- before any answering: the forecast, straight off the due dates ---
+        val before = svc.deckStats(deck)
+        assertEquals(0, before.activeCards)
+        assertEquals(0, before.streakDays)
+        assertEquals(VocabService.FORECAST_DAYS, before.forecast.size)
+        assertEquals("overdue and due-today both count today", 2, before.forecast[0].cards)
+        assertEquals(1, before.forecast[1].cards) // the +1 card
+        assertEquals(0, before.forecast[2].cards)
+        assertEquals(0, before.forecast[6].cards)
+        // the +20 card is outside the window and the suspended card is excluded
+        assertEquals(3, before.forecast.sumOf { it.cards })
+
+        // --- answer two cards today ---
+        svc.grade(c1, Rating.GOOD)
+        svc.grade(c2, Rating.GOOD)
+        val stats = svc.deckStats(deck)
+        assertEquals(2, stats.activeCards)
+        assertEquals(6, stats.deckSize)
+        assertEquals(33, stats.retentionPercent) // 2/6 = 33%
+        assertEquals(1, stats.streakDays)
+        // grading moved both out of today and into tomorrow
+        assertEquals(0, stats.forecast[0].cards)
+        assertEquals(3, stats.forecast[1].cards) // the 2 graded + the original +1
+
+        // the other deck's answers must not leak in
+        svc.grade(elsewhere, Rating.GOOD)
+        assertEquals(2, svc.deckStats(deck).activeCards)
+    }
+
+    @Test fun `retention is null for an empty deck not zero percent`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val deck = svc.createDeck("خالی")
+        val stats = svc.deckStats(deck)
+        assertEquals(0, stats.deckSize)
+        assertNull("an empty deck is not 0% retained", stats.retentionPercent)
+        assertEquals(0, stats.streakDays)
+        assertEquals(VocabService.FORECAST_DAYS, stats.forecast.size)
+        assertTrue(stats.forecast.all { it.cards == 0 })
     }
 
     @Test fun `perf 10k cards queue builds fast`() = runTest {        val dao = FakeVocabDao()

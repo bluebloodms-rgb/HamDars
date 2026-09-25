@@ -918,3 +918,39 @@ the repo has no dangling references to the retired sections. Historical
 TEST_REPORT rows are left as written — they are a record of what past sessions
 actually did.
 260/260 JVM green; audit 0.
+
+## Item 8 — STATUS_FOR_REVIEW.md is now generated (2026-09-25)
+
+The old `STATUS_FOR_REVIEW.md` was hand-maintained, 91 lines, and already
+wrong (it claimed a clean tree at an ancient HEAD, called `HANDOFF.md` merely
+"stale" rather than retired, and described a backup format two versions behind
+the app). A status file that must be hand-updated is a status file that goes
+stale — the same failure mode as the retired `HANDOFF.md`.
+
+Replaced with `tooling/gen_status.sh`, which reads the facts from the repo and
+the device instead of from memory:
+
+- **§1 Dependencies** — Gradle 8.5, AGP 8.2.2, Kotlin 1.9.22, KSP
+  1.9.22-1.0.17, Hilt 2.50, Compose BOM 2024.02.01, Room 2.6.1, tasks-genai
+  0.10.35, coroutines 1.7.3, JDK 17.0.20.1, compile/min/target 34/26/34 —
+  every value parsed out of `build.gradle.kts`,
+  `gradle-wrapper.properties` and the bundled JDK, each row naming its source.
+- **§2 Summary** — schema version from `app/schemas/`, backup version from
+  `BackupService.BACKUP_VERSION`, unit-test count and failure count from
+  `app/build/test-results/`, evidence PNG count, and the live device via adb
+  (`a54xnsxx / SM-A546E, Android 16, SDK 36`), plus HEAD, branch and dirty-file
+  count.
+- **§3 Unverified items / §4 Open decisions** — **preserved verbatim** across
+  regeneration. These are human judgement; the generator extracts them from
+  the current file (python, not a fragile sed range) and never rewrites them.
+  The first instance carries the four real unverified items (AI-key
+  persistence, item-2 latency, B17 16KB alignment, no 16KB device) and five
+  open decisions (AGP bump, remote-AI consent, model default, the
+  `pretest_backup.sh` empty-DB blind spot, and the WebRemote timing defaults).
+- **§5 Regenerating** — the two commands, and what is computed vs preserved.
+
+Verified idempotent: two consecutive runs differ only in the `Generated:`
+timestamp line. Two bugs were found and fixed while building it, both of which
+had already destroyed a draft: a `sed '$d'` range that ate the last line of a
+section, and a `cat > file` after the heredoc that truncated the file to zero
+bytes. Both are now covered by the idempotence check above.

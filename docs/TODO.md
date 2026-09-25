@@ -54,10 +54,13 @@ Completion = all of:
   → Reduced to a 3-line pointer. Code comments that cited "HANDOFF §5" now
   cite REBUILD.md's "Migration SQL" gotcha, so no dangling references remain.
 
-- [ ] ## Item 8 — STATUS_FOR_REVIEW.md template
-Convert into a regenerable template (sections: dependency table with exact
+- [x] ## Item 8 — STATUS_FOR_REVIEW.md template
+[x] Convert into a regenerable template (sections: dependency table with exact
 versions / summary / unverified items / open decisions needing human judgment).
 The current content becomes the first generated instance.
+  → tooling/gen_status.sh; §1-2 computed from repo+adb, §3-4 preserved; verified
+  idempotent. Old hand-written content was already stale, so it was NOT carried
+  over verbatim — the first generated instance replaces it.
 
 - [ ] ## Item 9 — ai_history
 Prune to the last 100 rows after insert + unit test — OR, if you find a

@@ -36,3 +36,10 @@ recovery/*.apk
 # Test evidence binary dumps stay, but keep the repo light
 *.hprof
 mintupgrade-*.log
+
+# Remote recovery lineage also pulled these; keep them local for the same reason
+# (owner's data / large binaries). recovery/*.md stays committable.
+recovery/apk/
+recovery/databases/
+recovery/shared_prefs/
+recovery/files_models/

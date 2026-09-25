@@ -12,12 +12,12 @@
 - [x] R0.6 `recovery/RECOVERY_NOTES.md` written
 - [x] R0 gate: PASSED — uninstall/install/connectedTest unblocked after this commit
 
-## R1 — Environment bootstrap
-- [x] R1.1 JDK17 ok (Temurin system), SDK cmdline+platform-tools ok, licenses accepted, ANDROID_HOME=/home/alireza/opt/android-sdk — see RECOVERY_NOTES.md. FIXES PENDING: gradle.properties java.home stale path; platforms;android-34 missing (only 35 installed)
-- [ ] R1.2 Keep Aliyun/Tencent mirrors in settings.gradle.kts; report blocked downloads, do not improvise
+## R1 — Environment bootstrap — DONE 2026-09-25
+- [x] R1.1 JDK17 ok (Temurin system), SDK cmdline+platform-tools ok, licenses accepted, ANDROID_HOME=/home/alireza/opt/android-sdk — see RECOVERY_NOTES.md. FIXED: gradle.properties java.home repointed to /home/alireza/opt/jdk17; installed platforms;android-34 via sdkmanager (network OK)
+- [x] R1.2 Mirrors untouched (Aliyun/Tencent in settings.gradle.kts); Gradle distribution + platform-34 downloads succeeded — no improvisation needed
 
-## R2 — Repo recovery (clone skipped per owner: work from ~/Desktop/HamDars/HamDars)
-- [ ] R2.1 `git log --oneline -40`, record HEAD hash + date (known: 433748b)
+## R2 — Repo recovery (clone skipped per owner: work from ~/Desktop/HamDars/HamDars) — DONE 2026-09-25
+- [x] R2.1 `git log --oneline -40`, HEAD was 433748b (2026-09-1x era, feat study-plan) clean + in sync with origin/master; +2 local recovery commits on top
 
 ## R3 — Verify recovered code
 - [ ] R3.1 Recreate AGENTS.md from standing rules if missing, commit

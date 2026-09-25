@@ -954,3 +954,33 @@ timestamp line. Two bugs were found and fixed while building it, both of which
 had already destroyed a draft: a `sed '$d'` range that ate the last line of a
 section, and a `cat > file` after the heredoc that truncated the file to zero
 bytes. Both are now covered by the idempotence check above.
+
+## Item 9 — `ai_history` retention: decision + lock (2026-09-25)
+
+**Decision: prune (keep the newest 100). Not "keep it unpruned".**
+
+The pruning was in fact already implemented —
+`AiHistoryRepository.record()` calls `dao.pruneHistory(HISTORY_KEEP)` right
+after every insert, and `HISTORY_KEEP = 100`, with the DAO SQL
+`DELETE … WHERE id NOT IN (SELECT id … ORDER BY createdAt DESC LIMIT :keep)`.
+So the choice in this item was already made by the code; what was missing was
+(a) any record of the reasoning and (b) anything that would fail if the prune
+call or its argument were dropped. Both are now fixed:
+
+- Reasoning recorded in `AiHistoryRetentionTest`'s KDoc and here. `ai_history`
+  is a telemetry table holding **sha256 digests, never prompt text**; it is
+  written on every AI call and exported in every backup; and no product code
+  reads more than the recent window (`recentHistory(limit)`). Unbounded growth
+  would cost database and backup size for rows nothing consumes. The privacy
+  argument cuts the same way — an unbounded digest log is a longer-lived
+  fingerprint of the user's study activity.
+- `AiHistoryRetentionTest` **6/6**: every `record()` prunes exactly once with
+  `keep = 100`; the cap is 100; 130 records leave exactly 100 rows; 7 records
+  keep all 7; exactly 100 keeps 100; and prompts are stored as 64-char digests
+  with no raw Persian text anywhere in the table. The fake DAO also asserts
+  the prune never runs before its insert.
+
+Two failures during this work were bugs in the new test, not in the app: a
+prune-ordering check that fired on every insert after the first, and two wrong
+expected values (130 where 100 was meant, 1 where 130 prune calls were meant).
+266/266 JVM green; audit 0.

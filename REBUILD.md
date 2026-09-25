@@ -152,6 +152,13 @@ capability,providerMode,promptDigest(SHA only),success,errorKind?,
 elapsedMs,createdAt)`; `ai_suggestions(id,capability,payloadJson,
 status=PENDING,targetEntity?,targetId?,createdAt,decidedAt?)`.
 
+`ai_history` is **pruned to the newest 100 rows after every insert**
+(`AiHistoryRepository.HISTORY_KEEP` + `AiDao.pruneHistory`, locked by
+`AiHistoryRetentionTest`). Rows hold a SHA-256 digest, never prompt text, and
+nothing reads more than the recent window, so an unbounded log would only grow
+the database and every backup — and keep a longer-lived fingerprint of the
+user's study activity. See TEST_REPORT "Item 9" for the full decision.
+
 Migrations (exact SQL): 1→2 creates `growth_habits`, `chellehs` (+index),
 `daily_bites` (+2 indices + UNIQUE(habitId,date)), all `IF NOT EXISTS`,
 non-destructive. 2→3 `ALTER TABLE settings ADD COLUMN

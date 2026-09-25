@@ -62,10 +62,13 @@ The current content becomes the first generated instance.
   idempotent. Old hand-written content was already stale, so it was NOT carried
   over verbatim — the first generated instance replaces it.
 
-- [ ] ## Item 9 — ai_history
-Prune to the last 100 rows after insert + unit test — OR, if you find a
+- [x] ## Item 9 — ai_history
+[x] Prune to the last 100 rows after insert + unit test — OR, if you find a
 concrete reason to keep it unpruned, document that reason in REBUILD.md.
 Decide and record.
+  → Pruning already existed (HISTORY_KEEP=100 after every insert); added the
+  missing test (AiHistoryRetentionTest 6/6) and recorded the reasoning in
+  REBUILD.md §2.3 + TEST_REPORT.
 
 - [ ] ## Item 10 — REBUILD.md additions
 Dependency table with exact versions (AGP / Kotlin / Compose BOM / Room /

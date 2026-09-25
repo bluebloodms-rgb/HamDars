@@ -1014,3 +1014,42 @@ P0 work; they now point at `STATUS_FOR_REVIEW.md` §2, which is generated from
 the real test results, so the spec can no longer quote a number the code does
 not produce.
 266/266 JVM green; audit 0.
+
+## Item 11 — release build has no debug receivers (2026-09-25, SM-A546E)
+
+The seven test receivers live in `app/src/debug/AndroidManifest.xml`, which
+only merges into debug builds — but "only merges into debug" is a claim, so it
+was checked three independent ways against a real installed release build.
+
+**Static (release APK, before install).** `aapt2 dump xmltree` of
+`app-release.apk` lists exactly three receivers: the app's own
+`BootReceiver` (BOOT_COMPLETED) and `ReminderReceiver` (FIRE_DEADLINE /
+FIRE_CLASS / FIRE_SUMMARY / FIRE_CHELLEH / RESCHEDULE), plus androidx's
+`ProfileInstallReceiver`. None of the debug actions appear. Scanning
+`classes.dex` for the debug classes (`FakeClockReceiver`,
+`PomodoroDebugReceiver`, `BackupDebugReceiver`, `ThemeDebugReceiver`,
+`OnboardingDebugReceiver`, `AiSelfTestReceiver`, `AiSeedReceiver`) returns
+**0 hits each** — the code is not merely unregistered, it is not shipped
+(`app/src/debug/java` is not part of the release source set, and R8 strips the
+`BuildConfig.DEBUG` branches).
+
+**Installed release.** `adb install -r app-release.apk` (release is signed
+with the debug key so it can replace the debug build on the device).
+`dumpsys package com.hamdars.app` → `flags=0x0`, i.e. **no DEBUGGABLE** flag.
+Grepping the receiver resolver table for every debug action
+(`SET_FAKE_NOW`, `AI_SELF_TEST`, `AI_SEED_MODEL`, `DEBUG_RESTORE`,
+`SET_THEME`, `RESET_ONBOARDING`, `SET_POMO_DEBUG`, …) returns **0 matches**,
+and `cmd package query-receivers` resolves **0 receivers** for each of the 12
+actions.
+
+**Broadcasts are genuine no-ops.** Firing all 12 actions (including
+`SET_FAKE_NOW` *with* an extra, i.e. the exact payload that would hijack the
+clock in a debug build) returns `result=0` with nothing receiving them, and
+logcat shows **0** `FATAL|AndroidRuntime` lines. The release build also
+launches and renders correctly (Jalali header, `test-evidence/
+release_build_runs.png`, 0 FATAL under `--pid`).
+
+Device was left as found: the debug APK was reinstalled afterwards
+(`flags=[ DEBUGGABLE … ]`, 19 debug-action references back), the app launches,
+and the database is intact. A `tooling/pretest_backup.sh backup` was taken
+before touching the install (`/tmp/hamdars-pretest/20260925-212826`).

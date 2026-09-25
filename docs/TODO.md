@@ -79,7 +79,12 @@ an "open decisions needing human judgment" section.
   with the P0 fail-closed store rule, new §7b "open decisions" with the five
   real calls. Stale hard-coded test counts now point at the generated §2.
 
-- [ ] ## Item 11 — Release build receiver check
-Install a release build once and verify none of the debug receivers
+- [x] ## Item 11 — Release build receiver check
+[x] Install a release build once and verify none of the debug receivers
 (AI_SELF_TEST / AI_SEED_MODEL / ...) are active in release (dumpsys + the
 broadcast being a no-op).
+  → Verified 3 ways: release APK manifest lists only BootReceiver/
+  ReminderReceiver/ProfileInstallReceiver and 0 debug classes in dex; installed
+  release has no DEBUGGABLE flag and resolves 0 receivers for all 12 debug
+  actions; all 12 broadcasts are no-ops with 0 FATAL. Debug build reinstalled
+  afterwards so the device is as found.

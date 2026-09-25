@@ -195,9 +195,9 @@
 <body>
 <div id="gate">
   <div class="box-card">
-    <h2>کلید دسترسی</h2>
-    <p>کلیدی که گوشی نشان می‌دهد را اینجا وارد کن.<br>فقط همین یک‌بار لازم است.</p>
-    <input id="gateKey" placeholder="— — —" autocomplete="off" spellcheck="false">
+    <h2>گذرواژه</h2>
+    <p>گذرواژه‌ای که در گوشی تنظیم کردی را اینجا وارد کن.</p>
+    <input id="gateKey" type="password" placeholder="گذرواژه" autocomplete="off" spellcheck="false">
     <button class="btn" id="gateGo" style="width:100%">وارد شو</button>
     <div class="err" id="gateErr"></div>
   </div>
@@ -256,7 +256,10 @@ function toast(msg) {
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200);
 }
 /* ================= api ================= */
-function key() { return localStorage.getItem('hamdars-key') || ''; }
+/* Session token (tab-scoped: dies with the tab; server sessions are memory-only). */
+function key() { return sessionStorage.getItem('hamdars-session') || ''; }
+function setKey(v) { sessionStorage.setItem('hamdars-session', v); }
+function clearKey() { sessionStorage.removeItem('hamdars-session'); }
 async function api(method, path, body) {
   let res;
   try {
@@ -266,7 +269,12 @@ async function api(method, path, body) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch { showGate('به گوشی وصل نشدم. مطمئن شو روشن است و نشانی درست است.'); throw new Error('net'); }
-  if (res.status === 401) { showGate('این کلید درست نیست. از روی گوشی دوباره نگاهش کن.'); throw new Error('auth'); }
+  if (res.status === 401) { clearKey(); showGate('دوباره وارد شو.'); throw new Error('auth'); }
+  if (res.status === 429) {
+    let msg = 'تلاش زیاد بود؛ کمی صبر کن.';
+    try { const j = await res.json(); if (j.error) msg = j.error; } catch { /* keep default */ }
+    showGate(msg); throw new Error('locked');
+  }
   if (path === '/api/backup') {
     const blob = await res.blob();
     const a = document.createElement('a');
@@ -315,12 +323,24 @@ function showGate(msg) {
 }
 function hideGate() { document.getElementById('gate').classList.remove('show'); markConn(true); }
 document.getElementById('gateGo').onclick = async () => {
-  const v = document.getElementById('gateKey').value.trim();
-  if (!v) return;
-  localStorage.setItem('hamdars-key', v);
+  const v = document.getElementById('gateKey').value;
+  if (!v.trim()) return;
   document.getElementById('gateErr').textContent = '';
-  try { await GET('/api/status'); hideGate(); boot(); }
-  catch { /* gate message already set */ }
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passphrase: v }),
+    });
+    const j = await res.json();
+    if (!j.ok) {
+      showGate(j.error || 'نشد');
+      return;
+    }
+    setKey(j.data.token);
+    document.getElementById('gateKey').value = '';
+    hideGate(); boot();
+  } catch { showGate('به گوشی وصل نشدم. مطمئن شو روشن است و نشانی درست است.'); }
 };
 /* ================= views ================= */
 const viewEl = () => document.getElementById('view');

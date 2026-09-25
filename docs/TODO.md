@@ -40,17 +40,7 @@ Sequencing: V1+V2 JVM-green + assemble (NO on-device install — old app stays
 usable per version-trap decision); MigrationTest 5->6 WRITTEN in V1, EXECUTED
 on device in V3 with the first v6-capable build + gold import.
 
-- [ ] A-V1 core: VocabEntities+VocabDao / DB v6 + MIGRATION_5_6 (3 CREATEs +
-  5 indexes + settings ALTER, exact phone SQL) + AppModule wiring /
-  Settings.vocabReminderTime=1290 + import normalize / BackupService v6
-  (export+import vocab_*, BACKUP_VERSION=6, v5 compat) /
-  Sm2Scheduler + SrsScheduler iface / VocabPasteParser / VocabService
-  (addCard/addDeck/queue/grade-txn/suspend/bulk) /
-  Tests: Sm2 goldens (1,6,15 / 1,6,20 / lapse / cap365 / floor1.3 / leech8),
-  queue (caps/order/Again/suspended), fake-clock rollover incl. Esfand-30 leap,
-  paste 6 delimiters, backup pure-helper roundtrip + v5 fixture + GOLD (gated),
-  MigrationTest 5->6 written / 6.json schema exported /
-  then: unit green + assembleDebug green + audit 0 + commit
+- [x] A-V1 core: DONE 2026-09-25 (ac56e33) — entities + MIGRATION_5_6 + BackupService v6 + Sm2 + VocabService + 45 tests + MigrationTest written + 6.json; 208/208 green, audit 0
 - [ ] A-V2 management UI: More->Vocabulary deck list + empty CTA, deck page
   (counters/search/add sheet/bulk textarea+preview/card mgmt); RTL screenshots;
   then same gates + commit
@@ -69,27 +59,12 @@ Design FINAL per spec. Reuse FileApiKeyStore path (EncryptedSharedPreferences
 (JVM-testable): auth signal classification (success vs failed vs anonymous) drives
 auto-stop + counters + lockout.
 
-- [ ] B1 Passphrase core (pure): normalize (symmetric trim, keep inner incl.
-  ZWNJ; reject blank/controls/NUL) + codePointCount 4..32 validation +
-  SHA-256(salt+UTF8) + isEqual verify; tests: 4-char Persian valid, 3 rejected,
-  33 rejected, emoji counts as 1
-- [ ] B2 PassphraseStore via ApiKeyStore resilient path (own keys in same
-  EncryptedSharedPreferences file? or sibling file — reuse MasterKey pattern +
-  3-stage mindset); fail-CLOSED sentinel (unreadable store -> start refuses,
-  auth rejects); tests incl. fail-closed simulation
-- [ ] B3 Router auth v2: session tokens (SecureRandom, memory-only, reset per
-  start) + POST /api/login {passphrase} (+lockout 429+Retry-After) +
-  Bearer session gate; 401/429 counters (in-memory, reset on start);
-  SPA 401 handling (clear token, show login); tests: login ok/fail, 5-strikes
-  lockout 60s (injectable clock), attempts-during-lockout don't extend,
-  success resets
-- [ ] B4 Auto-stop 30min (setting default ON): signal classification tests
-  (only authed-request + successful-login reset); expiry stops server+FGS +
-  final notification; FGS remaining-time text (<=1/min refresh)
-- [ ] B5 Screen: passphrase set/change (new salt, sessions invalidated, counter
-  reset), insecure-traffic warning on enable, «تلاش ناموفق: n», auto-stop toggle;
-  on-device: force-stop + adb reboot survival of passphrase + AI key; screenshots
-- [ ] B6 REBUILD.md Threat Model section; then commit
+- [x] B1 Passphrase core (pure): normalize + codePointCount 4..32 + SHA-256(salt+UTF8) + isEqual verify; 12 tests green
+- [x] B2 PassphraseStore via ApiKeyStore resilient path (EncryptedSharedPreferences "hamdars_webremote", own keys; fail-CLOSED sentinel); Hilt binding added
+- [x] B3 Router auth v2: memory-only sessions + POST /api/login + 5-strike 60s lockout (login-only strikes; Bearer 401s never strike) + 429/Retry-After + 401/429 counters; SPA sessionStorage login form + 401-clear/429 handling; 19 router/auth tests green
+- [x] B4 Auto-stop 30min (plain webremote prefs, default ON): watchdog + expiry stop + final notification + FGS remaining-minute text; signal-classification tests
+- [ ] B5 Screen (passphrase set/change/clear, warnings, counters — WRITTEN, needs on-device) + on-device: force-stop + adb reboot survival of passphrase + AI key + screenshots — RIDES ON A-V3 DEVICE SWITCH
+- [x] B6 REBUILD.md Threat Model section (§6.4) + SPA auth docs updated
 ## R5 — After owner confirmation only (SPEC A above supersedes the old V6 lines)
 - [ ] P0 WebRemote passphrase persistance fail-closed fix + AI key force-stop/reboot verify
 - [ ] 5 Battery: row EXISTS; needs status-mapping unit test + before/after screenshots

@@ -2,7 +2,6 @@ package com.hamdars.app.webremote
 
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import java.security.MessageDigest
 
 /**
  * Local web-remote HTTP router (port 51216). Pure Kotlin — no Android
@@ -34,10 +33,11 @@ data class HttpResponse(
     val contentType: String,
     val bytes: ByteArray,
     val fileName: String? = null,
+    val headers: Map<String, String> = emptyMap(),
 )
 
 class Router(
-    private val tokenOf: () -> String?,
+    private val auth: WebAuthSession,
     private val handler: WebHandler,
     private val static: StaticFiles,
     private val gson: Gson = Gson(),
@@ -45,6 +45,7 @@ class Router(
     companion object {
         const val REALM = "hamdars-webremote"
         private val FONT_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]*")
+        const val LOCK_FA = "تلاش‌های ناموفق زیاد بود؛ یک دقیقه صبر کن"
     }
 
     suspend fun route(
@@ -73,12 +74,34 @@ class Router(
 
         if (!path.startsWith("/api/")) return err(404, "چنین نشانی‌ای وجود ندارد")
 
-        // ---- Token gate.
-        val token = tokenOf()
+        // ---- Public login (lockout-gated inside the session; nothing else here).
+        if (path == "/api/login") {
+            if (method != "POST") return err(405, "این روش پشتیبانی نمی‌شود")
+            val passphrase = try {
+                val obj = if (bodyText.isBlank()) null
+                else gson.fromJson(bodyText, Map::class.java) as? Map<*, *>
+                obj?.get("passphrase") as? String ?: ""
+            } catch (e: Exception) {
+                ""
+            }
+            return when (val res = auth.login(passphrase)) {
+                is WebAuthSession.LoginResult.Success -> ok(mapOf("token" to res.token))
+                is WebAuthSession.LoginResult.Failed -> err(401, "گذرواژه درست نیست")
+                is WebAuthSession.LoginResult.Locked ->
+                    err(429, LOCK_FA, mapOf("Retry-After" to res.retryAfterSec.toString()))
+            }
+        }
+
+        // ---- Session gate (SPEC B: Bearer 401s never strike the lockout).
         val given = headers["authorization"]?.removePrefix("Bearer ")?.trim().orEmpty()
-        val authed = token != null &&
-            MessageDigest.isEqual(given.toByteArray(), token.toByteArray())
-        if (!authed) return err(401, "کلید دسترسی درست نیست")
+        if (!auth.checkBearer(given)) {
+            return if (auth.isLocked()) {
+                err(429, LOCK_FA, mapOf("Retry-After" to auth.retryAfterSec().toString()))
+            } else {
+                err(401, "کلید دسترسی درست نیست")
+            }
+        }
+        auth.noteAuthedRequest()
 
         if (method != "GET" && method != "POST" && method != "PATCH" && method != "DELETE") {
             return err(405, "این روش پشتیبانی نمی‌شود")
@@ -116,10 +139,11 @@ class Router(
             gson.toJson(mapOf("ok" to true, "data" to data)).toByteArray(),
         )
 
-    private fun err(status: Int, fa: String): HttpResponse =
+    private fun err(status: Int, fa: String, headers: Map<String, String> = emptyMap()): HttpResponse =
         HttpResponse(
             status, "application/json; charset=utf-8",
             gson.toJson(mapOf("ok" to false, "error" to fa)).toByteArray(),
+            headers = headers,
         )
 
     private fun parseQuery(q: String): Map<String, String> {

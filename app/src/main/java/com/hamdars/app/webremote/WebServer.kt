@@ -134,6 +134,7 @@ class WebServer(
         if (resp.fileName != null) {
             head.append("Content-Disposition: attachment; filename=\"${resp.fileName}\"\r\n")
         }
+        for ((k, v) in resp.headers) head.append("$k: $v\r\n")
         head.append("Connection: close\r\n")
         head.append("Cache-Control: no-store\r\n")
         head.append("\r\n")
@@ -148,6 +149,7 @@ class WebServer(
         401 -> "Unauthorized"
         404 -> "Not Found"
         405 -> "Method Not Allowed"
+        429 -> "Too Many Requests"
         500 -> "Internal Server Error"
         else -> "OK"
     }

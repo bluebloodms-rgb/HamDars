@@ -602,15 +602,16 @@ site-local IPv4 via NetworkInterface, no permission), assets from
   400 `«X» نمی‌تواند خالی باشد`; bad date/time → 400
   `زمان کار/تاریخ نامعتبر است`; wrong method → 405.
 
-### 6.3 Browser SPA (`assets/webremote/index.html`, ~750 lines, no CDN)
+### 6.3 Browser SPA (`app/src/main/assets/webremote/index.html`, no CDN)
 
 Vazirmatn `@font-face` 400/500/700/800 from `fonts/*.woff2`
 (`font-display:swap`). Night-study aesthetic: ink canvas + grain +
 lamp glow, amber accent, sidebar (mobile: top tabs), staggered card
 entrance, live pomodoro ring, sticky `/` command bar. Auth gate asks
-for `کلید دسترسی` once, stores in `localStorage hamdars-key`,
-validates via `/api/status`; 401/network failures reopen it with
-guidance. Views: امروز (hero, today's tasks, تمرکز ring, برنامه,
+for the user passphrase once, `POST /api/login` exchanges it for a
+session token kept in `sessionStorage` (tab-scoped); 401 clears the
+token and reopens the login form, 429 shows the lockout message.
+Views: امروز (hero, today's tasks, تمرکز ring, برنامه,
 classes, `خودکار بچین`), کارها (filter seg, dialog with validation),
 درس‌ها (N+1 session fetch, dialogs, confirms), عادت‌ها, چله (bite
 chips), تمرکز (task link select), کارنامه (bars), پشتیبان (download).
@@ -622,6 +623,30 @@ pomo clock. Labels: تکلیف/گزارش کار/آمادگی آزمون/پرو�
 jalaali-js port formats dates; Persian-digit helper; HTML escaper.
 (`tooling/webremote/playground.html` is the throwaway design-preview
 mock — do not ship.)
+
+### 6.4 Threat model (SPEC B)
+
+- **Cleartext LAN.** HTTP only, no TLS (localhost + home LAN scope).
+  Anyone on the same network can sniff the passphrase and session tokens.
+  Rule: short passphrase + LAN = home trusted network only; the enable
+  screen warns in Persian (unencrypted traffic, shared-network sniffing).
+- **Full-data exfiltration point.** `GET /api/backup` returns the entire
+  database as JSON to any authed session — this is why sessions expire
+  (30-min auto-stop), lock out (5 strikes → 60 s), and die with stop.
+- **Passphrase storage.** SHA-256(per-install salt + UTF-8 passphrase),
+  salt + hash in Keystore-backed EncryptedSharedPreferences
+  (`hamdars_webremote`), same resilient path as the AI API key store.
+  Timing-safe compare. Length in Unicode code points (4..32), one shared
+  normalize (symmetric trim; inner spaces/ZWNJ kept; blank/controls/NUL
+  rejected).
+- **Fail closed.** An unreadable store refuses start and rejects all auth;
+  the server NEVER runs as "no passphrase required". Sessions are
+  memory-only: every start is a full trust reset; passphrase change burns
+  all sessions and zeroes the counters.
+- **Lockout scope.** Global per device, memory-only (not per-IP:
+  single-user app; the attacker cannot restart the server without the
+  phone). Strikes come from `/api/login` failures only — bad Bearer
+  tokens bump the displayed 401 counter but never strike.
 
 ## 7. Verification regime
 

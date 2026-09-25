@@ -42,6 +42,11 @@ object DatabaseModule {
     @Provides fun settingsDao(db: HamdarsDatabase) = db.settingsDao()
     @Provides fun chellehDao(db: HamdarsDatabase) = db.chellehDao()
     @Provides fun aiDao(db: HamdarsDatabase) = db.aiDao()
+    @Provides fun vocabDao(db: HamdarsDatabase) = db.vocabDao()
+    @Provides @Singleton
+    fun providePassphraseStore(
+        store: com.hamdars.app.webremote.EncryptedPassphraseStore,
+    ): com.hamdars.app.webremote.PassphraseStore = store
 }
 
 @Module

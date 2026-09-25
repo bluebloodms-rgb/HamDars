@@ -12,6 +12,13 @@ import com.hamdars.app.MainActivity
 import com.hamdars.app.R
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 /**
  * Foreground wrapper that keeps the web-remote server alive in the
@@ -22,6 +29,10 @@ import javax.inject.Inject
 class WebRemoteService : Service() {
 
     @Inject lateinit var controller: WebRemoteController
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var watcher: Job? = null
+    private var lastMinuteShown: Long = Long.MIN_VALUE
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -34,13 +45,39 @@ class WebRemoteService : Service() {
                 return START_NOT_STICKY
             }
             else -> {
-                startForeground(NOTIF_ID, buildNotification())
+                startForeground(NOTIF_ID, buildNotification(null))
+                watchRemaining()
                 return START_STICKY
             }
         }
     }
 
-    private fun buildNotification(): android.app.Notification {
+    override fun onDestroy() {
+        watcher?.cancel()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    /** Refresh the remaining-time line at most once per displayed minute. */
+    private fun watchRemaining() {
+        watcher?.cancel()
+        lastMinuteShown = Long.MIN_VALUE
+        watcher = scope.launch {
+            controller.status.collect { st ->
+                if (!st.running) return@collect
+                val mins = st.autoStopRemainingMs?.let { (it + 59_999) / 60_000 }
+                if (mins != lastMinuteShown) {
+                    lastMinuteShown = mins ?: Long.MIN_VALUE
+                    runCatching {
+                        val nm = getSystemService(NotificationManager::class.java)
+                        nm?.notify(NOTIF_ID, buildNotification(mins))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun buildNotification(remainingMin: Long?): android.app.Notification {
         val open = PendingIntent.getActivity(
             this, 0,
             Intent(this, MainActivity::class.java),
@@ -54,7 +91,10 @@ class WebRemoteService : Service() {
         return NotificationCompat.Builder(this, HamdarsApp.CHANNEL_WEBREMOTE)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("کار با مرورگر رایانه روشن است")
-            .setContentText("مرورگر: localhost:${WebServer.DEFAULT_PORT}")
+            .setContentText(
+                "مرورگر: localhost:${WebServer.DEFAULT_PORT}" +
+                    (remainingMin?.let { " • خاموشی خودکار تا $it دقیقه" } ?: ""),
+            )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)

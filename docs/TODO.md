@@ -173,6 +173,11 @@ TODO.md matches reality:
 - [x] R4.2 `RECOVERY_REPORT.md` written (survived/missing/verdict); version-trap path recorded; this TODO updated from verdict. STOP after push — no re-implementation without owner specs.
 
 ## SPEC A — Vocabulary/SRS rebuild (lost module; phone DB is ground truth)
+Canonical spec text: **`docs/specs/SPEC_A_vocab.md`** (filed verbatim
+2026-09-26, Step 0 gate 3). Marked "superseded in part by shipped D4 work":
+the local lineage shipped much of V2 and most of V3 in `4ce13e1` (2026-09-21)
+before the spec text was filed. Execution is **GAP-ONLY** — shipped D4 UI
+stands, do not restyle existing vocab screens.
 Ground truth (dumped 2026-09-25 from recovery DB): 3 tables match spec exactly;
 phone `settings` ALSO has `vocabReminderTime INTEGER NOT NULL DEFAULT 1290`
 (=21:30); deck/course/habit links are plain columns (NO FK constraints);
@@ -184,7 +189,13 @@ Sequencing: V1+V2 JVM-green + assemble (NO on-device install — old app stays
 usable per version-trap decision); MigrationTest 5->6 WRITTEN in V1, EXECUTED
 on device in V3 with the first v6-capable build + gold import.
 
-- [x] A-V1 core: DONE 2026-09-25 (ac56e33) — entities + MIGRATION_5_6 + BackupService v6 + Sm2 + VocabService + 45 tests + MigrationTest written + 6.json; 208/208 green, audit 0
+Shipped by D4 (`4ce13e1`) — do NOT rebuild: More->«واژگان» + route `vocab`;
+deck list w/ due+new counts, empty states, create/delete; review session
+(flashcard, rotateY flip, 4 rating buttons w/ interval previews, progress,
+end summary w/ again-count, per-string bidi); Again requeue; end-of-session
+leech rewrite suggestion; Today card «مرور لغت» + multi-deck picker;
+StudyLog(VOCAB) + one-tap habit chip + cards chip.
+- [x] A-V1 core: DONE 2026-09-25 (ac56e23) — entities + MIGRATION_5_6 + BackupService v6 + Sm2 + VocabService + 45 tests + MigrationTest written + 6.json; 208/208 green, audit 0
 - [x] A-V1.5 service-level test port: DONE 2026-09-26 — the superseded lineage's
   10-case `vocab/VocabServiceTest` (recovered from the merge's remote parent
   `ec89960`; `origin/master` has since fast-forwarded past it) ported onto
@@ -200,16 +211,39 @@ on device in V3 with the first v6-capable build + gold import.
   not 1000 because local's `SrsQueue` truncates to the remaining review cap
   — the `5000 + 100` assertion is unchanged. **282/282 green** (272 + 10),
   assembleDebug OK, audit 0, clock grep 0.
-- [ ] A-V2 management UI: More->Vocabulary deck list + empty CTA, deck page
-  (counters/search/add sheet/bulk textarea+preview/card mgmt); RTL screenshots;
-  then same gates + commit
-- [ ] A-V3 session + integrations: review session + Today card + vocab channel
-  reminder (21:30, due>0, nothing-logged-today) + StudyLog/habit chip +
-  FixedBlock button; FIRST on-device switch (uninstall/install/gold import,
-  2 decks return; owner re-enters Keystore keys); SET_FAKE_NOW rollover +
-  dumpsys alarm evidence; MigrationTest 5->6 executed; then commit
-- [ ] A-V4 polish: leech badge+suggestion, deck stats (retention/streak/forecast),
-  CSV export/import, FSRS note in TEST_REPORT, TERMINOLOGY update; then commit
+- [ ] G1 deck page (the whole V2 gap; D4 shipped none — `onOpenDeck` jumps
+  straight to review): counters row (در انتظار امروز / جدید باقی‌مانده /
+  مرورشده امروز), search, card list w/ edit+suspend+delete, single-add sheet
+  (front/back/example), bulk-add sheet (textarea + delimiter auto-detect +
+  table preview + numbered invalid lines + single-transaction insert), deck
+  settings (course link for the weekly report, habit link for the check-in
+  chip). Entry = tap the deck; «شروع مرور» stays a prominent primary action
+  on the page; the list's direct-review shortcut remains ONLY as an explicit
+  secondary action so the owner's daily path stays one tap.
+- [ ] G2 V2 screenshots: deck page light/dark + bulk preview in
+  `test-evidence/vocab/`
+- [ ] G3 `vocab` notification channel + nightly reminder (default 21:30) via
+  ReminderScheduler + `scheduleAll` (boot-safe); fires only if due>0 AND no
+  review log today. Verify: dumpsys alarm + SET_FAKE_NOW rollover, plus
+  suppression when due=0 / already reviewed
+- [ ] G4 Settings «واژگان» group: reminder-time picker +
+  «افزودن مرور روزانه به برنامه» -> 15-min «مرور لغت» FixedBlock (manual,
+  editable; AutoPlanner plans around it). No other settings rows.
+- [ ] V4.1 leech badge on card rows (end-of-session rewrite suggestion
+  already ships; the row badge does not) — `Sm2Scheduler.isLeech` predicate
+  is the single source
+- [ ] V4.2 deck stats on the deck page: 30-day retention, streak, 7-day
+  due forecast
+- [ ] V4.3 CSV export/import per deck, UTF-8 **with BOM** for Excel,
+  round-trip unit test
+- [ ] V4.4 FSRS evaluation note in TEST_REPORT (text only, no implementation)
+- [ ] V4.5 perf gate: 10k seeded cards queue build < 50ms on device; deck-page
+  scroll 60fps in profile mode
+- [ ] G5 golden on-device flow: create deck -> paste 20 words -> full session ->
+  fake-clock tomorrow correct due -> StudyLog in report -> habit chip ->
+  byte-identical backup/restore. Also executes MigrationTest 5->6 + gold
+  import (FIRST on-device switch; owner re-enters Keystore keys).
+  **pretest_backup.sh backup BEFORE any connected test** — it wipes real data.
 
 ## SPEC B — WebRemote hardening + user passphrase (lost feature; bug fix baked in)
 Design FINAL per spec. Reuse FileApiKeyStore path (EncryptedSharedPreferences

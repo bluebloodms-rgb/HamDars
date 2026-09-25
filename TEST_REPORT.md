@@ -874,3 +874,30 @@ Note on method: the "after" state was produced with
 whitelist entry Samsung's "Unrestricted" writes) rather than by driving
 Samsung's alphabetical app list to the HamDars row, which was not reliably
 reachable. The deep-link fix itself was verified through the real UI.
+
+## Item 6 — RemoteAiProvider 3xx (2026-09-25)
+
+Before: any 3xx fell into the `else` branch and surfaced as
+`AiError.Network` → «خطای شبکه», which tells the user nothing they can act on
+(and reads like their Wi-Fi is broken).
+
+- New `AiError.Redirected`; Persian message «این آدرس منتقل می‌شود؛ آدرس نهایی
+  را وارد کن».
+- The status table is now the pure, testable `RemoteAiProvider.mapStatus(code)`
+  (the inline `when` was untestable). 3xx → `Redirected`; 401/403, 404, 429,
+  5xx, other 4xx keep their previous meanings.
+- **No-follow-redirects policy unchanged**: `instanceFollowRedirects = false`
+  stays, because following a redirect would forward the `Authorization` header
+  to a host the user never configured.
+
+`RemoteRedirectTest` 6/6, including a real mock-301 over a loopback
+`ServerSocket` (not a stubbed mapping): the client gets `Redirected`, and a
+per-path hit counter asserts the `Location` target is **never** requested.
+Also covers 404 → `BadEndpoint` and a normal 200 → success end-to-end.
+
+Two mock-harness notes worth keeping: `com.sun.net.httpserver` is not on the
+Android unit-test classpath, and a `BufferedReader` over the socket
+over-reads into the request body, which makes the mock block forever waiting
+for bytes it already holds (the symptom was a client-side read timeout, not an
+obvious mock bug).
+260/260 JVM green; audit 0.

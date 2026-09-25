@@ -43,9 +43,11 @@ Completion = all of:
    → battery_before.png / battery_after.png (exemption applied via adb
    whitelist; deep-link fix verified through the real UI).
 
-- [ ] ## Item 6 — RemoteAiProvider 3xx
-Map 3xx responses to a clear Persian error («این آدرس منتقل می‌شود؛ آدرس نهایی
+- [x] ## Item 6 — RemoteAiProvider 3xx
+[x] Map 3xx responses to a clear Persian error («این آدرس منتقل می‌شود؛ آدرس نهایی
 را وارد کن») + a mock-301 test. Keep the no-follow-redirects policy.
+  → AiError.Redirected + Persian message; pure mapStatus(); 6/6 incl. a real
+  loopback 301 asserting the Location target is never fetched.
 
 - [ ] ## Item 7 — HANDOFF.md
 Remove entirely, or reduce to a one-line pointer to REBUILD.md.

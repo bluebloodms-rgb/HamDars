@@ -69,11 +69,7 @@ class RemoteAiProvider @Inject constructor(
                                 ?: return@withContext AiOutcome.Failure(AiError.MalformedResponse)
                             parseSuccess(text, started)
                         }
-                        401, 403 -> AiOutcome.Failure(AiError.Auth)
-                        404 -> AiOutcome.Failure(AiError.BadEndpoint)
-                        429 -> AiOutcome.Failure(AiError.RateLimited)
-                        in 500..599 -> AiOutcome.Failure(AiError.Server)
-                        else -> AiOutcome.Failure(AiError.Network)
+                        else -> mapStatus(code)
                     }
                 } finally {
                     conn.disconnect()
@@ -150,6 +146,24 @@ class RemoteAiProvider @Inject constructor(
         const val MAX_BODY_BYTES = 1024 * 1024
 
         private val GSON = Gson()
+
+        /**
+         * HTTP status → outcome, for every non-200 response. Pure so the whole
+         * table is unit-testable without a socket.
+         *
+         * 3xx is its own case on purpose (item 6): redirects are never
+         * followed, so a moved endpoint must not be reported as a generic
+         * network error the user cannot act on.
+         */
+        fun mapStatus(code: Int): AiOutcome = when (code) {
+            401, 403 -> AiOutcome.Failure(AiError.Auth)
+            404 -> AiOutcome.Failure(AiError.BadEndpoint)
+            429 -> AiOutcome.Failure(AiError.RateLimited)
+            in 300..399 -> AiOutcome.Failure(AiError.Redirected)
+            in 500..599 -> AiOutcome.Failure(AiError.Server)
+            in 400..499 -> AiOutcome.Failure(AiError.Network)
+            else -> AiOutcome.Failure(AiError.Network)
+        }
 
         /** Accepts both base URL and full /chat/completions path (AI doc §5.1). */
         fun normalizeUrl(baseUrl: String): String {

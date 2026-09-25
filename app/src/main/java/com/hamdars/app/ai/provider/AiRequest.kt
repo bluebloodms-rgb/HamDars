@@ -35,6 +35,15 @@ sealed class AiError {
     object Timeout : AiError()
     object Network : AiError()
     object BadEndpoint : AiError()
+
+    /**
+     * The endpoint answered with a 3xx. Redirects are deliberately NOT
+     * followed (the Authorization header must never reach another host), so
+     * this is a distinct, actionable error: the user typed an address that
+     * moved and must enter the final one.
+     */
+    object Redirected : AiError()
+
     object Auth : AiError()
     object RateLimited : AiError()
     object Server : AiError()

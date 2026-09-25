@@ -185,6 +185,21 @@ usable per version-trap decision); MigrationTest 5->6 WRITTEN in V1, EXECUTED
 on device in V3 with the first v6-capable build + gold import.
 
 - [x] A-V1 core: DONE 2026-09-25 (ac56e33) — entities + MIGRATION_5_6 + BackupService v6 + Sm2 + VocabService + 45 tests + MigrationTest written + 6.json; 208/208 green, audit 0
+- [x] A-V1.5 service-level test port: DONE 2026-09-26 — the superseded lineage's
+  10-case `vocab/VocabServiceTest` (recovered from the merge's remote parent
+  `ec89960`; `origin/master` has since fast-forwarded past it) ported onto
+  local's `service/VocabService` API. New file
+  `app/src/test/java/com/hamdars/app/service/VocabServiceTest.kt` +
+  in-memory fakes for all five injected DAOs (no new dependency — no mocking
+  lib is on the classpath). Covers: addCard validation/defaults, queue
+  ordering+new cap, review cap, atomic grade (card+log in one txn), leech on
+  8th lapse, suspend/unsuspend requeue, bulk single-statement insert +
+  invalid-line reporting, Jalali leap Esfand-30 rollover, deck delete
+  cascade, 10k-card queue perf. Adapted names only, no assertion weakened
+  (two tightened). Fixture note: the perf deck's `dailyReviewLimit` is 10000
+  not 1000 because local's `SrsQueue` truncates to the remaining review cap
+  — the `5000 + 100` assertion is unchanged. **282/282 green** (272 + 10),
+  assembleDebug OK, audit 0, clock grep 0.
 - [ ] A-V2 management UI: More->Vocabulary deck list + empty CTA, deck page
   (counters/search/add sheet/bulk textarea+preview/card mgmt); RTL screenshots;
   then same gates + commit

@@ -1,0 +1,424 @@
+package com.hamdars.app.service
+
+import com.hamdars.app.core.srs.BulkParser
+import com.hamdars.app.core.srs.Rating
+import com.hamdars.app.core.srs.Sm2Scheduler
+import com.hamdars.app.core.srs.SrsState
+import com.hamdars.app.core.time.AppClock
+import com.hamdars.app.core.time.JalaliDate
+import com.hamdars.app.data.db.Chelleh
+import com.hamdars.app.data.db.ChellehDao
+import com.hamdars.app.data.db.DailyBite
+import com.hamdars.app.data.db.FixedBlock
+import com.hamdars.app.data.db.FixedBlockDao
+import com.hamdars.app.data.db.GrowthHabit
+import com.hamdars.app.data.db.Habit
+import com.hamdars.app.data.db.HabitCheck
+import com.hamdars.app.data.db.HabitDao
+import com.hamdars.app.data.db.StudyLog
+import com.hamdars.app.data.db.StudyLogDao
+import com.hamdars.app.data.db.VocabCard
+import com.hamdars.app.data.db.VocabDao
+import com.hamdars.app.data.db.VocabDeck
+import com.hamdars.app.data.db.VocabReviewLog
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+/**
+ * SPEC A `VocabService` over a fake DAO + fixed clock (incl. Jalali leap rollover).
+ *
+ * Ported from the superseded lineage's `vocab/VocabServiceTest` (10 cases), whose
+ * service-level invariants local's unit tests did not reach — see
+ * `INTEGRATION_REPORT.md` §5. Adapted to local's API, which is a superset:
+ * the service lives in `service/`, takes four extra collaborators, and returns
+ * a sealed [VocabService.GradeOutcome]. No assertion was weakened; two were
+ * tightened (blank `back`, capped-grade outcome) and the leech predicate moved
+ * to the scheduler seam local exposes.
+ */
+class VocabServiceTest {
+
+    /**
+     * In-memory [VocabDao]. Mirrors the real SQL semantics (filtering, ordering,
+     * FK cascade) and records multi-row/transactional calls in [txns] so
+     * atomicity can be asserted.
+     */
+    private class FakeVocabDao : VocabDao {
+        val decks = mutableMapOf<Long, VocabDeck>()
+        val cards = mutableMapOf<Long, VocabCard>()
+        val logs = mutableListOf<VocabReviewLog>()
+        var nextId = 1L
+        val txns = mutableListOf<String>()
+
+        override suspend fun insertDeck(deck: VocabDeck): Long {
+            val id = nextId++; decks[id] = deck.copy(id = id); return id
+        }
+
+        override suspend fun updateDeck(deck: VocabDeck) { decks[deck.id] = deck }
+
+        override suspend fun deleteDeck(id: Long) {
+            decks.remove(id)
+            val gone = cards.values.filter { it.deckId == id }.map { it.id }
+            gone.forEach { cards.remove(it) }
+            logs.removeAll { it.cardId in gone } // FK cascade emulation
+        }
+
+        override suspend fun deckById(id: Long): VocabDeck? = decks[id]
+        override fun observeDecks(): Flow<List<VocabDeck>> = MutableStateFlow(decks.values.toList())
+        override suspend fun allDecks(): List<VocabDeck> = decks.values.toList()
+        override suspend fun allDecksForBackup(): List<VocabDeck> = allDecks()
+
+        override fun observeCards(deckId: Long): Flow<List<VocabCard>> =
+            MutableStateFlow(cards.values.filter { it.deckId == deckId })
+
+        override suspend fun cardsInDeck(deckId: Long): List<VocabCard> =
+            cards.values.filter { it.deckId == deckId }.sortedBy { it.id }
+
+        override suspend fun cardById(id: Long): VocabCard? = cards[id]
+
+        override suspend fun dueCards(deckId: Long, today: Long): List<VocabCard> =
+            cards.values.filter { card ->
+                val due = card.dueEpochDay
+                card.deckId == deckId && !card.suspended && due != null && due <= today
+            }.sortedWith(compareBy({ it.dueEpochDay ?: Long.MAX_VALUE }, { it.id }))
+
+        override suspend fun newCards(deckId: Long): List<VocabCard> =
+            cards.values.filter { it.deckId == deckId && !it.suspended && it.dueEpochDay == null }
+                .sortedWith(compareBy({ it.createdAt }, { it.id }))
+
+        override suspend fun insertCard(card: VocabCard): Long {
+            val id = nextId++; cards[id] = card.copy(id = id); return id
+        }
+
+        /** Single multi-row insert, as Room issues it — the bulk atomicity probe. */
+        override suspend fun insertCards(cards: List<VocabCard>): List<Long> {
+            txns.add("bulk:${cards.size}")
+            return cards.map { insertCard(it) }
+        }
+
+        override suspend fun updateCard(card: VocabCard) { cards[card.id] = card }
+
+        /** @Transaction in the real DAO: card state + review log land together. */
+        override suspend fun grade(card: VocabCard, log: VocabReviewLog) {
+            txns.add("review:${card.id}")
+            updateCard(card)
+            insertLog(log)
+        }
+
+        override suspend fun deleteCard(id: Long) { cards.remove(id) }
+
+        override suspend fun insertLog(log: VocabReviewLog): Long {
+            logs.add(log.copy(id = logs.size + 1L)); return logs.size.toLong()
+        }
+
+        override suspend fun logsSince(deckId: Long, dayStartMillis: Long): List<VocabReviewLog> =
+            logs.filter { it.reviewedAt >= dayStartMillis && cards[it.cardId]?.deckId == deckId }
+                .sortedBy { it.id }
+
+        override suspend fun newAnsweredToday(deckId: Long, dayStartMillis: Long): Int =
+            logs.filter {
+                it.reviewedAt >= dayStartMillis &&
+                    cards[it.cardId]?.deckId == deckId &&
+                    it.prevIntervalDays == 0 &&
+                    logs.none { l2 -> l2.cardId == it.cardId && l2.reviewedAt < dayStartMillis }
+            }.map { it.cardId }.distinct().size
+
+        override suspend fun allLogs(): List<VocabReviewLog> = logs.toList()
+        override suspend fun allCards(): List<VocabCard> = cards.values.toList()
+        override suspend fun clearLogs() { logs.clear() }
+        override suspend fun clearCards() { cards.clear() }
+        override suspend fun clearDecks() { decks.clear() }
+    }
+
+    /**
+     * The vocab-only tests never reach the session-end collaborators, so these
+     * are inert stubs — present only because `VocabService` injects them.
+     */
+    private class FakeHabitDao : HabitDao {
+        private val habits = mutableListOf<Habit>()
+        private val checks = mutableListOf<HabitCheck>()
+        override fun observeAll(): Flow<List<Habit>> = MutableStateFlow(habits.toList())
+        override suspend fun all(): List<Habit> = habits.toList()
+        override suspend fun allChecks(): List<HabitCheck> = checks.toList()
+        override suspend fun insert(habit: Habit): Long = 1L
+        override suspend fun update(habit: Habit) = Unit
+        override suspend fun delete(id: Long) = Unit
+        override suspend fun checksForDate(date: String): List<HabitCheck> = checks.filter { it.date == date }
+        override fun observeChecksForDate(date: String): Flow<List<HabitCheck>> =
+            MutableStateFlow(checks.filter { it.date == date })
+
+        override suspend fun checksBetween(fromIso: String, toIso: String): List<HabitCheck> =
+            checks.filter { it.date >= fromIso && it.date <= toIso }
+
+        override fun observeChecksBetween(fromIso: String, toIso: String): Flow<List<HabitCheck>> =
+            MutableStateFlow(checks.filter { it.date >= fromIso && it.date <= toIso })
+
+        override suspend fun check(habitId: Long, date: String): HabitCheck? =
+            checks.firstOrNull { it.habitId == habitId && it.date == date }
+
+        override suspend fun insertCheck(check: HabitCheck): Long {
+            checks.add(check); return checks.size.toLong()
+        }
+
+        override suspend fun deleteCheck(habitId: Long, date: String) {
+            checks.removeAll { it.habitId == habitId && it.date == date }
+        }
+
+        override suspend fun clearHabits() { habits.clear() }
+        override suspend fun clearChecks() { checks.clear() }
+    }
+
+    private class FakeChellehDao : ChellehDao {
+        override fun observeHabits(): Flow<List<GrowthHabit>> = MutableStateFlow(emptyList())
+        override suspend fun allHabits(): List<GrowthHabit> = emptyList()
+        override suspend fun habitById(id: Long): GrowthHabit? = null
+        override suspend fun activeHabits(): List<GrowthHabit> = emptyList()
+        override suspend fun insertHabit(habit: GrowthHabit): Long = 1L
+        override suspend fun updateHabit(habit: GrowthHabit) = Unit
+        override suspend fun setHabitStatus(habitId: Long, status: String) = Unit
+        override suspend fun deleteHabit(id: Long) = Unit
+        override suspend fun activeChelleh(habitId: Long): Chelleh? = null
+        override suspend fun chellehsFor(habitId: Long): List<Chelleh> = emptyList()
+        override suspend fun allChellehs(): List<Chelleh> = emptyList()
+        override suspend fun insertChelleh(chelleh: Chelleh): Long = 1L
+        override suspend fun updateChelleh(chelleh: Chelleh) = Unit
+        override suspend fun biteForDate(habitId: Long, date: String): DailyBite? = null
+        override fun observeBiteForDate(habitId: Long, date: String): Flow<DailyBite?> =
+            MutableStateFlow(null)
+
+        override suspend fun bitesForChelleh(chellehId: Long): List<DailyBite> = emptyList()
+        override suspend fun bitesForHabit(habitId: Long): List<DailyBite> = emptyList()
+        override suspend fun bitesBetween(fromIso: String, toIso: String): List<DailyBite> = emptyList()
+        override suspend fun allBites(): List<DailyBite> = emptyList()
+        override suspend fun insertBite(bite: DailyBite): Long = 1L
+        override suspend fun updateBite(bite: DailyBite) = Unit
+        override suspend fun deleteBite(habitId: Long, date: String) = Unit
+        override suspend fun clearBites() = Unit
+        override suspend fun clearChellehs() = Unit
+        override suspend fun clearGrowthHabits() = Unit
+        override fun observeGrowthWithProgress(): Flow<List<ChellehDao.GrowthWithProgress>> =
+            MutableStateFlow(emptyList())
+    }
+
+    private class FakeStudyLogDao : StudyLogDao {
+        val logs = mutableListOf<StudyLog>()
+        override suspend fun between(fromIso: String, toIso: String): List<StudyLog> =
+            logs.filter { it.date >= fromIso && it.date <= toIso }
+
+        override fun observeBetween(fromIso: String, toIso: String): Flow<List<StudyLog>> =
+            MutableStateFlow(logs.filter { it.date >= fromIso && it.date <= toIso })
+
+        override suspend fun insert(log: StudyLog): Long {
+            logs.add(log); return logs.size.toLong()
+        }
+
+        override suspend fun all(): List<StudyLog> = logs.toList()
+        override suspend fun clearAll() { logs.clear() }
+    }
+
+    private class FakeFixedBlockDao : FixedBlockDao {
+        val blocks = mutableListOf<FixedBlock>()
+        override fun observeAll(): Flow<List<FixedBlock>> = MutableStateFlow(blocks.toList())
+        override suspend fun all(): List<FixedBlock> = blocks.toList()
+        override suspend fun insert(block: FixedBlock): Long {
+            blocks.add(block); return blocks.size.toLong()
+        }
+
+        override suspend fun update(block: FixedBlock) = Unit
+        override suspend fun delete(id: Long) = Unit
+        override suspend fun clearAll() { blocks.clear() }
+    }
+
+    private fun service(dao: FakeVocabDao, date: LocalDate): VocabService = VocabService(
+        dao = dao,
+        habitDao = FakeHabitDao(),
+        chellehDao = FakeChellehDao(),
+        studyLogDao = FakeStudyLogDao(),
+        fixedBlockDao = FakeFixedBlockDao(),
+        clock = clockAt(date),
+    )
+
+    private fun clockAt(date: LocalDate) = object : AppClock {
+        override fun now(): LocalDateTime = date.atTime(10, 0)
+        override fun today(): LocalDate = date
+    }
+
+    private val day = LocalDate.of(2026, 9, 25)
+    private val todayEpoch = day.toEpochDay()
+
+    @Test fun `addCard validates and defaults`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val deck = svc.createDeck("انگلیسی")
+        val id = svc.addCard(deck, "apple", "سیب", null)
+        val card = dao.cardById(id)!!
+        assertNull(card.dueEpochDay)
+        assertEquals(2.5, card.ease, 1e-9)
+        assertFalse(card.suspended)
+        try {
+            svc.addCard(deck, "  ", "x", null); fail("blank front must throw")
+        } catch (e: IllegalArgumentException) { }
+        try {
+            svc.addCard(deck, "x", "  ", null); fail("blank back must throw")
+        } catch (e: IllegalArgumentException) { }
+        try {
+            svc.addCard(999L, "a", "b", null); fail("missing deck must throw")
+        } catch (e: IllegalArgumentException) { }
+    }
+
+    @Test fun `queue caps new cards and orders due oldest first`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val deck = svc.createDeck("انگلیسی", dailyNewLimit = 2, dailyReviewLimit = 200)
+        // due cards out of order + one future + one suspended + three new
+        val d1 = svc.addCard(deck, "old", "قدیمی", null)
+        val d2 = svc.addCard(deck, "older", "قدیمی‌تر", null)
+        val future = svc.addCard(deck, "future", "آینده", null)
+        val susp = svc.addCard(deck, "susp", "معلق", null)
+        val n1 = svc.addCard(deck, "n1", "۱", null)
+        val n2 = svc.addCard(deck, "n2", "۲", null)
+        val n3 = svc.addCard(deck, "n3", "۳", null)
+        dao.updateCard(dao.cardById(d1)!!.copy(dueEpochDay = todayEpoch))
+        dao.updateCard(dao.cardById(d2)!!.copy(dueEpochDay = todayEpoch - 5))
+        dao.updateCard(dao.cardById(future)!!.copy(dueEpochDay = todayEpoch + 1))
+        dao.updateCard(dao.cardById(susp)!!.copy(dueEpochDay = todayEpoch, suspended = true))
+        val q = svc.queueFor(deck)
+        assertEquals(listOf(d2, d1, n1, n2), q.map { it.id }) // oldest due first, new capped at 2
+    }
+
+    @Test fun `review cap empties queue`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val deck = svc.createDeck("انگلیسی", dailyNewLimit = 10, dailyReviewLimit = 1)
+        val id = svc.addCard(deck, "a", "الف", null)
+        dao.updateCard(dao.cardById(id)!!.copy(dueEpochDay = todayEpoch))
+        assertEquals(1, svc.queueFor(deck).size)
+        assertTrue(svc.grade(id, Rating.GOOD) is VocabService.GradeOutcome.Graded)
+        assertTrue(svc.queueFor(deck).isEmpty())
+    }
+
+    @Test fun `grade writes card and log atomically`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val deck = svc.createDeck("انگلیسی")
+        val id = svc.addCard(deck, "apple", "سیب", null)
+        val res = svc.grade(id, Rating.GOOD) as VocabService.GradeOutcome.Graded
+        assertEquals(todayEpoch + 1, res.card.dueEpochDay)
+        assertEquals(1, res.card.reps)
+        assertFalse(res.leech)
+        assertEquals(listOf("review:$id"), dao.txns)
+        val log = dao.logs.single()
+        assertEquals(Rating.GOOD.q, log.rating)
+        assertEquals(0, log.prevIntervalDays)
+        assertEquals(1, log.newIntervalDays)
+    }
+
+    @Test fun `again requeues today and leech flags on 8th lapse`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val deck = svc.createDeck("انگلیسی")
+        val id = svc.addCard(deck, "hard", "سخت", null)
+        repeat(7) { svc.grade(id, Rating.AGAIN) }
+        val res = svc.grade(id, Rating.AGAIN) as VocabService.GradeOutcome.Graded // 8th lapse
+        assertEquals(8, res.card.lapses)
+        assertEquals(todayEpoch, res.card.dueEpochDay) // re-queued today
+        assertTrue(res.leech)
+        assertTrue(
+            Sm2Scheduler.isLeech(
+                SrsState(
+                    ease = res.card.ease, intervalDays = res.card.intervalDays,
+                    reps = res.card.reps, lapses = res.card.lapses,
+                ),
+            ),
+        )
+        // still in queue (due today)
+        assertEquals(listOf(id), svc.queueFor(deck).map { it.id })
+    }
+
+    @Test fun `suspend excludes, unsuspend requeues today`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val deck = svc.createDeck("انگلیسی")
+        val id = svc.addCard(deck, "a", "الف", null)
+        dao.updateCard(dao.cardById(id)!!.copy(dueEpochDay = todayEpoch))
+        svc.setSuspended(id, true)
+        assertTrue(svc.queueFor(deck).isEmpty())
+        svc.setSuspended(id, false)
+        assertEquals(listOf(id), svc.queueFor(deck).map { it.id })
+    }
+
+    @Test fun `bulk add inserts valid and reports lines`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val deck = svc.createDeck("انگلیسی")
+        val text = "a\tالف\nbad line\nb = ب"
+        val parsed = BulkParser.parse(text)
+        val insertedIds = svc.addCards(deck, parsed.valid)
+        assertEquals(2, insertedIds.size)
+        assertEquals(listOf(2), parsed.invalid.keys.toList())
+        assertEquals(listOf("bulk:2"), dao.txns)
+    }
+
+    @Test fun `fake-clock rollover across Jalali leap Esfand 30`() = runTest {
+        // 1403 is a Jalali leap year: Esfand has 30 days.
+        // Nowruz 1404 = 2025-03-21, so Esfand 29 = 03-19, Esfand 30 = 03-20.
+        val esfand29 = LocalDate.of(2025, 3, 19)
+        val esfand30 = LocalDate.of(2025, 3, 20)
+        assertEquals(JalaliDate.Jalali(1403, 12, 29), JalaliDate.fromGregorian(esfand29))
+        assertEquals(JalaliDate.Jalali(1403, 12, 30), JalaliDate.fromGregorian(esfand30))
+        val dao = FakeVocabDao()
+        val svc = service(dao, esfand29)
+        val deck = svc.createDeck("انگلیسی")
+        val id = svc.addCard(deck, "a", "الف", null)
+        dao.updateCard(dao.cardById(id)!!.copy(dueEpochDay = esfand29.toEpochDay()))
+        assertEquals(1, svc.queueFor(deck).size)
+        svc.grade(id, Rating.GOOD) // rep1 -> interval 1 -> due Esfand 30
+        val svcNext = service(dao, esfand30)
+        assertEquals(esfand30.toEpochDay(), dao.cardById(id)!!.dueEpochDay)
+        assertEquals(listOf(id), svcNext.queueFor(deck).map { it.id })
+    }
+
+    @Test fun `deck delete cascades cards and logs`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        val deck = svc.createDeck("انگلیسی")
+        val id = svc.addCard(deck, "a", "الف", null)
+        svc.grade(id, Rating.GOOD)
+        svc.deleteDeck(deck)
+        assertNull(dao.deckById(deck))
+        assertNull(dao.cardById(id))
+        assertTrue(dao.logs.isEmpty())
+    }
+
+    @Test fun `perf 10k cards queue builds fast`() = runTest {
+        val dao = FakeVocabDao()
+        val svc = service(dao, day)
+        // dailyReviewLimit is raised above the 5100 expected cards because local's
+        // SrsQueue truncates the queue to the remaining review cap (see its KDoc
+        // and SrsQueueTest); the original 1000 would clip it to 1000. The
+        // assertion below is the superseded lineage's, unchanged.
+        val deck = svc.createDeck("big", dailyNewLimit = 100, dailyReviewLimit = 10_000)
+        val now = day.atTime(10, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val batch = (1..10000).map {
+            VocabCard(
+                deckId = deck, front = "f$it", back = "b$it",
+                dueEpochDay = if (it % 2 == 0) todayEpoch - (it % 30) else null, createdAt = now,
+            )
+        }
+        dao.insertCards(batch)
+        val t0 = System.nanoTime()
+        val q = svc.queueFor(deck)
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        assertEquals(5000 + 100, q.size) // all due + capped new
+        assertTrue("queue build took ${ms}ms", ms < 5000)
+    }
+}

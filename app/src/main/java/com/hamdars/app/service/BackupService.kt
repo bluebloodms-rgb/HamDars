@@ -1,12 +1,16 @@
 package com.hamdars.app.service
 
 import androidx.room.withTransaction
+import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.hamdars.app.core.time.AppClock
 import com.hamdars.app.data.db.HamdarsDatabase
 import com.hamdars.app.data.db.Settings
+import com.hamdars.app.vocab.VocabCard
+import com.hamdars.app.vocab.VocabDeck
+import com.hamdars.app.vocab.VocabReviewLog
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -25,6 +29,8 @@ data class BackupSummary(
     val chellehs: Int,
     val dailyBites: Int,
     val aiSuggestions: Int = 0,
+    val vocabDecks: Int = 0,
+    val vocabCards: Int = 0,
 )
 
 /**
@@ -40,7 +46,7 @@ class BackupService @Inject constructor(
     private val scheduler: ReminderScheduler,
 ) {
     companion object {
-        const val BACKUP_VERSION = 5
+        const val BACKUP_VERSION = 6
         const val LEGACY_VERSION = 1
     }
 
@@ -68,6 +74,9 @@ class BackupService @Inject constructor(
         root.add("ai_local_model", gson.toJsonTree(db.aiDao().localModel() ?: com.hamdars.app.ai.data.AiLocalModel()))
         root.add("ai_history", gson.toJsonTree(db.aiDao().recentHistory(100)))
         root.add("ai_suggestions", gson.toJsonTree(db.aiDao().allSuggestions()))
+        root.add("vocab_decks", gson.toJsonTree(db.vocabDao().allDecks()))
+        root.add("vocab_cards", gson.toJsonTree(db.vocabDao().allCards()))
+        root.add("vocab_review_logs", gson.toJsonTree(db.vocabDao().allLogs()))
         return gson.toJson(root)
     }
 
@@ -91,6 +100,8 @@ class BackupService @Inject constructor(
             chellehs = count("chellehs"),
             dailyBites = count("daily_bites"),
             aiSuggestions = count("ai_suggestions"),
+            vocabDecks = count("vocab_decks"),
+            vocabCards = count("vocab_cards"),
         )
     }
 
@@ -137,6 +148,8 @@ class BackupService @Inject constructor(
         }
         val aiHistory = parseList<com.hamdars.app.ai.data.AiHistoryRow>(root, "ai_history")
         val aiSuggestions = parseList<com.hamdars.app.ai.data.AiSuggestionRow>(root, "ai_suggestions")
+        // Vocab tables (v6): v5 backups have no vocab section — left empty.
+        val (vocabDecks, vocabCards, vocabLogs) = parseVocabSection(root, gson)
         val settings: Settings? = try {
             root.get("settings")?.takeIf { !it.isJsonNull }?.let {
                 gson.fromJson(it, Settings::class.java)
@@ -162,6 +175,19 @@ class BackupService @Inject constructor(
         bites.forEach {
             if (it.habitId !in growthIds || it.chellehId !in chellehIds) {
                 throw IllegalArgumentException("لقمه بدون عادت یا چله معتبر در فایل وجود دارد")
+            }
+        }
+        // FK sanity (v6): every card → deck, every log → card.
+        val deckIds = vocabDecks.map { it.id }.toSet()
+        vocabCards.forEach {
+            if (it.deckId !in deckIds) {
+                throw IllegalArgumentException("کارت بدون دسته معتبر در فایل وجود دارد")
+            }
+        }
+        val cardIds = vocabCards.map { it.id }.toSet()
+        vocabLogs.forEach {
+            if (it.cardId !in cardIds) {
+                throw IllegalArgumentException("لاگ مرور بدون کارت معتبر در فایل وجود دارد")
             }
         }
         db.withTransaction {
@@ -195,7 +221,8 @@ class BackupService @Inject constructor(
             chellehs.forEach { db.chellehDao().insertChelleh(it) }
             bites.forEach { db.chellehDao().insertBite(it) }
             db.settingsDao().clear()
-            db.settingsDao().insert(settings ?: Settings())
+            // v5 backups lack vocabReminderTime (Gson leaves 0): normalize.
+            db.settingsDao().insert(normalizeSettingsImport(settings))
             // AI tables: restored from v4 backups, reset to defaults for v1–v3.
             db.aiDao().clearSuggestions()
             db.aiDao().clearHistory()
@@ -204,6 +231,12 @@ class BackupService @Inject constructor(
             db.aiDao().upsertLocalModel(aiLocal ?: com.hamdars.app.ai.data.AiLocalModel())
             aiHistory.forEach { db.aiDao().insertHistory(it) }
             aiSuggestions.forEach { db.aiDao().insertSuggestion(it) }
+            db.vocabDao().clearLogs()
+            db.vocabDao().clearCards()
+            db.vocabDao().clearDecks()
+            vocabDecks.forEach { db.vocabDao().insertDeck(it) }
+            vocabCards.forEach { db.vocabDao().insertCard(it) }
+            vocabLogs.forEach { db.vocabDao().insertLog(it) }
         }
         // Rebuild all alarms to match the restored data (§7).
         scheduler.scheduleAll()
@@ -233,3 +266,42 @@ class BackupService @Inject constructor(
         }
     }
 }
+
+/**
+ * Vocab section parse (SPEC A v6), extracted pure for JVM tests: full
+ * BackupService needs Room (withTransaction), so the GOLD/v5/roundtrip
+ * contract is locked here without a database.
+ * Missing keys (v5 backups) yield empty lists; corrupt sections throw the
+ * same per-key Persian errors as [BackupService.importJson].
+ */
+internal data class VocabBackup(
+    val decks: List<VocabDeck>,
+    val cards: List<VocabCard>,
+    val logs: List<VocabReviewLog>,
+)
+
+internal fun parseVocabSection(root: JsonObject, gson: Gson): VocabBackup {
+    fun <T> list(key: String, clazz: Class<T>): List<T> {
+        return try {
+            val arr = root.get(key)?.takeIf { !it.isJsonNull }?.asJsonArray
+                ?: return emptyList()
+            arr.map { gson.fromJson(it, clazz) }
+        } catch (e: Exception) {
+            throw IllegalArgumentException("بخش «$key» در فایل خراب است")
+        }
+    }
+    return VocabBackup(
+        decks = list("vocab_decks", VocabDeck::class.java),
+        cards = list("vocab_cards", VocabCard::class.java),
+        logs = list("vocab_review_logs", VocabReviewLog::class.java),
+    )
+}
+
+/**
+ * v5 backups lack vocabReminderTime and Gson/Unsafe leaves it 0 (same trap as
+ * the v4 study-plan attributes): normalize to the 21:30 default.
+ */
+internal fun normalizeSettingsImport(settings: Settings?): Settings =
+    (settings ?: Settings()).let {
+        it.copy(vocabReminderTime = it.vocabReminderTime.takeIf { v -> v > 0 } ?: (21 * 60 + 30))
+    }

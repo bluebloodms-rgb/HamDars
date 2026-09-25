@@ -73,8 +73,7 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
-val MIGRATION_4_5 = object : Migration(4, 5) {
-    override fun migrate(db: SupportSQLiteDatabase) {
+val MIGRATION_4_5 = object : Migration(4, 5) {    override fun migrate(db: SupportSQLiteDatabase) {
         // Study-plan attributes on courses: importance/difficulty 1..5 (default 3),
         // volume in pages (0 = unknown). Plain columns with DEFAULTs so Room's
         // TableInfo validation passes (see the v3→v4 lesson above).
@@ -151,6 +150,66 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         db.execSQL(
             "CREATE UNIQUE INDEX IF NOT EXISTS `index_daily_bites_habitId_date` " +
                 "ON `daily_bites` (`habitId`, `date`)"
+        )
+    }
+}
+
+/**
+ * Schema v5 → v6: vocabulary/SRS module (SPEC A).
+ * SQL mirrors the shipped v6 phone DB exactly (ground truth dumped from
+ * recovery/databases/hamdars.db 2026-09-25): plain columns, NO CHECK/DEFAULT
+ * in the CREATEs (Room TableInfo ignores model defaults — the crash-loop
+ * lesson), IF NOT EXISTS per repo convention, plus the settings
+ * vocabReminderTime column (default 21:30 = 1290) the lost build also added.
+ */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `vocab_decks` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`name` TEXT NOT NULL, " +
+                "`courseId` INTEGER, " +
+                "`habitId` INTEGER, " +
+                "`dailyNewLimit` INTEGER NOT NULL, " +
+                "`dailyReviewLimit` INTEGER NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `vocab_cards` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`deckId` INTEGER NOT NULL, " +
+                "`front` TEXT NOT NULL, " +
+                "`back` TEXT NOT NULL, " +
+                "`example` TEXT, " +
+                "`ease` REAL NOT NULL, " +
+                "`intervalDays` INTEGER NOT NULL, " +
+                "`reps` INTEGER NOT NULL, " +
+                "`lapses` INTEGER NOT NULL, " +
+                "`dueEpochDay` INTEGER, " +
+                "`lastReviewedAt` INTEGER, " +
+                "`suspended` INTEGER NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`deckId`) REFERENCES `vocab_decks`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocab_cards_deckId` ON `vocab_cards` (`deckId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocab_cards_dueEpochDay` ON `vocab_cards` (`dueEpochDay`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocab_cards_suspended` ON `vocab_cards` (`suspended`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `vocab_review_logs` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`cardId` INTEGER NOT NULL, " +
+                "`rating` INTEGER NOT NULL, " +
+                "`reviewedAt` INTEGER NOT NULL, " +
+                "`prevIntervalDays` INTEGER NOT NULL, " +
+                "`newIntervalDays` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`cardId`) REFERENCES `vocab_cards`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocab_review_logs_cardId` ON `vocab_review_logs` (`cardId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocab_review_logs_reviewedAt` ON `vocab_review_logs` (`reviewedAt`)")
+        db.execSQL(
+            "ALTER TABLE `settings` ADD COLUMN `vocabReminderTime` INTEGER NOT NULL DEFAULT 1290"
         )
     }
 }

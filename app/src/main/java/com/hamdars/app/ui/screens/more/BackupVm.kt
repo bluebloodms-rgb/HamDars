@@ -126,5 +126,6 @@ class BackupVm @Inject constructor(
 fun BackupSummary.describeFa(): String {
     fun n(x: Int) = PersianDigits.num(x)
     return "${n(courses)} درس، ${n(sessions)} کلاس، ${n(tasks)} تسک، " +
-        "${n(fixedBlocks)} بلوک ثابت، ${n(habits)} عادت، ${n(planChunks)} قطعه برنامه، ${n(studyLogs)} گزارش مطالعه"
+        "${n(fixedBlocks)} بلوک ثابت، ${n(habits)} عادت، ${n(planChunks)} قطعه برنامه، ${n(studyLogs)} گزارش مطالعه" +
+        (if (vocabDecks > 0 || vocabCards > 0) "، ${n(vocabDecks)} دسته واژگان، ${n(vocabCards)} کارت" else "")
 }

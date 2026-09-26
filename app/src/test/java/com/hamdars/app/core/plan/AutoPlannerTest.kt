@@ -70,7 +70,11 @@ class AutoPlannerTest {
             listOf(t, t2), now, dayStart, dayEnd,
         )
         assertTrue(out.isNotEmpty())
-        assertEquals(480, out[0].startMinute) // right after busy
+        // `now` is 08:00 on the very day being planned, so today's floor is
+        // now+guard (08:05), not dayStart — the chunk sits right after the busy
+        // block AND after the guard, which is what the fix is for.
+        assertEquals(AutoPlanner.minuteOfDay(now) + AutoPlanner.PAST_GUARD_MINUTES, out[0].startMinute)
+        assertTrue(out[0].startMinute >= busy[0].endMinute) // still never overlaps
     }
 
     @Test fun plan_marksAtRiskPastDue() {
@@ -110,7 +114,11 @@ class AutoPlannerTest {
             listOf(t), now, dayStart, dayEnd,
         )
         assertTrue(out.isNotEmpty())
-        assertEquals(470, out[0].startMinute)
+        // Kept 07:00-07:50 frees 07:50, but `now` is 08:00 on this same day, so
+        // today's floor is 08:05 — the kept chunk is respected *and* nothing new
+        // is placed in the 50 minutes that have already gone by.
+        assertEquals(AutoPlanner.minuteOfDay(now) + AutoPlanner.PAST_GUARD_MINUTES, out[0].startMinute)
+        assertTrue(out[0].startMinute >= kept[0].endMinute) // never on the kept chunk
     }
 
     @Test fun plan_skipsDayWithNoFreeGap() {

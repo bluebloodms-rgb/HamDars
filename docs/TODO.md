@@ -342,3 +342,20 @@ auto-stop + counters + lockout.
 - [ ] 11 Release build: debug receivers inert (dumpsys + broadcast no-op)
 - [ ] Progress in plain text; screenshots to test-evidence/
 ```
+
+## 2026-09-26 priority interrupt
+
+- [x] **Item 0 — mandatory pre-work backup.** In-app export + direct DB pull into
+  gitignored `recovery/`; host-verified non-trivial (24 rows: 6 courses,
+  9 sessions, 2 tasks, 4 plan_chunks, 2 decks, 1 card, backup v6). Counts in
+  TEST_REPORT. **A matching backup is due again at the end of this session.**
+- [x] **Item 1 — BUG: AutoPlanner scheduled into the past.** Owner-reported and
+  reproduced in live data (AUTO chunks at 07:00/07:45/08:35). Today's lower
+  bound is now `max(dayStart, now + 5 min)`; later days unchanged; pinned
+  MANUAL chunks still never moved. `AutoPlannerNowBoundTest` 14/14, two stale
+  expectations corrected, 317/317 green. Verified on device at fake-now 15:00:
+  earliest new chunk 16:30, manual 17:00 preserved. Audit of every other
+  "today vs dayStart" site: only the planner was affected; `ReminderScheduler`
+  already guarded all six triggers.
+- [ ] **Item 2 — local AI model (Qwen2.5-1.5B-Instruct Q8_0).**
+- [ ] **Item 3 — vocab gap work (V2–V4).**

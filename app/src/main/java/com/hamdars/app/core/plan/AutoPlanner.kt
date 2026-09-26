@@ -17,6 +17,17 @@ object AutoPlanner {
     const val MAX_BOOK_RATIO = 0.8
     const val MAX_CONSECUTIVE_SAME_TASK = 2
 
+    /**
+     * Minutes added to "now" when planning today, so a chunk never starts at
+     * the instant of planning (no time to actually begin) and never lands in
+     * the past. 5 minutes: long enough to be useful, short enough that a
+     * 23:50 plan is not thrown away entirely.
+     */
+    const val PAST_GUARD_MINUTES = 5
+
+    /** Minute-of-day for a local time, 0..1439. */
+    fun minuteOfDay(t: LocalDateTime): Int = t.hour * 60 + t.minute
+
     /** Task data the planner needs (decoupled from the Room entity for testability). */
     data class TaskInput(
         val id: Long,
@@ -152,12 +163,24 @@ object AutoPlanner {
         }.toMutableMap()
 
         val out = mutableListOf<Placement>()
+        val todayIso = now.toLocalDate().toString()
         for ((dateIso, day) in days.entries.sortedBy { it.key }) {
             val date = LocalDate.parse(dateIso)
             val busy = day.busy.toMutableList()
             // Kept chunks count as busy so we never overlap them.
             day.kept.forEach { busy += Busy(it.startMinute, it.endMinute) }
-            val gaps = freeGaps(busy, dayStart, dayEnd)
+            // Today never starts at dayStart: the part of the day already spent
+            // is gone. Placement begins at max(dayStart, now + guard) so a plan
+            // made at 15:00 can never drop a chunk at 07:00. Future days keep
+            // the normal dayStart, and `kept` (pinned/manual) chunks are never
+            // moved or deleted by this bound — only new AUTO placement is.
+            val earliest = if (dateIso == todayIso) {
+                maxOf(dayStart, minuteOfDay(now) + PAST_GUARD_MINUTES)
+            } else {
+                dayStart
+            }
+            if (earliest >= dayEnd) continue // today is effectively over
+            val gaps = freeGaps(busy, earliest, dayEnd)
                 .map { it.first to it.last }.toMutableList()
             val freeTotal = gaps.sumOf { it.second - it.first }
             if (freeTotal <= 0) continue // no free gap on this day (§5 edge case)

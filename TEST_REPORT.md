@@ -1398,3 +1398,67 @@ Worth recording: the device has grown well past the restored gold state
 one at **420 minutes (07:00) on 2026-09-26** — i.e. the Item 1
 past-placement defect is visible in the owner's live data, not just in a
 report.
+
+## Item 1 — BUG: AutoPlanner placed chunks in the past (fixed 2026-09-26)
+
+**Reported by the owner, reproduced in their own data.** At 15:00 they created
+a task and pressed «برنامه امروز رو بچین», and a chunk was placed at 07:00 the
+same day. Item 0's backup proved it was not a one-off: the live database
+carried AUTO chunks at **420 (07:00), 465 (07:45) and 515 (08:35) on
+2026-09-26** — all already past.
+
+**Cause.** `AutoPlanner.plan()` computed the free gaps with
+`freeGaps(busy, dayStart, dayEnd)` for *every* day, today included, so today's
+window always began at `dayStart` (07:00) no matter how much of it had gone.
+
+**Fix** (`core/plan/AutoPlanner.kt`): today's lower bound is now
+`max(dayStart, minuteOfDay(now) + PAST_GUARD_MINUTES)`, with
+`PAST_GUARD_MINUTES = 5`; a day whose bound reaches `dayEnd` is skipped
+outright. Later days still start at `dayStart`. The bound applies **only to new
+AUTO placement** — `kept` (pinned/manual) chunks are still treated as busy and
+are never moved or deleted, and the upper bound, 30-minute gap minimum, 80%
+booking cap and max-2-consecutive rule are all untouched.
+
+**Audit for the same class of bug.** Checked every other place that relates
+"today" to a day boundary rather than to now:
+- `ReminderScheduler` — **correct**: all six trigger computations guard with
+  `isAfter(now)` and roll to the next day (lines 143, 192, 214, 239, 253, 264).
+- `PlanService` — passes `now` through to the planner and does no
+  day-boundary arithmetic of its own; the bug lived entirely in the planner.
+- Today/timetable **display** — unchanged and correct: showing a past block
+  that really exists is right; only *placing* new work in the past is wrong.
+- `SettingsScreen`'s `dayEnd <= dayStart` validation is a settings sanity
+  check, unrelated to now.
+No further changes needed.
+
+**Tests.** New `AutoPlannerNowBoundTest` **14/14** with a fake clock, covering
+every case the fix required: (a) now=15:00 → nothing before 15:05, asserted
+across eight different hours and minute-precision; (b) now=06:30 → earliest
+chunk at dayStart 07:00, and now=07:00 exactly → dayStart+guard; (c) near
+dayEnd → at-risk marking with no past placement, and 23:40 → nothing placed at
+all; (d) future days still start at dayStart, both when today is also planned
+and when the plan is today-only; (e) a pinned MANUAL chunk in the past is left
+alone — nothing new overlaps it and nothing new precedes now. Plus the
+untouched rules (80% cap, no overlap with classes, overbooked day).
+
+Two pre-existing tests asserted the *buggy* start minutes for a plan made at
+08:00 on the very day being planned (480 and 470, i.e. before now); they now
+expect `minuteOfDay(now) + PAST_GUARD_MINUTES` and additionally assert the
+property they were named for (no overlap with busy / with kept). **317/317 JVM
+green**, audit 0.
+
+**On-device, the real scenario.** Fake clock to `2026-09-26T15:00`
+(`am broadcast -n com.hamdars.app/.debug.FakeClockReceiver`, the component-
+targeted form Android 16 requires), then «برنامه امروز رو بچین» on the Today
+screen:
+
+| | before | after |
+|---|---|---|
+| AUTO chunks today | 07:00, 07:45, 08:35 | **16:30**, 17:50, 18:05, 18:55 |
+| MANUAL chunk (id 9) | 17:00 | **17:00 — same id, untouched** |
+| UI | — | «برنامه امروز چیده شد · ۴ بلاک» |
+
+The first new chunk is 16:30 because the 15:00–16:30 theory class occupies
+everything from now; nothing at all lands before 15:05, and the owner's manual
+chunk survives with its original id. Evidence:
+`test-evidence/planner_before_bug.png`, `planner_after_fix.png`.

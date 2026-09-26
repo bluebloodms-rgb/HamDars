@@ -1364,3 +1364,37 @@ will appear **once more** on next launch. Nothing else changed.
   unverified part and it copies the existing backup screen's pattern.
 - Implicit-broadcast comment in `FakeClockReceiver.kt` still shows the form that
   does not work on Android 16.
+
+## Item 0 — mandatory pre-work backup (2026-09-26, RZCW405PT1B)
+
+Taken before any code change, per the owner's before-and-after discipline
+(added after the `pm clear` incident recorded above).
+
+**1. In-app export** (uiautomator-driven, coordinates from fresh dumps):
+More → «پشتیبان‌گیری و بازیابی» → «ذخیره در دانلودها» → app confirmed
+«ذخیره شد در دانلودها: HamDars/hamdars-backup-2026-09-26.json». Pulled to
+`recovery/backup/hamdars-backup-2026-09-26-preItem0_20260926-205912.json`
+(6,246 bytes). The three previous gold exports are kept alongside it, untouched.
+
+**2. Direct DB pull**: `pretest_backup.sh backup` →
+`/tmp/hamdars-pretest/20260926-205912`, copied to `recovery/db/`.
+
+**3. Non-triviality check** — parsed on the host, rows per table:
+
+| Table | Rows | | Table | Rows |
+|---|---|---|---|---|
+| courses | **6** | | plan_chunks | **4** |
+| sessions | **9** | | settings | 1 |
+| tasks | **2** | | vocab_decks | 2 |
+| vocab_cards | 1 | | everything else | 0 |
+
+Total 24 rows, backup `version: 6`. Courses: «الکترونیک ۱»,
+«سیستم های تصویرگر», «مدار ۱», «سیگنال‌ها و سیستم‌ها», «زبان»,
+«اندیشه ۲». Tasks: «خواندن مباحث الک ۱», «اضافه کردن کلمات به انکی برای
+زبان». **Not a 0-course/0-task export — the backup is real.**
+
+Worth recording: the device has grown well past the restored gold state
+(2 courses → 6, 4 sessions → 9, 1 task → 2), and the 4 `plan_chunks` include
+one at **420 minutes (07:00) on 2026-09-26** — i.e. the Item 1
+past-placement defect is visible in the owner's live data, not just in a
+report.

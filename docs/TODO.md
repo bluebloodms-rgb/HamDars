@@ -369,4 +369,18 @@ auto-stop + counters + lockout.
 - [x] **Item 0 step 4 — end-of-session backup.** Second in-app export + direct
   DB pull: **28 rows**, backup v6; both JSONs and both DB pulls are in the
   gitignored `recovery/`.
-- [ ] **Item 3 — vocab gap work (V2–V4).**
+- [~] **Item 3 — vocab gap work (V2–V4): already shipped, one gate left.**
+  Audited against `docs/specs/SPEC_A_vocab.md` rather than re-done: V2 (deck
+  list/page/counters, bulk paste with per-line errors, per-string bidi) and V3
+  (flashcard session, interval previews, Again requeue, end summary, Today card,
+  StudyLog with «بدون درس», one-tap habit chip, 21:30 `FIRE_VOCAB` + suppression,
+  Settings «واژگان» group + daily-review block = G4) all landed in `3c0c9c1` and
+  the G5 golden on-device run; V4.1 leech badge, V4.2 deck stats, V4.3 CSV
+  export/import with UTF-8 BOM, V4.4 FSRS evaluation note all landed
+  (`fd13b34`, `d9a5f5f`, `bbe8479`). Nothing here was re-implemented.
+  **Left: V4.5 perf gate only** — 10k *seeded* cards queue build < 50 ms
+  through the real DAO/service (today's `VocabQueuePerfTest` builds synthetic
+  lists, which is the V1 gate, not V4.5) plus a deck-page scroll profile at
+  60 fps. Not started this session: it needs a `connectedAndroidTest` run, which
+  uninstalls the app, so it deserves its own backup window and a seed path
+  rather than being tacked onto a bug-fix session. This is the phase boundary.

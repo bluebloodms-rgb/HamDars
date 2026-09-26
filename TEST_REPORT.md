@@ -1462,3 +1462,68 @@ The first new chunk is 16:30 because the 15:00–16:30 theory class occupies
 everything from now; nothing at all lands before 15:05, and the owner's manual
 chunk survives with its original id. Evidence:
 `test-evidence/planner_before_bug.png`, `planner_after_fix.png`.
+
+## Item 2 — local AI model installed and verified on device (2026-09-26)
+
+**The exact proven artifact, no substitution.** The spec called it "Q8_0
+GGUF"; the artifact this device actually proved is a MediaPipe `.task`
+bundle — `litert-community/Qwen2.5-1.5B-Instruct`, file
+`Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv1280.task`, 1,597,913,616
+bytes. The sha256 pin is the contract, and it matched exactly:
+
+```
+8d867a7c93a6acf2892f08e0174e2f6f351ad256b7e3cfb6d6cd9c89794b42e0  (recorded in TEST_REPORT N2)
+8d867a7c93a6acf2892f08e0174e2f6f351ad256b7e3cfb6d6cd9c89794b42e0  (downloaded copy)
+```
+
+**Commands used** (HuggingFace was directly reachable; the mirror just
+308-redirects there, so no mirror was needed):
+
+```bash
+curl -sL -o Qwen….task \
+  "https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct/resolve/main/Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv1280.task"
+sha256sum Qwen….task          # → 8d867a7c…  (and size 1597913616, as recorded)
+adb push Qwen….task /data/local/tmp/qwen15b.task     # 31.3 MB/s, 48.7s
+adb shell am broadcast -n com.hamdars.app/.debug.AiSeedReceiver \
+  -a com.hamdars.app.AI_SEED_MODEL --es path /data/local/tmp/qwen15b.task
+```
+
+`AI_SEED_MODEL` is the app's own documented path (adb cannot drive the SAF
+picker): it copies into `filesDir/models`, verifies, and marks the row READY.
+Space check before install: 49 GB free on `/data` against the app's own
+`requiredBytes` (size + 200 MB). Result: `ai_local_model` =
+`('qwen15b.task', 'READY', 1597913616)`. The model directory had been empty
+since the `pm clear` incident.
+
+**Golden Persian flow, LOCAL mode** — «فردا ساعت ۱۴ آزمون مدار دارم» typed via
+ADBKeyboard (`input text` cannot send Persian), then «بهبود با AI»:
+
+| Measurement | Value |
+|---|---|
+| Outcome | `ai_history`: `NL_TASK_PARSE`, `providerMode=LOCAL`, `success=1`, no error |
+| Elapsed (cold, incl. model load) | **43,327 ms** — inside the 60 s refine budget |
+| Resident RAM, model loaded | **TOTAL PSS 2,165,853 KB ≈ 2.07 GB** (+605 MB swap PSS) |
+| Resident RAM, before load | TOTAL PSS 148,786 KB ≈ 149 MB |
+| Parsed draft | «مدار دارم» — آزمون • ۵ مهر ساعت ۱۴:۰۰ • کم • سیگنال‌ها و سیستم‌ها |
+| Auto-saved? | **No** — `tasks` still exactly the owner's two; the draft waits behind «تایید و ویرایش در فرم» / «بی‌خیال» (logged as 2 PENDING `ai_suggestions`) |
+| Prompt storage | 64-char SHA-256 digest only, as designed |
+
+Resident PSS ≈ 2.07 GB matches the ~2.2 GB previously recorded for this model,
+and the elapsed time is consistent with the recorded 29 s cold start (this run
+loaded the model while the UI was live). **Tokens/sec is not reported** — the
+MediaPipe engine and the app's telemetry expose no token counts, so rather than
+invent a figure from output length I am recording only what is measurable.
+
+Evidence: `test-evidence/local_ai_refined.png`.
+
+**End state.** AI mode restored to **«خاموش» / `NONE`** with `consentVersion=0`
+— exactly as found; the model stays installed and READY, so «روی دستگاه» is all
+that is needed to use it. That is a desired end state, not residue.
+
+## End-of-session backup (Item 0, step 4)
+
+Second in-app export + direct DB pull, as the owner requires: 7,450 bytes,
+backup v6, **28 rows** — 6 courses, 9 sessions, 2 tasks, 5 plan_chunks (the
+post-fix ones), 1 ai_history row, 2 PENDING ai_suggestions, 2 vocab decks,
+1 card, `ai_settings.mode = NONE`. Both JSONs and both DB pulls are in the
+gitignored `recovery/` (`…-preItem0_…` and `…-endOfSession_…`).

@@ -225,9 +225,11 @@ StudyLog(VOCAB) + one-tap habit chip + cards chip.
   (`deckCounters`, `cardsInDeck`, `cardCount`, 3 COUNT queries) — VocabService
   is still the only writer. 283/283 green, audit 0, clock grep 0, debug +
   release build. Screenshots still owed (G2).
-- [ ] G2 V2 screenshots: deck page light/dark + bulk preview in
-  `test-evidence/vocab/` (bulk preview + dark deck page captured
-  2026-09-26; light deck page still owed)
+- [x] G2 V2 screenshots: DONE 2026-09-26 — `test-evidence/vocab/`:
+  `v2_bulk_preview.png` (preview table + «خط ۶» invalid-line report),
+  `v2_deck_page_dark.png`, `v2_deck_page_light.png`,
+  `v3_today_card_after_fakeclock.png` («مرور لغت — ۱۹ کارت» after the
+  fake-clock rollover).
 - [~] G3 `vocab` channel + nightly reminder: CODE DONE 2026-09-26 — new
   `CHANNEL_VOCAB` (IMPORTANCE_DEFAULT, «مرور لغت»), `scheduleVocabReminder()`
   on the single self-rescheduling `BASE_VOCAB` daily code at
@@ -305,11 +307,16 @@ StudyLog(VOCAB) + one-tap habit chip + cards chip.
   for that day.
 - [ ] V4.5 perf gate: 10k seeded cards queue build < 50ms on device; deck-page
   scroll 60fps in profile mode
-- [ ] G5 golden on-device flow: create deck -> paste 20 words -> full session ->
-  fake-clock tomorrow correct due -> StudyLog in report -> habit chip ->
-  byte-identical backup/restore. Also executes MigrationTest 5->6 + gold
-  import (FIRST on-device switch; owner re-enters Keystore keys).
-  **pretest_backup.sh backup BEFORE any connected test** — it wipes real data.
+- [~] G5 golden on-device flow: DONE 2026-09-26 for the vocab loop — bulk paste
+  (18/19, bad line reported as «خط ۶»), session «۱۱ کارت • ۲ دقیقه • ۱ دوباره»
+  with Again re-queued, DB-verified logs/intervals/StudyLog(courseId NULL),
+  fake-clock rollover to «یک‌شنبه ۵ مهر» with the Today card at 19 cards,
+  one-tap habit chip → `habit_checks` row, `FIRE_VOCAB` armed at exactly 21:30
+  and firing on the `vocab` channel, suppressed when already reviewed. Full
+  detail + two defects found + one incident in TEST_REPORT.md.
+  MigrationTest 5->6 / gold import were already executed at `8687b18`.
+  **NOT re-run here: byte-identical backup/restore on device** (verified at
+  `8687b18`; the incident restore was digest-verified) — see TEST_REPORT gaps.
 
 ## SPEC B — WebRemote hardening + user passphrase (lost feature; bug fix baked in)
 Design FINAL per spec. Reuse FileApiKeyStore path (EncryptedSharedPreferences

@@ -1270,3 +1270,97 @@ interval assertions with a retention floor. No new dependency is required —
 FSRS-4/5 reference implementations are pure Kotlin — so the "no new
 dependencies" rule is not the obstacle. The obstacle is the migration plus the
 loss of exact golden intervals.
+
+## SPEC A V2–V4 — on-device golden flow (2026-09-26, RZCW405PT1B / Android 16)
+
+Debug build installed with `adb install -r` (update-install: no uninstall, no
+`pm clear` in the intended flow), after `pretest_backup.sh backup` had secured
+the owner's data. Evidence in `test-evidence/vocab/`.
+
+### Data hygiene first
+
+`pretest_backup.sh backup` → `/tmp/hamdars-pretest/20260926-003910`, digest
+`courses=2 sessions=4 tasks=1 settings=1 vocab_decks=2` (both decks empty — the
+owner's real state), copied to the gitignored `recovery/db/`. `restore-if-wiped`
+after each install reported **intact**, so the update-install never disturbed
+the rows.
+
+### The loop, end to end
+
+| Step | Result |
+|---|---|
+| Bulk paste 19 lines into «افزودن گروهی» | 18 valid, 1 broken line reported as **«خط ۶: جداکننده پیدا نشد»**; button read «ذخیره ۱۸ کارت». `=` auto-detected; preview table and per-line bidi correct (`v2_bulk_preview.png`) |
+| Deck page counters | «در انتظار امروز / جدید باقی‌مانده / مرورشده امروز» live, stats + 7-day forecast in Jalali weekdays (`v2_deck_page_dark.png`, `v2_deck_page_light.png`) |
+| Session | «۱ از ۱۰» — `dailyNewLimit=10` correctly capped the 18 new cards. Four rating buttons previewed real SM-2 intervals: «دوباره», «سخت — ۱ روز», «خوب — ۱ روز», «آسان — ۳ روز» |
+| Again re-queue | Graded «دوباره» on card 1; the session ended at **«۱۱ کارت • ۲ دقیقه • ۱ دوباره»** — 10 introduced + the re-queued card answered again at the end |
+| DB after session | `vocab_review_logs`: 10 rows `rating=4 prev=0 new=1` + 1 row `rating=2 prev=0 new=0`; `vocab_cards`: 10 due at `today+1`, 8 never introduced; `study_logs`: 1 row, `minutes=2`, `source=VOCAB`, **`courseId` NULL** (the «بدون درس» case) |
+| Fake-clock rollover | `SET_FAKE_NOW 2026-09-27T09:00` → date became «یک‌شنبه ۵ مهر ۱۴۰۵» with Sunday's classes, and the Today card appeared as **«مرور لغت — ۱۹ کارت»** (10 due + 9 new). Due dates were exactly `today+1` as SM-2 dictates (`v3_today_card_after_fakeclock.png`) |
+| Habit chip | With a habit linked via deck settings, the end screen offered **«ثبت امروز در «مرور لغت»»** — one tap, never automatic. Tap → «ثبت شد ✔» and `habit_checks` gained `1 \| 2026-09-27` (the fake date) |
+| Reminder armed | `dumpsys alarm`: `tag=*walarm*:com.hamdars.app.FIRE_VOCAB`, `origWhen=1790532000000` = **2026-09-27T21:30:00** exactly, alongside the existing FIRE_DEADLINE/FIRE_CLASS/RESCHEDULE alarms |
+| Reminder fired | `channel=vocab`, importance 3, title «مرور لغت», body «۱۰ کارت آماده مرور» — due-only, so the 9 new cards are correctly excluded |
+| Suppressed | Re-firing after reviewing left no new notification (already-reviewed-today gate) |
+
+### Note on the debug broadcasts
+
+`am broadcast -a …` (implicit) is silently dropped on Android 16 — manifest
+receivers no longer get implicit broadcasts. The receiver's own usage comment in
+`FakeClockReceiver.kt` documents the implicit form, so it does not work on the
+target device. Must target the component:
+`am broadcast -n com.hamdars.app/.debug.FakeClockReceiver -a …SET_FAKE_NOW --es iso …`.
+**The comment should be corrected** (left as a known gap).
+
+### Incident — `pm clear` wiped the app data, and it was restored
+
+While trying to clear notifications I included `adb shell pm clear
+com.hamdars.app` in a command. `pm clear` is explicitly forbidden by AGENTS.md.
+It wiped the app's `databases/` directory: 2 courses, 4 sessions, 1 task,
+settings and both decks were gone from the device.
+
+**Recovered from the pre-session backup taken 33 minutes earlier**, with no loss:
+`restore verified: row counts match the snapshot again`, and the UI then showed
+«خواندن مباحث الک ۱» / «فردا» with both «انگلیسی» decks at `dailyNewLimit=10,
+dailyReviewLimit=200`. The DB was confirmed course-by-course («الکترونیک ۱»,
+«سیستم های تصویرگر»).
+
+The data created during the session (cards, logs, habit, StudyLog) was test data
+and is simply absent now; the flow above had already been verified and recorded
+before the wipe, so nothing was re-run.
+
+Residue the owner will notice, all a direct consequence of `pm clear` resetting
+app state: the notification permission prompt and the «تازه‌ها» / coach overlays
+will appear **once more** on next launch. Nothing else changed.
+
+### Two real defects this device pass found
+
+1. **The deck list hid idle decks.** It was built from `decksWithQueue()`, so a
+   deck whose cards were all scheduled for later rendered an empty list and the
+   deck became **unreachable** — the owner could not add words to their existing
+   «انگلیسی» deck and would have created a duplicate. Found on the very first
+   device navigation, before any of it could be screenshotted. Now every deck is
+   listed with counters, and «شروع» is simply disabled when nothing is ready.
+2. **Retention percent rendered Latin digits** (`52٪` from `"$it٪"`). Confirmed by
+   codepoint rather than by eye, because the terminal renders `0x30` and `0x6f0`
+   almost identically — a real trap when reviewing Persian-digit output. Fixed to
+   go through `PersianDigits.num`; re-verified on device as `0x6f0`.
+
+### Known gaps in this pass
+
+- **Deck scroll 60fps / 10k-card queue <50ms (V4.5) not measured on device.**
+  The JVM perf test builds a 10k queue well under budget, and the queue path is
+  the pre-existing `SrsQueue.build` (no sorting), but the spec's numbers are
+  on-device numbers and no device measurement was taken. Left unchecked in
+  `docs/TODO.md` rather than ticked.
+- **Weekly-report «بدون درس» row not re-screenshotted this pass** (the StudyLog
+  row it reads is DB-verified above; the rendering path is unchanged, shipped in
+  D4).
+- **Byte-identical backup/restore not re-run on device this pass.** It was
+  verified at commit `8687b18` against the owner's real gold JSON, and the
+  restore performed during the incident above was verified by row-count digest.
+  Re-running a destructive restore on the live device immediately after a wipe
+  was not a risk worth taking a second time.
+- **CSV export/import not exercised through the device UI** (file picker and
+  Downloads write). The codec round-trip is covered by 14 JVM tests and the
+  service round-trip by 3 more; the MediaStore/picker plumbing is the only
+  unverified part and it copies the existing backup screen's pattern.
+- Implicit-broadcast comment in `FakeClockReceiver.kt` still shows the form that
+  does not work on Android 16.

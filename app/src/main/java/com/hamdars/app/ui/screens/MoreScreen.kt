@@ -23,10 +23,14 @@ import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.hamdars.app.ui.kit.ham.HamListRow
+import com.hamdars.app.ui.screens.more.MoreVm
 import com.hamdars.app.ui.theme.Spacing
 
 /**
@@ -43,7 +47,11 @@ import com.hamdars.app.ui.theme.Spacing
 fun MoreScreen(
     navController: androidx.navigation.NavController? = null,
     onOpenGuide: () -> Unit = {},
+    vm: MoreVm = hiltViewModel(),
 ) {
+    // Live, consent-gated mode — never a literal (see MoreVm for the bug this
+    // replaces: the row used to hard-code "(خاموش)" and lie about the mode).
+    val aiMode by vm.aiMode.collectAsState()
     Column(
         Modifier
             .fillMaxSize()
@@ -65,7 +73,7 @@ fun MoreScreen(
 
         SectionHeader("تنظیمات")
         MoreItem("تنظیمات", Icons.Default.Settings, "تنظیمات") { navController?.navigate("settings") }
-        MoreItem("هوش مصنوعی (خاموش)", Icons.Default.Psychology, "هوش مصنوعی") { navController?.navigate("ai-settings") }
+        MoreItem(MoreVm.aiLabel(aiMode), Icons.Default.Psychology, "هوش مصنوعی") { navController?.navigate("ai-settings") }
         MoreItem("کار با مرورگر رایانه", Icons.Default.Computer, "کار با مرورگر رایانه") { navController?.navigate("webremote") }
         MoreItem("پشتیبان‌گیری و بازیابی", Icons.Default.Backup, "پشتیبان‌گیری و بازیابی") { navController?.navigate("backup") }
 

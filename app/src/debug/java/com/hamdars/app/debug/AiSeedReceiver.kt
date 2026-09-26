@@ -32,6 +32,7 @@ class AiSeedReceiver : BroadcastReceiver() {
 
     @Inject lateinit var db: HamdarsDatabase
     @Inject lateinit var store: ModelFileStore
+    @Inject lateinit var settings: com.hamdars.app.ai.settings.AiSettingsRepository
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_SEED) return
@@ -58,9 +59,11 @@ class AiSeedReceiver : BroadcastReceiver() {
                         status = "READY",
                     ),
                 )
-                db.aiDao().upsertSettings(
-                    (db.aiDao().settings() ?: com.hamdars.app.ai.data.AiSettings()).copy(mode = "LOCAL"),
-                )
+                // Through the repository, not the DAO: it is the single writer for
+                // `mode`, so the consent gate and the observing Flow both apply.
+                // Writing the row directly here is what let a mode change bypass
+                // the app's own rules.
+                settings.setMode(com.hamdars.app.ai.provider.AiMode.LOCAL)
                 Log.i(TAG, "seeded model $name (${dest.length()} bytes) as READY")
             } catch (e: Exception) {
                 Log.i(TAG, "AI_SEED_MODEL failed: ${e::class.simpleName} ${e.message}")

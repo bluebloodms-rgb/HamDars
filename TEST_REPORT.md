@@ -1527,3 +1527,59 @@ backup v6, **28 rows** — 6 courses, 9 sessions, 2 tasks, 5 plan_chunks (the
 post-fix ones), 1 ai_history row, 2 PENDING ai_suggestions, 2 vocab decks,
 1 card, `ai_settings.mode = NONE`. Both JSONs and both DB pulls are in the
 gitignored `recovery/` (`…-preItem0_…` and `…-endOfSession_…`).
+
+## Item 1 — BUG: the AI-mode label was a hard-coded string (fixed 2026-09-26)
+
+**Root cause, and it was worse than a stale read.** `MoreScreen` rendered
+`MoreItem("هوش مصنوعی (خاموش)", …)` — a **string literal**. The row observed
+*no state at all*: not a cached snapshot, not a Flow. So with
+`ai_settings.mode = LOCAL` the hub insisted AI was off, and no restart could
+correct it, which is exactly what was seen at the end of the previous session.
+The only reason it "usually looked right" is that the app's default mode is
+NONE.
+
+**Second defect found while fixing it:** `AiSeedReceiver` wrote the mode
+**straight to the DAO** (`db.aiDao().upsertSettings(…copy(mode = "LOCAL"))`),
+bypassing `AiSettingsRepository.setMode` — a second writer that skips the
+consent gate and the app's own rules. It now goes through the repository, so
+`setMode` has exactly three callers (the three mode chips, consent acceptance,
+and this debug seeder), all via the repository.
+
+**Fix.** New `MoreVm` (Hilt VM) exposes
+`AiSettingsRepository.observeSettings().map { it.toUi().mode }` — the *same*
+derived value the rest of the app uses. Using `toUi()` matters: it runs
+`effectiveMode`, so an unconsented REMOTE is reported as **off** rather than
+laughingly labelled "remote", keeping the privacy invariant visible in the UI.
+The label is a pure function `MoreVm.aiLabel(mode)` so the wording is testable
+and cannot drift from the state.
+
+**Tests — `MoreVmModeTest` 9/9**, one per mutation path, all asserting on a
+*live collector* (a bare `first()` would read the pre-seeded default and prove
+nothing — the first draft of these tests failed exactly that way):
+- settings-UI path: NONE → LOCAL → NONE, each re-emitted on the same observer;
+- `AI_SEED_MODEL` path: one long-lived observer flips NONE → LOCAL with no new
+  VM and no restart — the exact regression;
+- import/backup path: replace-all writing mode NONE reads as off;
+- **imported REMOTE without consent reads as off, never as remote**; with
+  consent it reads as remote; an unknown mode string degrades to off;
+- the repository still refuses an unconsented REMOTE switch;
+- all three labels are distinct, so a row cannot read the same for two modes.
+
+**On device.** Baseline row «هوش مصنوعی (خاموش)» (mode genuinely NONE) → ran
+`AI_SEED_MODEL` → the row read **«هوش مصنوعی (روی دستگاه)» in the same process
+(pid 9540 before and after — no restart)**, and again after navigating away and
+back. Evidence: `test-evidence/ai_mode_label_after.png`. Mode then restored to
+«خاموش»/NONE (`ai_settings` = `NONE, consentVersion 0`) with the model left
+READY, as found. 326/326 JVM green, audit 0.
+
+**Sweep for the same class of bug** (rows that read a one-shot snapshot of
+Flow-backed state):
+- Other hub rows: no other row embeds state in a literal — the AI row was the
+  only one.
+- WebRemote status: `collectAsState` on the controller's StateFlow plus
+  `LaunchedEffect { refresh() }` (added in the P0 fix) — correct.
+- Habits (`collectAsState` on VM state) and all 8 vocab screens — correct.
+- `setMode` callers: exactly three, all through the repository. The only
+  remaining direct `upsertSettings` is `BackupService`'s replace-all import,
+  which is correct by design and covered by a test above.
+No further stale reads found; nothing else changed.

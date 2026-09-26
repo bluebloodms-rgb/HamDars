@@ -357,5 +357,16 @@ auto-stop + counters + lockout.
   earliest new chunk 16:30, manual 17:00 preserved. Audit of every other
   "today vs dayStart" site: only the planner was affected; `ReminderScheduler`
   already guarded all six triggers.
-- [ ] **Item 2 — local AI model (Qwen2.5-1.5B-Instruct Q8_0).**
+- [x] **Item 2 — local AI model (Qwen2.5-1.5B-Instruct, the proven .task).**
+  Downloaded the exact recorded artifact (sha256 `8d867a7c…` verified, so no
+  substitution and the model-specific budget guard still applies), installed
+  through the app's own `AI_SEED_MODEL` path, row READY. Golden Persian refine
+  succeeded under LOCAL: **43.3 s** (inside the 60 s budget), resident PSS
+  **2.07 GB** from a 149 MB baseline (matches the ~2.2 GB recorded earlier),
+  draft rendered and **not** auto-saved, prompt kept as a 64-char digest.
+  Tokens/sec is not exposed by the engine — recorded as unmeasured, not
+  guessed. Mode restored to «خاموش»/NONE with the model left installed.
+- [x] **Item 0 step 4 — end-of-session backup.** Second in-app export + direct
+  DB pull: **28 rows**, backup v6; both JSONs and both DB pulls are in the
+  gitignored `recovery/`.
 - [ ] **Item 3 — vocab gap work (V2–V4).**

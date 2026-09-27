@@ -686,6 +686,32 @@ HTTP-proxy auth is a single process-wide `ProxyAuthenticator` installed in
 **PROXY challenges only**, so the origin server can never be handed the proxy
 password. A connect failure through a proxy is `AiError.Proxy`, not `Network`.
 
+### 5.10b Chat (`ai/chat/`, `ui/screens/chat/`) — added 2026-09-27
+
+«گفتگو با همیار», built against mockup `18-chat.html`. REMOTE-only (§7b.7).
+
+**The model never runs the app.** `ChatViewModel.send()` sanitises, then
+`EnhancedPersianParser` (pure, offline) parses; a clause that maps to a tool goes
+through `AiAgentExecutor.toResolvedToolCall` → `propose`, which writes a PENDING
+`ai_suggestions` row and returns `RequiresConfirmation`. The conversation card is
+a *proposal*. The provider is asked to **talk** only when the parser found nothing
+to do, so rule-based Persian parsing stays the authority on what will happen.
+
+The three card buttons: `accept` (the only mutation, still exactly-once),
+`decline` (REJECTED, nothing performed), `edit` → `AiNavigationEffect.OpenTaskForm`
+with the proposal as prefill — marked *Edited*, not *Done*, because the form's own
+save path decides the row.
+
+**Session-only, on purpose.** Not a Room entity: `ai_history` stores only a
+SHA-256 digest of a prompt (`AiHistoryRetentionTest`), so persisting turns would
+break that invariant, and it would mean a migration plus a `BACKUP_VERSION` bump
+while the owner's gold backup v6 is pending restore. Room and the backup format
+both stay at **6**.
+
+`ChatFormat` holds every user-visible string (chips, Jalali dates, Persian enums,
+state titles, the local note) so it is JVM-testable without a DI graph, and the
+composable holds none.
+
 ### 5.10 Model fetch (`ai/model/`, `ai/http/`) — added 2026-09-27
 
 `CappedHttp` is the HTTP plumbing shared by the chat POST and the models GET: one

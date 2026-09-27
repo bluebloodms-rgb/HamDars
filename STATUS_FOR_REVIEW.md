@@ -4,7 +4,7 @@
      Sections 3, 4 and 6 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-09-27 18:35 +0330 · repo `master` · HEAD `54c536a` (feat(ai): /v1/models fetch + model picker, zero dependency and zero schema change) · uncommitted files: 4
+Generated: 2026-09-27 21:21 +0330 · repo `master` · HEAD `f154402` (feat(chat): the chat screen, built against mockup 18-chat — and the dialog re-walk) · uncommitted files: 1
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -28,8 +28,8 @@ Generated: 2026-09-27 18:35 +0330 · repo `master` · HEAD `54c536a` (feat(ai): 
 |---|---|---|
 | Room schema version | 6 | `app/schemas/` |
 | Backup JSON version | 6 | `BackupService` |
-| JVM unit tests | 523 (failures: 0) | `app/build/test-results/` |
-| Device evidence PNGs | 183 | `test-evidence/` |
+| JVM unit tests | 537 (failures: 0) | `app/build/test-results/` |
+| Device evidence PNGs | 188 | `test-evidence/` |
 | Test device | a54xnsxx (SM-A546E), Android 16 (SDK 36) | `adb` |
 
 Canonical spec: **`REBUILD.md`**. Verification history: **`TEST_REPORT.md`**.
@@ -52,11 +52,23 @@ Open work list: **`docs/TODO.md`**. `HANDOFF.md` is retired (pointer only).
 - **A real OpenAI-compatible `/v1/models` response (2026-09-27).** The owner's
   gateway at `localhost:20128` is still down, so the fetcher is proven against a
   loopback server and a real gateway's exact response shape is unverified.
-- **The agent confirmation dialog has no mockup (2026-09-27).** AGENTS.md wants
-  every screen captured next to its reference mockup; there is no dialog mockup
-  in the design package, so the reference used was the component gallery's
-  field/button sections plus the app's existing M3 dialog shape. Re-walk when the
-  owner's mockup lands.
+- **The REMOTE chat state was never rendered through the real route (2026-09-27).**
+  The chat screen and its bubbles, action card and input were all rendered on
+  device and compared against mockup `18-chat.html` — but through a **debug-only
+  host with seeded messages**, because the real REMOTE state requires accepting
+  «رضایت استفاده از راه دور» on the owner's behalf, which STATUS §4 lists as their
+  decision. The LOCAL state *was* verified through the real route (More → گفتگو با
+  همیار), input correctly absent. So the layout is proven; **a real round trip
+  through a live endpoint is not.**
+- **The AI settings screen has a reference that arrived after D1/D2 shipped
+  (2026-09-27).** `19-ai-settings.html` wants a search box and radio selection in
+  the model list, a refresh action, a recommended-model badge, the proxy as a
+  sub-screen with «آزمون اتصال», and settings laid out as a settings *list*
+  rather than stacked cards. D1/D2 shipped the same day against **no** reference,
+  so the behaviour is proven but the treatment diverges. The specific deltas are
+  written out in `docs/TODO.md` under «open deltas from mockup 19-ai-settings»;
+  they are a visual pass, not a rewrite, and were left out of the chat change
+  because they were not the ask.
 - **Remote `adviseStudy` latency < 30s (item 2).** Still unmeasurable: the
   owner's gateway at `localhost:20128` is down (502) and no authenticated
   timing run has been possible. The contract is locked by tests; the tuning
@@ -131,6 +143,42 @@ Sections 1, 2 and 5 are computed. Sections 3, 4 and 6 are preserved verbatim so
 regeneration cannot silently drop a human judgement call or a handover note.
 
 ## 6. Session log
+
+### Agentic AI round 2 — chat screen + dialog re-walk (2026-09-27)
+
+The owner delivered the new design package, which is **purely additive**: 17
+existing mockups and the four empty-state assets byte-identical, plus
+`18-chat.html`, `19-ai-settings.html` and updated design docs. That unblocked
+**B1** (chat), which had been deferred for exactly one reason — AGENTS.md wants a
+reference render for every screen and none existed for AI.
+
+**Shipped:** «گفتگو با همیار». The proposal is **inline in the conversation** with
+three buttons, not a dialog; «ویرایش» reuses the existing task form prefilled;
+LOCAL mode removes the input entirely and says why. **The model never runs the
+app** — the rule-based Persian parser stays the authority on what will happen and
+the provider is only asked to *talk*. Conversation is **session-only**, so Room
+and the backup format stay at **6** and the `ai_history` digest-only invariant is
+untouched.
+
+**The dialog changed.** A3 had confirm last; the new mockup's `.action-actions`
+is a 3-column grid, so the primary is rightmost. Rather than pick silently,
+REBUILD §4.6 was amended to state both rules (primary last in a row you scan,
+first in a confirmation), `DECISIONS.md` §9 records it against future
+"corrections", and the dialog was restyled to the card's button shape so the two
+surfaces read as one family.
+
+**Three bugs found by comparing the render to the reference:** a Latin `50` leaked
+into a chat chip; the local note used the mockup's long *bubble* sentence, wrapped
+to two lines and stranded the wifi icon between them; and the preview's LOCAL
+thread showed bubbles that were fiction, since with no input nothing can have
+been sent. One more corrected in the walk: a symmetric up-arrow was not
+`AutoMirrored`, because marking a symmetric icon as directional looks rigorous
+and is noise.
+
+**Deliberately not done:** `19-ai-settings.html` governs D1/D2, which shipped
+earlier the same day against no reference. The deltas are named in §3 above and
+in `docs/TODO.md` rather than left to be found as a surprise.
+
 
 ### Agentic AI round 1 — closed (2026-09-27)
 

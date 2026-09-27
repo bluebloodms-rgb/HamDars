@@ -98,3 +98,60 @@ the nav label to prevent the wrap costs legibility at 100%, which is the size
 almost every user runs at, and forcing a single line would ellipsise a Persian
 label — and a truncated Persian word is unreadable in a way a truncated English
 one is not. Accepted by the owner 2026-09-27.
+
+---
+
+## 9. A confirmation leads with its primary action, on the right
+
+**Mockup:** `18-chat.html` → `.action-actions { display:grid; grid-template-columns:1fr 1fr 1fr }`
+with «انجام بده» · «ویرایش» · «بی‌خیال» in that DOM order.
+**Shipped:** the same order — confirm rightmost, dismiss leftmost — in **both**
+the chat action card and the A3 confirmation dialog.
+
+In a forced-RTL grid the first cell is the rightmost, so the mockup puts the
+primary action **first** in reading order. That reverses REBUILD §4.6's older
+"primary action LAST in RTL rows", and the reversal is deliberate:
+
+- **§4.6's rule is about a row you scan** — bottom nav, a list of links, a
+  settings list — where the primary sits at the end of the sweep.
+- **A confirmation is not that.** It is a small control group the user reaches
+  for with a specific intent already formed ("I said yes, do it"). Leading with
+  the affirmative matches the platform's own dialogs, and it is what the owner
+  drew for this exact surface on 2026-09-27.
+
+REBUILD §4.6 was amended to state both rules rather than one. **Two confirmation
+surfaces in one feature must not disagree about which side the primary is on** —
+the dialog was changed to match the card, not the other way round, because the
+card is the newer and more specific reference.
+
+## 10. The chat's static note is the mockup's short line, not its long sentence
+
+**Mockup:** the *long* sentence
+(`گفتگو با همیار در حالت محلی فعال نیست؛ …`) is an **AI bubble**; the
+`.local-note` at the bottom is the one-line `چت فقط در حالت اتصال به سرور در دسترسه.`
+plus a link.
+**Shipped:** matches. The long sentence is only ever what the assistant *says*
+(`ChatFormat.reasonText`); the static note is the short form
+(`ChatFormat.localNoteText`), with one exception: `NOT_CONFIGURED` earns a
+specific instruction, because there the fix is a settings field rather than a mode
+switch.
+
+Shipping the long sentence in the note wrapped it to two lines and stranded the
+`wifi_off` icon vertically centred between them, where it read as belonging to
+neither. That is the mockup-comparison failure mode exactly: a screen that looks
+plausible and is not the designed one.
+
+The note is also set at `labelMedium` rather than `bodySmall`/`labelLarge` —
+the mockup's 11.5px note with a 12px link fits one line, and a 12sp note with a
+13sp link does not. The link is what costs the width.
+
+## 11. The chat keeps the app's type tokens where the mockup diverges
+
+**Mockup:** bubble text 13px; app `bodyMedium` is 14sp.
+**Shipped:** `bodyMedium`, with `lineHeight = 25.sp` (the mockup's 1.8).
+
+DESIGN_SPEC §3 fixes the scale at 14/23 and sets 1.6 as the line-height *floor*,
+so the line-height is followed exactly (25/14 ≈ 1.8) while the size stays on the
+shared token. A chat-only 13px type step would be a second scale for one screen,
+and 1px buys nothing next to a 1.6→1.8 line-height difference that the eye
+actually reads in Persian.

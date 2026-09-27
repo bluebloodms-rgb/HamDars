@@ -488,8 +488,13 @@ saved passphrase («اول گذرواژه را ذخیره کن، بعد روشن
 
 ### 4.6 Conventions (hard rules)
 
-- RTL forced app-wide; use `AutoMirrored` icons, `‹` chevrons, primary
-  action LAST in RTL rows.
+- RTL forced app-wide; use `AutoMirrored` icons, `‹` chevrons.
+- **Primary action position depends on the surface** (amended 2026-09-27). In a
+  row the user *scans* — bottom nav, lists, a settings list — the primary goes
+  **LAST** in reading order (leftmost in RTL). In a **confirmation** — a chat
+  action card, a dialog — the primary goes **FIRST**, rightmost, per mockup
+  `18-chat.html` `.action-actions` (a 3-column grid whose first cell is the
+  confirm button). See `docs/design/DECISIONS.md` §9.
 - Persian digits/times/dates everywhere via `PersianDigits`/`JalaliDate`;
   `toLatinDigits()` before parsing.
 - Plain Persian wording, no transliterated jargon (کارها not تسک‌ها in

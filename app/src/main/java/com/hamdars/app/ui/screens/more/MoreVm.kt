@@ -47,5 +47,15 @@ class MoreVm @Inject constructor(
             AiMode.LOCAL -> "هوش مصنوعی (روی دستگاه)"
             AiMode.REMOTE -> "هوش مصنوعی (از راه دور)"
         }
+
+        /**
+         * The chat row's label. The mode is shown because chat only works
+         * remotely, and a row that silently does nothing when the mode is LOCAL
+         * reads as a bug — better to say so before the tap.
+         */
+        fun chatLabel(mode: AiMode): String = when (mode) {
+            AiMode.REMOTE -> "گفتگو با همیار (روی سرور)"
+            else -> "گفتگو با همیار (فقط با سرور)"
+        }
     }
 }

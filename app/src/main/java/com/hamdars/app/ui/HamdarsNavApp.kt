@@ -327,6 +327,19 @@ fun HamdarsNavApp() {
                     onBack = { navController.popBackStack() },
                 )
             }
+            // Chat with the assistant (mockup 18-chat). Chat is REMOTE-only, so
+            // this route opens in the "local" state and says why; it is not
+            // hidden, because a screen that appears and disappears as a setting
+            // changes is worse than one that explains itself.
+            composable("chat") {
+                com.hamdars.app.ui.screens.chat.ChatScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenAiSettings = {
+                        navController.popBackStack()
+                        navController.navigate("ai-settings")
+                    },
+                )
+            }
             // Pomodoro (§4.5): opened from More or from a task. Optional task id.
             composable(
                 route = "pomodoro?taskId={taskId}",

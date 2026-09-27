@@ -57,6 +57,40 @@ object PromptTemplates {
      * System prompt for STUDY_ADVISOR. Free Persian prose (short bullets),
      * grounded ONLY in the context block — no invented courses or numbers.
      */
+    /**
+     * System prompt for a chat turn (mockup 18-chat: «گفتگو با همیار»).
+     *
+     * Two rules that are not stylistic. First, **short**: the mockup's bubbles are
+     * two or three lines, and a 1.5B model given no length instruction will
+     * happily write four paragraphs into a chat line. Second, **no markdown and
+     * no lists**: a chat bubble is plain text, and a model that answers with
+     * `**بخش‌ها**` puts asterisks in front of a Persian sentence where they read as
+     * punctuation.
+     *
+     * The assistant is called «همیار» because that is the name the mockup's header
+     * uses, and a name the user has seen on screen is a name they will use.
+     */
+    fun chat(today: LocalDate): String = buildString {
+        append("تو «همیار» هستی، دستیار برنامه‌ریزی درسی «هم‌درس».\n")
+        append("امروز تاریخ ").append(today.format(ISO_DATE)).append(" است (تقویم شمسی).\n")
+        append("با کاربر کوتاه و خودمانی جواب بده: حداکثر دو جمله.\n")
+        append("فقط فارسی. بدون markdown، بدون فهرست، بدون علامت اضافه.\n")
+        append("اگر کاربر خواست چیزی در برنامه ساخته یا عوض شود، فقط یک جمله توضیح بده؛ خود برنامه کار را نشان می‌دهد و از تو تایید می‌گیرد.\n")
+        append("چیزی حدس نزن که در گفتگو نیامده.\n")
+    }
+
+    /** The user turn, plus the running history so the model has the thread. */
+    fun chatUser(turn: String, history: List<Pair<String, String>>): String = buildString {
+        history.takeLast(HISTORY_TURNS).forEach { (who, said) ->
+            append(if (who == "user") "کاربر: " else "همیار: ")
+            append(said).append('\n')
+        }
+        append("کاربر: ").append(turn)
+    }
+
+    /** How many past turns to include. Each is ~40 tokens of Persian. */
+    const val HISTORY_TURNS = 8
+
     fun studyAdvisor(): String = buildString {
         append("تو مشاور تحصیلی «هم‌درس» هستی. خلاصه‌ای از درس‌ها، کلاس‌ها، کارها و مطالعه هفته کاربر می‌گیری.\n")
         append("فقط فارسی، فقط ۳ تا ۵ نکته کوتاه و کاربردی بنویس: کدام درس عقب است، هفته آینده روی چه تمرکز کند، و یک هشدار برای نزدیک‌ترین آزمون.\n")

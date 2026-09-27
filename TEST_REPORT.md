@@ -2895,3 +2895,148 @@ The brief proposed `AlertDialog { LazyColumn { … } }`. Two reasons not to:
   mid-request does not cancel it.
 - There is no search/filter box. With the 60-model cap a scroll is adequate, but a
   gateway offering hundreds would want one.
+
+---
+
+## 2026-09-27 — Agentic AI round 2: B1 chat screen + the dialog re-walk
+
+Unblocked by the owner's new design package (mockups `18-chat.html`,
+`19-ai-settings.html`). The package is **purely additive** — all 17 existing
+mockups and the four empty-state assets are byte-identical — so nothing already
+shipped needed re-walking.
+
+### B1 — «گفتگو با همیار»
+
+**The model never runs the app.** A sentence is parsed by `EnhancedPersianParser`
+(pure, offline, Persian), mapped to a tool, and `propose`d — which writes a
+PENDING suggestion row and returns. The card in the conversation is a *proposal*;
+nothing changes until «انجام بده», and even then A1's exactly-once gate applies.
+The provider is only asked to **talk** when the parser found nothing to do, so the
+app's rule-based parsing stays the authority on what will happen.
+
+**Conversation is session-only, deliberately.** `ai_history`'s invariant is that
+only a SHA-256 digest of a prompt is stored, never its text
+(`AiHistoryRetentionTest`). Persisting turns would break that, and would mean a
+migration and a `BACKUP_VERSION` bump while the owner's gold backup v6 is still
+pending restore. So a chat lives as long as the process. Room is still at **6**
+and the backup format at **6** — asserted, not assumed.
+
+**Chat is REMOTE-only**, as locked in round 1: the proven on-device model
+measures 43.3 s per turn at 2.07 GB resident, and single-turn inference cannot
+hold a conversation anyway. The mockup agrees — its second variant is precisely
+the local state.
+
+### What the reference decided, and where the screen follows it
+
+- **The proposal is inline, not a dialog.** `.action-card` sits between two
+  bubbles, so the user sees what they said, what came back and what is about to
+  happen together. Three buttons: «انجام بده» / «ویرایش» / «بی‌خیال».
+- **«ویرایش»** hands the proposal to the existing task form prefilled
+  (`AiNavigationEffect.OpenTaskForm`), and the card is marked *Edited* — not
+  *Done* — because nothing has happened yet; the form's own save path decides the
+  row, exactly as a quick-add draft does.
+- **LOCAL mode removes the input entirely** and shows a `wifi_off` note with a
+  link to AI settings. Not a disabled input: that still looks broken.
+- A **thinking row** with the mockup's three sequentially-fading dots.
+- `ChevronArrowLeft` for back was rejected in favour of the app's existing
+  `RouteBackButton` glyph set, and the mockup draws no back affordance at all
+  (the chat is a sub-route) — which `DECISIONS.md` already covers: functionality
+  the mockup does not draw stays.
+
+### The dialog re-walk: it disagreed with the new reference
+
+A3 shipped the dialog with **confirm LAST** (leftmost), following REBUILD §4.6's
+then-current "primary action LAST in RTL rows". The new mockup's
+`.action-actions` is a **3-column grid**, so in forced RTL the first cell —
+«انجام بده» — is the **rightmost**. Two confirmation surfaces in one feature would
+have disagreed about which side the primary is on.
+
+Resolved **towards the mockup**, and recorded rather than silently picked:
+
+- **REBUILD §4.6 amended** to state both rules: primary LAST in a row the user
+  scans (nav, lists), primary FIRST in a confirmation. The mockup is the newer and
+  more specific reference, and a confirmation is a control group the user reaches
+  for rather than a sweep.
+- **`DECISIONS.md` §9** records it so a future session does not "fix" it back.
+- The dialog's confirm button was also restyled to the card's `.btn` shape
+  (44dp, `Radius.Input`, filled) so the two surfaces read as one family rather
+  than a filled button beside a bare label.
+- Verified on device: «بله، حذف کن» x≈526 (right), «نه، بی‌خیال» x≈289 (left).
+
+### Cases
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| B1.1 | A proposal starts `Pending`, so it is actionable | `ChatMessageTest` | PASS (automated) |
+| B1.2 | `Thinking` is a singleton with a stable key — two of them would collide in a `LazyColumn` | `ChatMessageTest` | PASS (automated) |
+| B1.3 | Distinct messages have distinct ids | `ChatMessageTest` | PASS (automated) |
+| B1.4 | Every `ChatReason` has a **distinct** message, or the user cannot tell which fix applies | `ChatMessageTest` (2) | PASS (automated) |
+| B1.5 | The local-mode sentence is the mockup's **own wording**, verbatim | `ChatMessageTest` | PASS (automated) |
+| B1.6 | The static note is the mockup's one-line form; only `NOT_CONFIGURED` gets a specific instruction | `ChatMessageTest` | PASS (automated) |
+| B1.7 | Chips carry the values the user needs, in Persian, Jalali, with **no Latin digit and no enum name** | `ChatMessageTest` | PASS (automated) |
+| B1.8 | No chip for an absent or blank field; a delete card shows the id, not a fake title | `ChatMessageTest` (2) | PASS (automated) |
+| B1.9 | A malformed date falls back rather than printing nonsense | `ChatMessageTest` | PASS (automated) |
+| B1.10 | Every card state renders a definite Persian sentence, and a decided card stops asking | `ChatMessageTest` | PASS (automated) |
+| B1.11 | Only `Pending` is actionable | `ChatMessageTest` | PASS (automated) |
+| B1.12 | Whole suite | `./gradlew :app:testDebugUnitTest --offline --rerun-tasks` | PASS — **537/537**, 0 failures (was 523; +14) |
+| B1.13 | String audit | `python3 tooling/audit_strings.py` | PASS — exit 0 (one hit fixed: «تأیید»→«تایید» in the new prompt) |
+| B1.14 | AppClock invariant | grep | PASS — 0 violations (the chat's timestamps go through `AppClock`) |
+| B1.15 | R8 release build; all three debug preview hosts absent from the release APK | `assembleRelease`, `strings classes.dex` | PASS — 0 hits each |
+| B1.16 | **The real route** (More → «گفتگو با همیار (فقط با سرور)») renders the mockup's LOCAL state, with **no input row** | `uiautomator dump` | PASS (manual-on-device) |
+| B1.17 | **The REMOTE state against the reference**, via a debug host with the mockup's own example sentence | screenshot + `uiautomator dump` | PASS — `test-evidence/chat/2026-09-27_chat_remote_reference.png` |
+| B1.18 | **The LOCAL state against the reference** | screenshot | PASS — `test-evidence/chat/2026-09-27_chat_local_reference.png` |
+| B1.19 | Dialog re-walked: confirm rightmost, matching the action card | screenshot + dump | PASS — `test-evidence/ai/2026-09-27_confirm_{create,delete}_rewalked.png` |
+| B1.20 | Room schema **unchanged at 6**, `BACKUP_VERSION` **unchanged at 6**, no chat table in the backup | `app/schemas/`, `BackupService` | PASS — no migration, no format change |
+| B1.21 | 15-table row-count digest vs session start | `pretest_backup.sh` | PASS — byte-identical, `study_logs` still 1 |
+| B1.22 | Install + launch, 0 FATAL throughout | PID-filtered logcat | PASS |
+
+### The RTL walk, against the reference
+
+1. **User bubble RIGHT, AI bubble LEFT** — confirmed on device: «انجام بده.» at
+   x≈881, the AI reply at x≈489. Expressed as `Arrangement.Start`/`End` in a
+   full-width `Row`, **not** auto-margins, which are what mirrored Today's margin
+   rule in design phase 3.
+2. **Action-card buttons** — «انجام بده» x≈815, «ویرایش» x≈540, «بی‌خیال» x≈265.
+   Primary rightmost, per the grid.
+3. **Bubble corners** follow the mockup: the user's is squared at the top-**right**,
+   the AI's at the top-**left** — written as start/end so they stay correct if the
+   direction ever flips.
+4. **Only the genuinely directional icon is `AutoMirrored`.** The back arrow is.
+   The send glyph is the plain `Icons.Filled.ArrowUpward`, because an up-arrow is
+   symmetric — the mockup draws `arrow_upward`, which is direction-agnostic.
+   Marking a symmetric icon `AutoMirrored` looks rigorous and is noise.
+5. **start/end padding only**; no absolute `left`/`right`, no `Alignment.CenterEnd`.
+6. **Margin rule** via `HamMarginRule`, whose ticks are height fractions and so
+   cannot be mirrored by a direction change.
+
+### Three bugs found by comparing to the reference
+
+1. **A Latin digit leaked into a chat chip.** `«زمان: 50 دقیقه»` — the raw param is
+   a Latin `50`. A dialog is dismissable and the eye skips it; a chip sits inline
+   in a conversation. Found by the test written specifically to forbid it.
+2. **The local note was the wrong sentence and wrapped.** The long
+   «گفتگو با همیار در حالت محلی فعال نیست…» is the assistant's *bubble* in the
+   mockup; the `.local-note` is the short line. Shipping the long one there
+   wrapped it to two lines and stranded the `wifi_off` icon vertically centred
+   between them, where it belonged to neither. Split into
+   `ChatFormat.reasonText` (a bubble) and `ChatFormat.localNoteText` (the note),
+   and set at `labelMedium` because the 13sp link was what cost the width.
+3. **The preview's LOCAL thread was fiction.** It showed two bubbles, but in
+   LOCAL mode there is no input, so the user cannot have sent anything. The
+   mockup's own LOCAL variant has an empty thread; so does the preview now.
+
+### Recorded, not acted on
+
+- **`19-ai-settings.html` governs D1/D2, which shipped earlier today against no
+  reference.** The deltas are real and named: the model list wants a **search box**
+  («جست‌وجوی مدل…»), **radio** selection rather than tap-to-apply, a
+  **«تازه‌سازی فهرست»** refresh, a **recommended-model** badge («پیشنهاد هم‌درس»),
+  and the proxy as a **sub-screen** with **«آزمون اتصال»**. I did not rework them
+  in this change — the ask was the chat screen and the dialog — so they are
+  recorded as open items rather than left to be discovered as a surprise.
+- The mockup shows `arrow_upward` for send; Material Symbols was never adopted
+  (DECISIONS.md §6), so the equivalent of `material-icons-extended` is used.
+- Conversation is capped at 80 messages in memory and is not persisted (above).
+- The chat fetch is not cancellation-aware: leaving the screen mid-request does not
+  cancel it. The previews are debug-only and stateless, so this is not exercised
+  by the seeded renders.

@@ -580,8 +580,21 @@ checking it against the actual codebase. Decisions, with the evidence that force
 
 ### Deferred on purpose (not forgotten)
 
-- [ ] **B1/B2** chat UI + voice — voice dropped by decision; chat UI blocked on the
-      owner's mockup, and REMOTE-only when it lands.
+- [x] **B1** chat UI — DONE 2026-09-27, unblocked by the owner's mockup
+      `18-chat.html`. 537/537 unit (+14), audit 0, R8 green with all three debug
+      preview hosts absent, 0 FATAL, both mockup states rendered on device
+      (`test-evidence/chat/`). Proposal is INLINE in the conversation, three
+      buttons (انجام بده / ویرایش / بی‌خیال), thinking row, and LOCAL mode removes
+      the input entirely. Room and backup format UNCHANGED at 6: the conversation
+      is session-only because persisting it would break the `ai_history`
+      digest-only invariant. **The A3 dialog was re-walked against the new
+      reference and changed**: the mockup's `.action-actions` is a 3-column grid,
+      so the primary is RIGHTMOST, which reverses REBUILD §4.6's older
+      "primary LAST" rule for confirmations. §4.6 amended, `DECISIONS.md` §9
+      records it. Three bugs found by comparing: a Latin `50` leaked into a chip,
+      the local note used the mockup's long bubble sentence and wrapped (stranding
+      the wifi icon), and the preview's LOCAL thread showed bubbles that were
+      fiction. **B2 voice stays cancelled** by the owner's earlier decision.
 - [ ] **C1 remainder** — only the tools A1 actually lands; see A1.
 - [ ] **C2** `ai_memory` — deferred to keep the backup format at v6 for the pending
       gold restore.
@@ -612,3 +625,24 @@ No `connectedAndroidTest`, no `pm clear`, no `uninstall` this round.
 - `STUDY_ADVISOR` measured **67.3 s** against the 90 s budget on device. Inside the
   contract but a thin margin, and the same class of number as the 43.3 s refine —
   more evidence for chat being REMOTE-only.
+
+## 2026-09-27 — open deltas from mockup 19-ai-settings.html
+
+`19-ai-settings.html` arrived in the same package and governs **D1/D2**, which
+shipped earlier on 2026-09-27 against **no** reference. Not reworked in the chat
+change (out of the ask) and recorded here so it is a to-do rather than a surprise.
+The reference wants:
+
+- **D1** a **search box** in the model list («جست‌وجوی مدل…») — noted-not-fixed
+  when D1 shipped, now a concrete requirement.
+- **D1** **radio** selection (`check_circle` / `radio_button_unchecked`) instead of
+  tap-to-apply-and-close, so a model can be highlighted before it is applied.
+- **D1** a **«تازه‌سازی فهرست»** action, and a **recommended-model** badge
+  («سریع · پیشنهاد هم‌درس»).
+- **D2** the proxy as a **sub-screen** (a summary row: «فعال» + host:port) rather
+  than inline fields, with a **«آزمون اتصال»** test button.
+- **Both** settings presented as a settings *list* (icon + title + subtitle +
+  trailing chevron) rather than the current stacked card sections.
+
+Each is a visual-treatment change, not a behaviour change; the underlying fetch,
+proxy routing and persistence are already proven and unchanged.

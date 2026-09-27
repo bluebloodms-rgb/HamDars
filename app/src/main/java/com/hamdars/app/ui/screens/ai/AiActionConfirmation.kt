@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -19,10 +20,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.hamdars.app.ai.agent.AiAction
 import com.hamdars.app.ai.agent.AiActionConfirmModel
 import com.hamdars.app.ai.agent.AiActionConfirmPresenter
 import com.hamdars.app.ai.agent.ConfirmRow
+import com.hamdars.app.ui.theme.Radius
 import com.hamdars.app.ui.theme.Spacing
 
 /**
@@ -45,12 +48,16 @@ import com.hamdars.app.ui.theme.Spacing
  * come out mirrored. Each is asserted in `AiActionConfirmationTest` by checking
  * the source order, and each was walked against the component gallery on device.
  *
- * 1. **Action order.** [dismissButton] is placed BEFORE [confirmButton] in the
- *    `Row` below, and the buttons are our own rather than Material3's
- *    `AlertDialog` slots. In a forced-RTL row the first child renders rightmost,
- *    so the primary action lands last in reading order — REBUILD §4.6, "primary
- *    action LAST in RTL rows". Material3's own dialog slots do not guarantee
- *    this, which is the second reason for the hand-built row.
+ * 1. **Action order — primary FIRST, on the right.** Re-walked 2026-09-27
+ *    against mockup `18-chat.html` → `.action-actions`, a 3-column grid whose
+ *    first cell is «انجام بده». In a forced-RTL grid the first cell is the
+ *    rightmost, so the primary action leads. This **supersedes** REBUILD §4.6's
+ *    "primary action LAST in RTL rows" for confirmation surfaces: §4.6's rule is
+ *    about a row you *scan* (nav, lists), while a confirmation is a small control
+ *    group the user reaches for, and the owner drew it this way. §4.6 was amended
+ *    and `docs/design/DECISIONS.md` §9 records it. The buttons are our own rather
+ *    than Material3's dialog slots, because the framework does not guarantee the
+ *    order.
  * 2. **Field rows.** The Persian label comes first in each [FieldRow], so it sits
  *    on the RIGHT and the value on the left — the direction a Persian reader
  *    starts from.
@@ -114,32 +121,49 @@ fun AiActionConfirmation(
                 }
             }
         },
-        // See RTL element 1 above: dismiss first, confirm second, in ONE row, so
-        // the order is ours to reason about instead of a framework default.
+        // Re-walked 2026-09-27 against mockup 18-chat's `.action-actions`
+        // (a 3-column grid, so the primary lands RIGHTMOST in forced RTL). See
+        // RTL element 1. Confirm is therefore FIRST here too: two confirmation
+        // surfaces in one feature must not disagree about which side the
+        // primary button is on.
         confirmButton = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // M3's TextButton defaults to colorScheme.primary, which made the
-                // dismiss button green too — so on a non-destructive dialog both
-                // actions carried equal weight and the dialog had no emphasis
-                // hierarchy at all. The safe option is deliberately the quieter one.
+                // Same shape as the action card's `.btn` (44dp, Radius.Input,
+                // filled) so the two read as one family rather than a filled
+                // button next to a bare label.
+                androidx.compose.material3.Button(
+                    onClick = onConfirm,
+                    enabled = !busy,
+                    shape = RoundedCornerShape(Radius.Input),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = if (model.destructive) {
+                            MaterialTheme.colorScheme.errorContainer
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        contentColor = if (model.destructive) {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        } else {
+                            MaterialTheme.colorScheme.onPrimary
+                        },
+                    ),
+                    contentPadding = PaddingValues(horizontal = Spacing.S4, vertical = 0.dp),
+                    modifier = Modifier.height(44.dp),
+                ) {
+                    Text(model.confirmLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
+                // The safe option stays the quiet one: M3's TextButton defaults to
+                // colorScheme.primary, which once made both actions equally green
+                // and left the dialog with no emphasis hierarchy at all.
                 TextButton(onClick = onDismiss, enabled = !busy) {
                     Text(
                         model.dismissLabel,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                TextButton(onClick = onConfirm, enabled = !busy) {
-                    Text(
-                        model.confirmLabel,
-                        color = if (model.destructive) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
+                        style = MaterialTheme.typography.labelLarge,
                     )
                 }
             }

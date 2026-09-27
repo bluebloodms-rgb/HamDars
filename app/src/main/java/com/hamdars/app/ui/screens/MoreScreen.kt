@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Bedtime
@@ -74,6 +75,7 @@ fun MoreScreen(
 
         SectionHeader("تنظیمات")
         MoreItem("تنظیمات", Icons.Default.Settings, "تنظیمات") { navController?.navigate("settings") }
+        MoreItem(MoreVm.chatLabel(aiMode), Icons.Default.Forum, "گفتگو با همیار") { navController?.navigate("chat") }
         MoreItem(MoreVm.aiLabel(aiMode), Icons.Default.Psychology, "هوش مصنوعی") { navController?.navigate("ai-settings") }
         MoreItem("کار با مرورگر رایانه", Icons.Default.Computer, "کار با مرورگر رایانه") { navController?.navigate("webremote") }
         MoreItem("پشتیبان‌گیری و بازیابی", Icons.Default.Backup, "پشتیبان‌گیری و بازیابی") { navController?.navigate("backup") }

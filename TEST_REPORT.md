@@ -3194,3 +3194,58 @@ count — a whole title that *is* one of them really is a statement, not a name.
   `docs/TODO.md` for an owner decision rather than redesigned here.
 - The chat path could not be exercised on device: B1 makes chat REMOTE-only and no server
   is configured, which the app correctly enforces («چت فقط در حالت اتصال به سرور در دسترسه»).
+
+---
+
+## 2026-09-27 — Order 4: `gen_status.sh --self-check`
+
+`gen_status.sh` has destroyed real content **twice**: once when `render` overwrote the
+file with `>` and ate the design-phase-3 handover, and once when an awk/sed range
+dropped the last line of a section whose following header was absent. Both times the
+script **reported success**. So "the status document is safe to regenerate" was a
+claim, not a checked property. It is checked now.
+
+`--self-check` runs on a scratch copy and asserts four properties, then exits non-zero
+on the first failure:
+
+1. **Idempotent** — two consecutive runs are byte-identical once the single volatile
+   line (the `Generated:` header, which carries a timestamp and the dirty-file count)
+   is masked. A generator whose output drifts between runs cannot be reviewed.
+2. **Lossless** — a sentinel seeded into each human-owned section (§3, §4, §6) survives
+   a regenerate verbatim. This is the property that actually broke, twice.
+3. **No stale template** — a section holding only a generated placeholder is *replaced*,
+   not preserved. If the `_(`…`)_` guard were dropped, a template would be kept forever
+   and §3 would show it no matter what a human wrote there.
+4. **Contained** — no sentinel leaked into the real `STATUS_FOR_REVIEW.md`.
+
+Two design points worth recording, because both were wrong in a first draft:
+
+- **The self-check renders through `bash "$0" --print` rather than reimplementing the
+  logic.** A self-check with its own copy of the render path proves nothing about the
+  render path.
+- **`OUT` is now overridable** so the check can run against a copy. A self-check that
+  can only run destructively is a self-check nobody runs, and the whole history of this
+  script is destructive failures.
+- The placeholder check deliberately uses a placeholder string that is **not** the
+  generator's own default. The first draft used the real default
+  (`_(none recorded yet…)_`) and so could never pass: the generator substitutes its
+  default when a section is empty, so that string is in the output either way. The
+  assertion is now that a *distinct* placeholder shape is absent afterwards.
+- A missing section is a hard failure, not a skip — if the generator ever renames a
+  heading, the check must notice instead of quietly testing two sections out of three.
+
+### Cases
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| O4.1 | Clean self-check: all four properties | `bash tooling/gen_status.sh --self-check` | PASS — exit 0 |
+| O4.2 | **Injected regression**: `extract_section '6. Session log'` → `'6. Session logs'` (a realistic title typo) | self-check | PASS — caught: `sentinel for section 6 was DESTROYED by a regenerate`, exit 1 |
+| O4.3 | **Injected regression**: placeholder guard in `extract_section` replaced with `if False:` | self-check | PASS — caught: `a generated placeholder was PRESERVED instead of replaced`, exit 1 |
+| O4.4 | `bash -n` syntax check | `bash -n tooling/gen_status.sh` | PASS |
+| O4.5 | The real status file is never modified by the self-check | digest of `STATUS_FOR_REVIEW.md` before/after | PASS — byte-identical across all runs above, including the two failing ones |
+
+An earlier attempt to inject the §6 regression died with `command not found` and exit
+127 rather than the intended `self-check FAILED` message. It was still a *detection*,
+via `set -e` inside the broken script, but it did not exercise the sentinel assertion —
+so the regression was re-injected in a syntactically valid form (a title typo) to prove
+the assertion itself fires. Stated rather than presented as a clean first result.

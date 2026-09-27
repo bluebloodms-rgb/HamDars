@@ -5,12 +5,19 @@
 # because a hand-maintained status document is exactly the thing that goes
 # stale and starts lying (this repo's retired HANDOFF.md is the proof).
 #
-# Usage: bash tooling/gen_status.sh            # writes STATUS_FOR_REVIEW.md
-#        bash tooling/gen_status.sh --print    # dry run, prints to stdout
+# Usage: bash tooling/gen_status.sh              # writes STATUS_FOR_REVIEW.md
+#        bash tooling/gen_status.sh --print      # dry run, prints to stdout
+#        bash tooling/gen_status.sh --self-check # proves it is idempotent and
+#                                                # lossless, touches nothing
+#
+# OUT is overridable so --self-check can exercise the generator against a
+# scratch copy. That is the whole reason it is overridable: the previous
+# incident was this script DESTROYING a section of the real file, and a
+# self-check that can only run destructively is a self-check nobody runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-OUT="STATUS_FOR_REVIEW.md"
+OUT="${OUT:-STATUS_FOR_REVIEW.md}"
 MODE="${1:-write}"
 
 # ---- facts pulled from the build files, not from memory ----
@@ -90,6 +97,78 @@ SESSION_BLOCK="${SESSION_BLOCK:-$(extract_section '6. Session log')}"
 [ -n "$UNVERIFIED_BLOCK" ] || UNVERIFIED_BLOCK="_(none recorded yet — add them here and re-run the generator)_"
 [ -n "$DECISIONS_BLOCK" ] || DECISIONS_BLOCK="_(none recorded yet — add them here and re-run the generator)_"
 [ -n "$SESSION_BLOCK" ] || SESSION_BLOCK="_(none recorded yet — add them here and re-run the generator)_"
+
+# ---- self-check ---------------------------------------------------------
+# WHY THIS EXISTS. This script has twice destroyed real content: once when
+# `render` overwrote the file with `>` and ate the design-phase-3 handover, and
+# once when an awk/sed range dropped the last line of a section whose following
+# header was absent. Both times the damage was SILENT — the script reported
+# success. A generator that has lost data twice deserves a test that proves it
+# cannot, so "the status document is safe to regenerate" stops being a claim.
+#
+# Two properties, both checked on a SCRATCH copy:
+#   1. IDEMPOTENCE — two consecutive runs are byte-identical once the single
+#      volatile line (the Generated: header, which carries a timestamp) is
+#      masked. A generator whose output drifts between runs cannot be reviewed.
+#   2. LOSSLESSNESS — a sentinel dropped into each human-owned section (§3, §4,
+#      §6) survives a regenerate verbatim. This is the one that actually broke.
+if [ "$MODE" = "--self-check" ]; then
+  TMP="$(mktemp -d)"
+  trap 'rm -rf "$TMP"' EXIT
+  SCRATCH="$TMP/STATUS_FOR_REVIEW.md"
+  cp "$OUT" "$SCRATCH"
+
+  # Render through this same script so the check cannot drift from the real
+  # render path — a self-check that reimplements the logic proves nothing.
+  gen() { OUT="$SCRATCH" bash "$0" --print; }
+  mask() { sed -E 's/^Generated: .*/Generated: <masked>/'; }
+
+  gen | mask > "$TMP/a"
+  gen | mask > "$TMP/b"
+  if ! diff -q "$TMP/a" "$TMP/b" >/dev/null; then
+    echo "gen_status self-check FAILED: two consecutive runs differ"
+    diff -u "$TMP/a" "$TMP/b" | head -40
+    exit 1
+  fi
+  echo "  idempotent: two consecutive runs are byte-identical (Generated: header masked)"
+
+  python3 tooling/selfcheck_seed.py "$SCRATCH"
+  gen > "$TMP/c"
+  for n in 3 4 6; do
+    if ! grep -q "SENTINEL-SECTION-$n-KEEP" "$TMP/c"; then
+      echo "gen_status self-check FAILED: sentinel for section $n was DESTROYED by a regenerate"
+      exit 1
+    fi
+  done
+  echo "  lossless: sentinels in sections 3, 4 and 6 all survived the regenerate"
+
+  # The mirror image, and a bug the sentinel sweep CANNOT see: a section still
+  # holding a generated placeholder must be REPLACED, not preserved. If the
+  # `_(`…`)_` guard in extract_section were dropped, a template would be kept
+  # forever and §3 would show the template no matter what a human wrote there.
+  #
+  # The scratch placeholder is deliberately NOT the generator's own default text
+  # (an earlier draft of this check used that string, and so could never pass —
+  # the generator substitutes its default, so the string is always in the
+  # output). A DISTINCT placeholder shape is used, and the assertion is that it
+  # is ABSENT afterwards. No sentinel is seeded here: adding one would make the
+  # section non-placeholder and the guard would correctly preserve it.
+  printf '# scratch\n\n## 3. Unverified items\n\n_(GENERATED-PLACEHOLDER-DO-NOT-KEEP)_\n\n## 4. Open decisions needing human judgment\n\nplaceholder four\n\n## 6. Session log\n\nplaceholder six\n' > "$TMP/ph.md"
+  OUT="$TMP/ph.md" bash "$0" --print > "$TMP/ph.out"
+  if grep -q 'GENERATED-PLACEHOLDER-DO-NOT-KEEP' "$TMP/ph.out"; then
+    echo "gen_status self-check FAILED: a generated placeholder was PRESERVED instead of replaced"
+    exit 1
+  fi
+  echo "  no stale template: a placeholder-only section is replaced, not preserved"
+
+  if grep -q "SENTINEL-SECTION-" "$OUT"; then
+    echo "gen_status self-check FAILED: a sentinel leaked into the real $OUT"
+    exit 1
+  fi
+  echo "  contained: the real $OUT was not modified"
+  echo "gen_status self-check: PASS"
+  exit 0
+fi
 
 render() {
 cat <<EOF

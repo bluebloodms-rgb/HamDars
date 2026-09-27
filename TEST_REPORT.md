@@ -2193,3 +2193,67 @@ beside it; margin rule clear of content on every route; nav order unchanged.
 
 Verified at fontScale 130% in both themes: `pomodoro_130_light.png`,
 `pomodoro_130_dark.png`. 0 FATAL, audit 0.
+
+## Regression pass — INCOMPLETE, device locked mid-run (2026-09-27)
+
+| Step | Result |
+|---|---|
+| `./gradlew :app:testDebugUnitTest` | **340 / 340, 0 failures** |
+| `./gradlew :app:assembleRelease` (R8) | **green** |
+| `python3 tooling/audit_strings.py` | **total 0** |
+| clock grep (`LocalDateTime.now` etc. outside `AppClock`) | **0** |
+| `monkey -p com.hamdars.app 400` | **inconclusive — see below** |
+| scripted tab storm (5 tabs x 4 visits) | **0 FATAL, process alive** |
+| `study_logs` after storm | **0 rows** |
+| owner data after storm | courses 6 · sessions 9 · tasks 2 · plan_chunks 5 · decks 2 · cards 1 — **unchanged** |
+| `restore-if-wiped` | intact |
+| explicit `RESET_POMO` + service check | done; 0 `PomodoroService` |
+| **golden-path walk** | **NOT DONE** |
+| `STATUS_FOR_REVIEW.md` | **NOT regenerated** |
+
+**The monkey run proved nothing and is reported as such.** All 400 events
+injected but every one failed: `IOException ... /dev/input/event0: open failed:
+EACCES`. The injector is not permitted to write input events on this device, so
+the run exercised no app code. It is not counted as a pass.
+
+Substituted for it: a scripted tab storm — all five tabs, four cycles, a UI dump
+between each — with 0 FATAL and the process alive throughout. That is weaker than
+a monkey run and is not presented as equivalent.
+
+**Then the device locked and the walk could not be completed.** The screen timed
+out during the storm and the keyguard engaged; the device has a PIN, which I do
+not have and will not guess — repeated wrong entries risk a hard lockout, and it
+is the owner's credential. All UI interaction stopped at that point.
+
+What that costs, stated plainly:
+
+- The **golden-path walk (today → task quick-add → vocab review → pomodoro
+  start/RESET) did not happen.** The pomodoro leg in particular is unverified on
+  the final build; the *same* path was verified on an earlier build during the
+  RESET tool work (`test-evidence/kit_ring_rtl.png` plus the on-device RESET
+  proof), but that is not the build now on the device.
+- **Courses, Course detail and Onboarding are compile- and suite-verified only.**
+  Every earlier screen in this phase was device-verified at 130% in both themes;
+  these three were not, because the lock happened first. They are low-risk —
+  header composition and one text style, on screens whose palettes were already
+  proven — but "low risk" is not "verified", and they should be looked at.
+- `STATUS_FOR_REVIEW.md` is **not** regenerated. Regenerating it now would
+  publish a status claiming a verification pass that did not complete.
+
+**The app and the owner's data are fine.** The keyguard is a device state, not an
+app one: the database is intact and byte-identical to the pre-session export
+(`restore-if-wiped` intact, `study_logs` 0), the pomodoro is explicitly reset, no
+service is running, and the last build is installed.
+
+### What the golden path would have done, and why it writes nothing
+
+Worth writing down for whoever resumes it, because the naive version of this walk
+mutates the owner's data — the same class of problem as the two `study_logs` rows
+earlier today:
+
+- **Task quick-add** — type a Persian sentence, confirm the parse, then dismiss
+  the form **without saving**. The point is the parse and prefill, not the insert.
+- **Vocab review** — open the session, verify it renders, then back out **without
+  grading**. A `vocab_review_logs` row is written on grade, not on open.
+- **Pomodoro** — start, then `RESET_POMO`, then the `study_logs` count. The
+  standing rule; now safe by construction.

@@ -268,7 +268,7 @@ fun CourseDetailScreen(
 private fun CourseHeader(course: Course, persian: Boolean, onEditCourse: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(course.name, style = MaterialTheme.typography.headlineSmall)
+            com.hamdars.app.ui.screens.today.RouteTopBar(title = course.name)
             val sub = buildList {
                 if (!course.professor.isNullOrBlank()) add("استاد: " + course.professor!!)
                 if ((course.credits ?: 0) > 0) {

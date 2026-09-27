@@ -91,7 +91,7 @@ fun CoursesScreen(
         },
     ) { pad ->
         Column(Modifier.padding(pad).padding(Spacing.S4)) {
-            Text("درس‌ها", style = MaterialTheme.typography.headlineSmall)
+            com.hamdars.app.ui.screens.today.RouteTopBar(title = "درس‌ها")
             if (state.courses.isNotEmpty()) {
                 Spacer(Modifier.height(Spacing.S1))
                 // The total credits the student is taking this semester.

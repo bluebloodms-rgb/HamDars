@@ -47,7 +47,15 @@ fun WelcomeCarousel(onSkip: () -> Unit, onFinish: () -> Unit) {
             ) {
                 SlideArt(slide.art)
                 Spacer(Modifier.height(Spacing.S6))
-                Text(slide.title, style = MaterialTheme.typography.headlineSmall)
+                // The slide title is the page's focal line; headlineSmall made
+                // it the same weight as the body beneath it. Spec's headline
+                // (24/32) gives the pair a hierarchy.
+                Text(
+                    slide.title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
                 Spacer(Modifier.height(Spacing.S2))
                 Text(
                     slide.body,

@@ -22,7 +22,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -206,11 +208,33 @@ fun TasksScreen(
                 onClick = { showForm = true },
                 text = { Text("تسک جدید") },
                 icon = { Icon(Icons.Default.Add, null) },
+                shape = RoundedCornerShape(com.hamdars.app.ui.theme.HamShapes.Fab),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             )
         },
     ) { pad ->
-        Column(Modifier.padding(pad).padding(Spacing.S4)) {
-            Text("تسک‌ها", style = MaterialTheme.typography.headlineSmall)
+       // 4dp rule 12dp in from the RTL start (physical right), fixed to the
+       // viewport. CenterStart, not CenterEnd: in forced RTL, End is the LEFT.
+       Box(Modifier.fillMaxSize()) {
+        com.hamdars.app.ui.screens.today.MarginRuleHost(
+            Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 12.dp),
+        )
+        Column(
+            Modifier
+                .padding(pad)
+                .padding(start = 26.dp, end = 24.dp, top = 24.dp),
+        ) {
+            com.hamdars.app.ui.screens.today.TodayTopBar(
+                greeting = "کارها",
+                dateText = com.hamdars.app.ui.screens.today.hamHeaderText(
+                    viewModel.appClock.now().toLocalDate(),
+                    state.persian,
+                ),
+            )
+            Spacer(Modifier.height(Spacing.S3))
             Spacer(Modifier.height(Spacing.S2))
             // Smart quick-add bar: Persian sentence → editable draft (§7, PRD §8).
             com.hamdars.app.ui.screens.ai.QuickAddBar(
@@ -257,14 +281,16 @@ fun TasksScreen(
                         val grouped = state.rows.filter { it.group == group }
                         if (grouped.isNotEmpty()) {
                             stickyHeader(key = "grp_${group.name}") {
+                                // Mockup §.group-title: 12px, 700, muted, and
+                                // hugging the start edge by 2dp.
                                 Text(
                                     group.label,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .background(MaterialTheme.colorScheme.background)
-                                        .padding(vertical = Spacing.S1),
+                                        .padding(top = 16.dp, bottom = 7.dp, start = 2.dp),
                                 )
                             }
                             items(grouped, key = { "${it.task.id}_${it.task.status}" }) { row ->
@@ -282,13 +308,19 @@ fun TasksScreen(
                                         }
                                     },
                                 )
-                                androidx.compose.material3.HorizontalDivider()
+                                // The mockup's own rule between tasks: a 1px
+                                // --ov hairline, not a themed divider.
+                                androidx.compose.material3.HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                    thickness = 1.dp,
+                                )
                             }
                         }
                     }
                 }
             }
-        }
+        } // Column
+        } // Box(fillMaxSize)
     }
 
     detailTask?.let { t ->
@@ -371,30 +403,37 @@ private fun TaskRow(
                 }
                 Text(taskTypeLabel(row.task.type), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.size(Spacing.S2))
-                // Countdown chip: terracotta = overdue, amber container = due today (v3 ramp).
-                val bg = when {
-                    row.countdown.overdue -> MaterialTheme.colorScheme.tertiary
-                    row.countdown.text == "امروز!" -> MaterialTheme.colorScheme.secondaryContainer
-                    else -> MaterialTheme.colorScheme.surfaceVariant
-                }
-                val fg = when {
-                    row.countdown.overdue -> MaterialTheme.colorScheme.onTertiary
-                    row.countdown.text == "امروز!" -> MaterialTheme.colorScheme.onSecondaryContainer
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Box(
-                    Modifier
-                        .background(bg, CircleShape)
-                        .padding(horizontal = Spacing.S2, vertical = Spacing.S1),
-                ) {
-                    Text(row.countdown.text, style = MaterialTheme.typography.labelSmall, color = fg)
-                }
+                // The urgency ramp, via the shared derivation, so a deadline
+                // looks the same here as it does on Today. This used to be
+                // tertiary for overdue — which under «حاشیه‌نویس» is VIOLET,
+                // a course-type colour — and secondaryContainer for due today,
+                // so the same task was amber on one tab and terracotta on
+                // another. The bucket also carries a glyph and a word now, not
+                // just a colour.
+                com.hamdars.app.ui.kit.ham.HamDeadlineChip(
+                    bucket = com.hamdars.app.ui.kit.ham.countdownBucket(
+                        overdue = row.countdown.overdue,
+                        text = row.countdown.text,
+                    ),
+                    text = row.countdown.text,
+                )
             }
         }
         // Priority indicator
+        // Priority is an urgency signal, so it draws from the urgency ramp.
+        // It was tertiary (violet) for HIGH and secondary (terracotta) for
+        // MEDIUM, which spent the warning channel on a static property that
+        // never changes.
+        val pRamp = com.hamdars.app.ui.theme.HamPalettes.urgency(
+            dark = com.hamdars.app.ui.theme.LocalHamDarkTheme.current,
+            bucket = when (row.task.priority) {
+                "HIGH" -> "urgent"
+                "MEDIUM" -> "soon"
+                else -> "normal"
+            },
+        )
         val pColor = when (row.task.priority) {
-            "HIGH" -> MaterialTheme.colorScheme.tertiary
-            "MEDIUM" -> MaterialTheme.colorScheme.secondary
+            "HIGH", "MEDIUM" -> pRamp.content
             else -> MaterialTheme.colorScheme.outline
         }
         Box(

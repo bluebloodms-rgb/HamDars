@@ -689,13 +689,10 @@ private fun TimelineItemRow(
  */
 @Composable
 private fun DeadlineRow(d: TodayViewModel.DeadlineUi) {
-    val bucket = if (d.countdown.overdue) {
-        DeadlineBucket.Urgent
-    } else if (d.countdown.text == "امروز!") {
-        DeadlineBucket.Soon
-    } else {
-        DeadlineBucket.Normal
-    }
+    val bucket = com.hamdars.app.ui.kit.ham.countdownBucket(
+        overdue = d.countdown.overdue,
+        text = d.countdown.text,
+    )
     PaperRow {
         IconTile(
             icon = if (d.countdown.overdue) Icons.Filled.WarningAmber else Icons.Outlined.TaskAlt,

@@ -89,19 +89,11 @@ class TimetableViewModel @Inject constructor(
             persian = st.persianDigits,
             nowMinute = now.hour * 60 + now.minute,
             todayDow = JalaliDate.iranDayOfWeek(now.toLocalDate()),
-            dateText = headerText(now.toLocalDate(), st.persianDigits),
+            dateText = com.hamdars.app.ui.screens.today.hamHeaderText(now.toLocalDate(), st.persianDigits),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
 
     fun deleteSession(id: Long) = viewModelScope.launch { sessionDao.delete(id) }
-}
-
-/** Same format as Today's header: weekday, day, month name, year. */
-private fun headerText(date: java.time.LocalDate, persian: Boolean): String {
-    val j = JalaliDate.fromGregorian(date)
-    val dow = JalaliDate.iranDayOfWeek(date)
-    val raw = "${JalaliDate.WEEKDAYS[dow]} ${j.jd} ${j.monthName} ${j.jy}"
-    return if (persian) PersianDigits.toPersian(raw) else raw
 }
 
 /**

@@ -75,6 +75,21 @@ fun MarginRuleHost(modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * The date line under the brand: weekday, day, month name, year — Jalali, with
+ * Persian digits when the setting is on.
+ *
+ * Shared by every screen's top bar. It was written twice (Today, Timetable)
+ * before being pulled out here, which is exactly how two screens end up
+ * disagreeing about what today's date is.
+ */
+fun hamHeaderText(date: java.time.LocalDate, persian: Boolean): String {
+    val j = com.hamdars.app.core.time.JalaliDate.fromGregorian(date)
+    val dow = com.hamdars.app.core.time.JalaliDate.iranDayOfWeek(date)
+    val raw = "${com.hamdars.app.core.time.JalaliDate.WEEKDAYS[dow]} ${j.jd} ${j.monthName} ${j.jy}"
+    return if (persian) com.hamdars.app.core.format.PersianDigits.toPersian(raw) else raw
+}
+
 /** `.top` — brand and date on the start side, nothing competing on the other. */
 @Composable
 fun TodayTopBar(

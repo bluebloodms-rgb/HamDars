@@ -46,6 +46,21 @@ enum class DeadlineBucket(val wire: String) {
 }
 
 /**
+ * The single place a `Countdown.Info` becomes an urgency bucket.
+ *
+ * Today and Tasks both render the same countdown, and they were picking
+ * different buckets for the same state — Tasks showed due-today in terracotta
+ * while Today showed it in amber, so the colour of a deadline depended on which
+ * tab you were looking at. A shared derivation is the only thing that stops
+ * that coming back.
+ */
+fun countdownBucket(overdue: Boolean, text: String): DeadlineBucket = when {
+    overdue -> DeadlineBucket.Urgent
+    text == "امروز!" -> DeadlineBucket.Soon
+    else -> DeadlineBucket.Normal
+}
+
+/**
  * Deadline chip (DESIGN_SPEC §6): the ramp colour **plus an icon plus an
  * explicit Persian word**. Colour alone is never the signal — roughly one man
  * in twelve cannot separate the urgent terracotta from the amber, and a

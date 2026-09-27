@@ -2047,3 +2047,43 @@ with a danger chip instead of a `tertiaryContainer` note — violet again.
 130% the nav label "برنامه هفتگی" wraps to two lines inside the 80dp bar. It is
 fully legible and not clipped, and shrinking nav type to prevent a wrap would
 cost legibility at 100%, so it is left as is — flagged for the shell pass.
+
+## Design Phase 3 — Tasks (2026-09-27)
+
+Chrome moved to the mockup's grammar: top bar with the brand "کارها" and the
+Jalali date, the 4dp margin rule, the quick-add bar and filter row inside the
+mockup's content box, group titles as the spec's 12px muted labels (were
+`titleMedium` headings), 1px `outlineVariant` rules between tasks, and the FAB in
+`primary` at the 18dp radius with its Persian label kept.
+
+**The date line is now shared.** It was written twice — once in Today, once in
+Timetable — and the Tasks draft I first wrote formatted it as an ISO date with
+Persian digits, which is not the Jalali date every other screen shows. All three
+now call `hamHeaderText` in `TodayChrome`, because the third divergent
+implementation is what forced the extraction.
+
+**A cross-screen inconsistency the mockup pass exposed.** Today and Tasks both
+render the same `Countdown.Info`, and they had picked different buckets for the
+same state: due-today was amber on Today and terracotta on Tasks, so the colour
+of a deadline depended on which tab you were on. Worse, Tasks' overdue chip was
+`colorScheme.tertiary`, which under «حاشیه‌نویس» is **violet** — an overdue task
+was being painted in a course-type colour. Both now derive the bucket from one
+function, `countdownBucket(overdue, text)` in the kit, and the chip is
+`HamDeadlineChip`, so a deadline also carries a glyph and a Persian word instead
+of a bare colour.
+
+Task **priority** had the same defect (violet for HIGH, terracotta for MEDIUM):
+an urgency concept spending the warning channel on a property that never
+changes. It now reads from the urgency ramp.
+
+Pinned by `CountdownBucketTest` (4 tests) including "overdue outranks the
+due-today text", since a row can be both.
+
+**RTL elements checked against the mockup, before polish:** top bar and date
+right-aligned; margin rule on the right; quick-add's "تجزیه" action at the end
+side as `.spark` is in the mockup; filter chips flowing right-to-left with "باز"
+first as the first-declared chip; group title hugging the start edge; checkbox
+and course dot on the start side of each row with the countdown chip at the end.
+
+**Verified at fontScale 130%, both themes**: `tasks_130_light.png`,
+`tasks_130_dark.png`, 0 FATAL. 340 unit tests, 0 failures, audit 0.

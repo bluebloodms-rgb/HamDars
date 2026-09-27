@@ -78,3 +78,40 @@ class DeadlineBucketTest {
         )
     }
 }
+
+/**
+ * The cross-screen guarantee: one countdown, one bucket, whatever tab you are
+ * on. Tasks and Today were rendering the same `Countdown.Info` differently —
+ * due-today was amber on Today and terracotta on Tasks — so the derivation
+ * lives in exactly one function and is pinned here.
+ */
+class CountdownBucketTest {
+    @Test
+    fun `overdue is urgent whatever the text says`() {
+        assertEquals(DeadlineBucket.Urgent, countdownBucket(overdue = true, text = "دیروز"))
+        assertEquals(DeadlineBucket.Urgent, countdownBucket(overdue = true, text = "امروز!"))
+    }
+
+    @Test
+    fun `due today is soon`() {
+        assertEquals(DeadlineBucket.Soon, countdownBucket(overdue = false, text = "امروز!"))
+    }
+
+    @Test
+    fun `everything further out is normal`() {
+        listOf("۳ روز مانده", "۱۰ روز مانده", "۱۸ شهریور", "").forEach { text ->
+            assertEquals(
+                "unexpected bucket for '$text'",
+                DeadlineBucket.Normal,
+                countdownBucket(overdue = false, text = text),
+            )
+        }
+    }
+
+    @Test
+    fun `overdue outranks the due-today text`() {
+        // Guards the ordering: a row can be both overdue and carry the "امروز!"
+        // string, and the worse state must win.
+        assertEquals(DeadlineBucket.Urgent, countdownBucket(overdue = true, text = "امروز!"))
+    }
+}

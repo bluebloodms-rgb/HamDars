@@ -434,8 +434,9 @@ checking it against the actual codebase. Decisions, with the evidence that force
 
 ### Work items, in commit order
 
-- [ ] **0.1** Commit this instruction list BEFORE any code (AGENTS.md: the repo is the
-      memory, chat is not).
+- [x] **0.1** Commit this instruction list BEFORE any code (AGENTS.md: the repo is the
+      memory, chat is not) — DONE as `751c1b2`, eight commits before the first line
+      of production code.
 - [x] **0.2** `fix(ai)`: enforce the `sendCourseNames` privacy toggle. DONE 2026-09-27
       (352/352 unit, audit 0, R8 green, 0 FATAL, device-verified — `ai_history` row
       `STUDY_ADVISOR/LOCAL/success/67263 ms`; 15-table row digest byte-identical).

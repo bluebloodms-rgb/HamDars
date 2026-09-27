@@ -2009,3 +2009,41 @@ offered as cleanup.
 
 336 unit tests, 0 failures (clean run, +4 in `PomodoroEngineTest`), audit 0,
 release build, 0 FATAL.
+
+## Design Phase 3 — Timetable (2026-09-27)
+
+**The hour-grid stays.** The mockup draws a 6-day card grid; the app has an
+hour-grid with a time gutter, a now-line and precisely positioned blocks, and
+that is what makes overlaps legible. Rewriting it to match the mockup would
+delete a feature to gain a screenshot, so the chrome moves and the mechanics do
+not. Recorded in `docs/design/DECISIONS.md`.
+
+**RTL elements checked against the mockup, before any polish** (the standing
+rule added today):
+
+| Element | Finding |
+|---|---|
+| Time gutter side | Right — first child of a `Row` in forced RTL. Correct: reading starts at the right. |
+| Day column order | شنبه rightmost, then یکشنبه, دوشنبه. Saturday-first (`0=Saturday`) holds. |
+| Today highlight | On یکشنبه, matching the header date. Correct. |
+| Horizontal scroll origin | Starts at the right edge (RTL content). Correct. |
+| Hour label alignment | `Alignment.TopStart` → right. Correct. |
+| Margin rule vs content | 26dp start padding keeps the 4dp rule clear of the day cards. |
+| Nav reading order | امروز → برنامه هفتگی → تسک‌ها → تقویم → بیشتر, right to left; active pill on برنامه هفتگی. Correct. |
+
+**One real defect, found by that check rather than by looking.** The now-line
+was `colorScheme.tertiary`. Under «حاشیه‌نویس» tertiary is **violet**, and
+violet is how this very screen paints a course *type* — so the "you are here"
+line read as another category instead of a position. It is now `primary`: a
+position belongs to the study/green channel, not the accent one.
+
+Also: day headers are 9dp cards with a hairline (was a full-bleed `CircleShape`
+pill, which the mockup does not use), session blocks are 9dp (was the 18dp card
+radius, too round for a 120dp column), and the overlap banner is a `PaperRow`
+with a danger chip instead of a `tertiaryContainer` note — violet again.
+
+**Verified at fontScale 130%, both themes**: `timetable_130_light.png`,
+`timetable_130_dark.png`, 0 FATAL. One behaviour recorded rather than fixed: at
+130% the nav label "برنامه هفتگی" wraps to two lines inside the 80dp bar. It is
+fully legible and not clipped, and shrinking nav type to prevent a wrap would
+cost legibility at 100%, so it is left as is — flagged for the shell pass.

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -75,14 +77,31 @@ class TimetableViewModel @Inject constructor(
         /** Minutes since midnight (for the now-line); Iranian day of week. */
         val nowMinute: Int = 0,
         val todayDow: Int = 0,
+        /** Header date, same format as Today's (Persian digits when enabled). */
+        val dateText: String = "",
     )
 
     val state = combine(sessionDao.observeAll(), courseDao.observeAll(), settingsRepo.observe()) { s, c, st ->
         val now = clock.now()
-        UiState(s, c.associateBy { it.id }, st.persianDigits, now.hour * 60 + now.minute, JalaliDate.iranDayOfWeek(now.toLocalDate()))
+        UiState(
+            sessions = s,
+            courses = c.associateBy { it.id },
+            persian = st.persianDigits,
+            nowMinute = now.hour * 60 + now.minute,
+            todayDow = JalaliDate.iranDayOfWeek(now.toLocalDate()),
+            dateText = headerText(now.toLocalDate(), st.persianDigits),
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
 
     fun deleteSession(id: Long) = viewModelScope.launch { sessionDao.delete(id) }
+}
+
+/** Same format as Today's header: weekday, day, month name, year. */
+private fun headerText(date: java.time.LocalDate, persian: Boolean): String {
+    val j = JalaliDate.fromGregorian(date)
+    val dow = JalaliDate.iranDayOfWeek(date)
+    val raw = "${JalaliDate.WEEKDAYS[dow]} ${j.jd} ${j.monthName} ${j.jy}"
+    return if (persian) PersianDigits.toPersian(raw) else raw
 }
 
 /**
@@ -103,9 +122,33 @@ fun TimetableScreen(
     val courses = state.courses
     val persian = state.persian
 
-    Column(Modifier.padding(Spacing.S4)) {
-        Text("برنامه هفتگی", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(Spacing.S2))
+   // The mockup's page furniture. The hour-grid below is NOT the mockup's
+   // 6-day card grid and must not become one: the app's version carries a time
+   // gutter, a now-line and precise block positioning, which is what makes
+   // overlaps visible. The mockup is a visual reference, not a feature list.
+   Box(Modifier.fillMaxSize()) {
+    // 4dp rule 12dp in from the RTL start (physical right) edge, fixed to the
+    // viewport. CenterStart, not CenterEnd: in a forced-RTL layout End is the
+    // physical LEFT — the bug that put Today's rule on the wrong side.
+    com.hamdars.app.ui.screens.today.MarginRuleHost(
+        Modifier
+            .align(Alignment.CenterStart)
+            .padding(start = 12.dp),
+    )
+    Column(
+        Modifier
+            .padding(start = 26.dp, end = 24.dp, top = 24.dp),
+    ) {
+        com.hamdars.app.ui.screens.today.TodayTopBar(
+            greeting = "برنامه هفتگی",
+            dateText = state.dateText,
+        )
+        Spacer(Modifier.height(Spacing.S3))
+        com.hamdars.app.ui.screens.today.SectionHead(
+            title = "هفتهٔ جاری",
+            actionLabel = null,
+            onAction = null,
+        )
 
         if (sessions.isEmpty()) {
             com.hamdars.app.ui.kit.ham.HamEmptyState(
@@ -119,15 +162,34 @@ fun TimetableScreen(
         val overlaps = detectOverlaps(sessions)
         val overlappedIds = overlaps.flatMap { listOf(it.first.id, it.second.id) }.toSet()
         if (overlaps.isNotEmpty()) {
-            Text(
-                "توجه: تداخل زمانی بین " + PersianDigits.num(overlaps.size, persian) + " جفت کلاس وجود داره",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(Radius.Card))
-                    .padding(Spacing.S2),
-            )
+            // Mockup §.list: icon tile + text + a chip. Not a bare coloured
+            // note, and not tertiaryContainer — under this palette tertiary is
+            // violet, so an overlap warning in violet reads as decoration.
+            com.hamdars.app.ui.screens.today.PaperRow {
+                com.hamdars.app.ui.screens.today.IconTile(
+                    icon = androidx.compose.material.icons.Icons.Outlined.WarningAmber,
+                    contentDescription = null,
+                    tint = com.hamdars.app.ui.theme.HamPalettes.urgency(
+                        com.hamdars.app.ui.theme.LocalHamDarkTheme.current, "urgent",
+                    ).content,
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "تداخل زمانی",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        PersianDigits.num(overlaps.size, persian) + " جفت کلاس روی هم افتاده‌اند",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                com.hamdars.app.ui.kit.ham.HamDeadlineChip(
+                    bucket = com.hamdars.app.ui.kit.ham.DeadlineBucket.Urgent,
+                    text = "بررسی",
+                )
+            }
             Spacer(Modifier.height(Spacing.S2))
         }
         // Visible time range: default 6..22, expands if sessions fall outside.
@@ -179,9 +241,22 @@ fun TimetableScreen(
                                 .fillMaxWidth()
                                 .height(Spacing.S6)
                                 .background(
-                                    if (isToday) MaterialTheme.colorScheme.primaryContainer
-                                    else Color.Transparent,
-                                    CircleShape,
+                                    if (isToday) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    },
+                                    RoundedCornerShape(9.dp,
+                                    ),
+                                )
+                                .border(
+                                    if (isToday) 0.dp else StrokeWidth.Hairline,
+                                    if (isToday) {
+                                        Color.Transparent
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    },
+                                    RoundedCornerShape(9.dp),
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -233,7 +308,8 @@ fun TimetableScreen(
             }
         }
         } // end else (non-empty sessions)
-    }
+    } // Column
+    } // Box(fillMaxSize): the margin rule is a sibling of the scrolling content
 
     deleteTarget?.let { s ->
         ConfirmDialog(
@@ -286,8 +362,10 @@ private fun SessionBlock(
             .padding(horizontal = Spacing.S1)
             .height(heightDp.dp)
             .fillMaxWidth()
-            .background(color.copy(alpha = 0.25f), RoundedCornerShape(Radius.Card))
-            .border(borderWidth, borderColor, RoundedCornerShape(Radius.Card))
+            // The mockup's `.class` is 9dp; a 120dp-wide day column does not
+            // have room for an 18dp card radius.
+            .background(color.copy(alpha = 0.25f), RoundedCornerShape(9.dp))
+            .border(borderWidth, borderColor, RoundedCornerShape(9.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Column(Modifier.padding(Spacing.S1)) {
@@ -308,8 +386,13 @@ private fun SessionBlock(
 }
 
 /**
- * Animated "now" line (D4): tertiary rule with a dot, gently pulsing.
+ * Animated "now" line (D4): a rule that pulses gently.
  * Static when the system remove-animations setting is on.
+ *
+ * Primary, not tertiary. Under «حاشیه‌نویس» tertiary is violet, and violet is
+ * how the timetable paints a course *type* — a violet "you are here" line read
+ * as another category rather than as a position. "Where am I now" belongs to
+ * the study/green channel, not the accent one.
  */
 @Composable
 private fun NowLine(yDp: Float) {
@@ -339,7 +422,7 @@ private fun NowLine(yDp: Float) {
             .fillMaxWidth()
             .height(StrokeWidth.Thick)
             .background(
-                MaterialTheme.colorScheme.tertiary.copy(alpha = alpha),
+                MaterialTheme.colorScheme.primary.copy(alpha = alpha),
                 CircleShape,
             ),
     )

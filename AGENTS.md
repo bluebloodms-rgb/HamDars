@@ -76,6 +76,18 @@
   0 FATAL + touched surfaces re-verified on device + docs + commit + push.
 
 ## UI / deploy conventions
+- **RTL check comes before polish.** Proven on 2026-09-27: `Alignment.CenterEnd`
+  in a forced-RTL layout is the physical *left*, which put Today's margin rule
+  and hero bar on the wrong side — and both *looked* plausible in a screenshot.
+  Visual inspection does not catch RTL bugs; comparing against the mockup does.
+  So for every screen: capture the render **next to its reference mockup** and
+  walk the RTL-prone elements *before* any round-2 polish —
+  (a) which side each element aligns to, (b) swipe/gesture direction,
+  (c) progress fill and arc direction (`Canvas` does not inherit layout
+  direction — see `HamProgressRing`), (d) reading order of list/nav items,
+  (e) `start`/`end` padding and any `TextAlign`. Fix RTL in the first round;
+  never let it slip to a polish pass. Each screen's commit must **name the
+  RTL-prone elements it checked**.
 - Persian-first RTL: `LocalLayoutDirection` forced RTL, `AutoMirrored` icons,
   Persian digits/dates via `PersianDigits`/`JalaliDate`, `toLatinDigits()`
   before parsing any user input. Plain Persian wording, no transliterated

@@ -23,7 +23,140 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.hamdars.app.ui.theme.Spacing
 import androidx.compose.ui.unit.dp
+import com.hamdars.app.ai.proxy.ProxyConfig
+import com.hamdars.app.ai.proxy.ProxyProblem
+import com.hamdars.app.ai.proxy.ProxySettings
+import com.hamdars.app.ai.proxy.ProxyType
+import com.hamdars.app.ui.kit.ChipSelectRow
 import com.hamdars.app.ui.kit.SectionLabel
+
+/**
+ * Proxy configuration. Optional, off by default, and never a required field: an
+ * unset proxy must behave exactly as before this existed, which is why
+ * [ProxyConfig.toProxy] returns null for `NONE` rather than a "direct" proxy.
+ */
+internal data class ProxyUiState(
+    val type: ProxyType = ProxyType.NONE,
+    val host: String = "",
+    val port: String = "",
+    val user: String = "",
+    val passSet: Boolean = false,
+    val baseUrl: String = "",
+)
+
+/**
+ * Plain state and a save lambda rather than the whole ViewModel: this section
+ * owns one setting, and taking a ViewModel made it impossible to render without
+ * a Hilt graph — which is exactly what the debug preview host needs.
+ */
+@Composable
+internal fun ProxySection(state: ProxyUiState, onSave: (ProxySettings) -> Unit) {
+    var type by remember(state.type) { mutableStateOf(state.type) }
+    var host by remember(state.host) { mutableStateOf(state.host) }
+    var port by remember(state.port) { mutableStateOf(state.port) }
+    var user by remember(state.user) { mutableStateOf(state.user) }
+    var pass by remember { mutableStateOf("") }
+
+    val draft = ProxySettings(
+        type = type,
+        host = host,
+        port = port.toIntOrNull() ?: 0,
+        user = user,
+        password = pass,
+    )
+    val problem = ProxyConfig.validate(draft)
+
+    Spacer(Modifier.height(Spacing.S2))
+    SectionLabel("پروکسی (اختیاری)")
+    Text(
+        "اگر سرویس هوش مصنوعی از طریق فیلتر در دسترس نیست، نشانی پروکسی را بنویس.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(Spacing.S2))
+    ChipSelectRow(
+        options = listOf(
+            ProxyType.NONE to "بدون پروکسی",
+            ProxyType.HTTP to "HTTP",
+            ProxyType.SOCKS to "SOCKS5",
+        ),
+        selected = type,
+        onSelect = { type = it },
+    )
+    if (type != ProxyType.NONE) {
+        Spacer(Modifier.height(Spacing.S2))
+        OutlinedTextField(
+            value = host,
+            onValueChange = { host = it },
+            label = { Text("نشانی پروکسی") },
+            singleLine = true,
+            isError = problem != null,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(Spacing.S2))
+        OutlinedTextField(
+            value = port,
+            onValueChange = { port = it.filter { c -> c.isDigit() }.take(5) },
+            label = { Text("درگاه") },
+            singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+            ),
+            isError = problem == ProxyProblem.BAD_PORT,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (ProxyConfig.credentialsSupported(type)) {
+            Spacer(Modifier.height(Spacing.S2))
+            OutlinedTextField(
+                value = user,
+                onValueChange = { user = it },
+                label = { Text("نام کاربری پروکسی (اختیاری)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(Spacing.S2))
+            OutlinedTextField(
+                value = pass,
+                onValueChange = { pass = it },
+                label = { Text(if (state.passSet) "گذرواژه ذخیره شده — برای جایگزینی بنویس" else "گذرواژه پروکسی (اختیاری)") },
+                singleLine = true,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
+                    autoCorrect = false,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            Spacer(Modifier.height(Spacing.S2))
+            Text(
+                "برای SOCKS5 نام کاربری و گذرواژه پشتیبانی نمی‌شود. اگر پروکسی‌ات رمز دارد، از نوع HTTP استفاده کن.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        // A proxy sees the traffic, so an http:// endpoint through one is
+        // doubly unencrypted. Saying so beats a lock icon nobody reads.
+        if (com.hamdars.app.ai.provider.RemoteAiProvider.isInsecureHttp(state.baseUrl)) {
+            Spacer(Modifier.height(Spacing.S2))
+            Text(
+                "نشانی سرویس رمز ندارد؛ پروکسی هم متن را می‌بیند.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        problem?.let {
+            Spacer(Modifier.height(Spacing.S1))
+            com.hamdars.app.ui.kit.InlineError(ProxyConfig.problemFa(it))
+        }
+        Spacer(Modifier.height(Spacing.S2))
+        Button(
+            onClick = { onSave(draft) },
+            enabled = problem == null,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("ذخیره پروکسی") }
+    }
+}
 
 /** Remote endpoint + key + test-connection (§5.2/§6.3/§10). */
 @Composable

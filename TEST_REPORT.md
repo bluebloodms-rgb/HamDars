@@ -2677,3 +2677,118 @@ have itself, which is a fragile thing to rely on.
 - `AiActionConfirmPresenter` knows five enum translations (`type`, `priority`,
   `status`, `kind`). A new enum field would fall through to the raw name until
   someone adds it — visible, not silent, because the "no Latin digit" test fails.
+
+---
+
+## 2026-09-27 — Agentic AI round 1, item D2 (HTTP/SOCKS5 proxy)
+
+### Zero dependency, zero migration
+
+Neither was a goal — both fell out of using what was already there:
+
+- **No OkHttp.** `java.net.Proxy` is in the JDK, and `URL.openConnection(Proxy)`
+  covers both HTTP and SOCKS5 on either branch. OkHttp was not in the Gradle cache
+  and would have broken the `--offline` build; it would not have bought anything
+  this lacks.
+- **No Room table, no `MIGRATION_6_7`, no `BACKUP_VERSION` bump.** The proxy lives
+  in its own `EncryptedSharedPreferences` file (`hamdars_ai_proxy`, same
+  AES256_SIV/AES256_GCM scheme as the API key store), which is where a
+  device-local network secret belongs: it is adjacent to the API key, it is
+  **absent from the backup JSON** (asserted: `grep -c proxy BackupService.kt` = 0),
+  and nothing about the owner's pending gold backup v6 is touched.
+
+Encrypted and separate for two distinct reasons: a proxy may carry a password
+(same class of secret as the API key), and network plumbing belongs to the install
+rather than to exported data.
+
+### The SOCKS5 credential refusal — a platform limit, made explicit
+
+Android exposes no per-connection SOCKS authenticator, and `java.net.Authenticator`
+is a JVM-wide singleton: setting one for a SOCKS proxy would leak credentials to
+every other socket in the process, including the WebRemote listener. So a SOCKS
+proxy with a username or password is **refused up front**
+(`ProxyProblem.CREDENTIALS_UNSUPPORTED`) rather than accepted and silently
+unauthenticated. A credential-less SOCKS5 proxy — the usual filtered-API-on-localhost
+setup — works fully. The UI hides the credential fields for SOCKS5 and says why,
+naming HTTP as the alternative.
+
+### A design that had to change because of Android
+
+The obvious HTTP-proxy auth is "install an `Authenticator` around the call, then
+restore the previous one". **Android's `java.net.Authenticator` has no
+`getDefault`** — verified against `android-34/android.jar` (it has `setDefault`
+and `requestPasswordAuthentication` only), so there is nothing to restore to and
+the last-installed authenticator would be the only one that ever ran.
+
+So `ProxyAuthenticator` is installed **once** in `HamdarsApp.onCreate` and reads
+the store on every challenge. That is better than the set/restore version even on
+the JVM: no window where two AI calls race on global state, and no lock held
+across a blocking socket call.
+
+What a process-wide authenticator can leak, and why it cannot here:
+
+1. **PROXY challenges only.** A 401 from the origin server is answered `null`, so
+   the proxy password can never reach a third-party host. This is asserted
+   directly, not trusted to a comment.
+2. **One purpose.** It answers with the proxy credential and nothing else, and it
+   is only ever installed for a process that may or may not have a proxy.
+
+### Cases
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| D2.1 | `NONE` connects directly and produces **no** `Proxy` object at all | `ProxyConfigTest` | PASS (automated) |
+| D2.2 | `NONE` parses from an unknown string rather than throwing; the enum round-trips | `ProxyConfigTest` (2) | PASS (automated) |
+| D2.3 | HTTP → `Proxy.Type.HTTP`, SOCKS → `Proxy.Type.SOCKS`, with the right port | `ProxyConfigTest` (2) | PASS (automated) |
+| D2.4 | A host is trimmed; bracketed IPv6 accepted, an unclosed bracket refused | `ProxyConfigTest` (2) | PASS (automated) |
+| D2.5 | A blank host, a host with a scheme/space/`@`/`/`, and a port outside 1–65535 are each refused with the right problem | `ProxyConfigTest` (3) | PASS (automated) |
+| D2.6 | **An invalid setting never produces a proxy** — four bad settings, all null | `ProxyConfigTest` | PASS (automated) |
+| D2.7 | SOCKS5 credentials refused: user+password, user alone, password alone; credential-less SOCKS5 is fine | `ProxyConfigTest` (3) | PASS (automated) |
+| D2.8 | `credentialsSupported` is true for HTTP, false for SOCKS **and for NONE** | `ProxyConfigTest` | PASS (automated) |
+| D2.9 | Every problem has a Persian message with no Arabic-only letters, and the SOCKS one names HTTP as the alternative | `ProxyConfigTest` (2) | PASS (automated) |
+| D2.10 | A PROXY challenge is answered with the stored credential | `ProxyAuthenticatorTest` | PASS (automated) |
+| D2.11 | **A SERVER challenge is NEVER answered** — the proxy password can never reach the origin server | `ProxyAuthenticatorTest` | PASS (automated) |
+| D2.12 | No proxy / credential-less / invalid / SOCKS-with-password / throwing store all yield no answer | `ProxyAuthenticatorTest` (5) | PASS (automated) |
+| D2.13 | `install` is idempotent; the credential is read per challenge, not cached; turning the proxy off takes effect at once | `ProxyAuthenticatorTest` (3) | PASS (automated) |
+| D2.14 | **With no proxy the request reaches the endpoint** over a real loopback socket, carrying `Authorization: Bearer <key>` unchanged | `ProxyRoutingTest` + hand-rolled `ServerSocket` | PASS (automated) |
+| D2.15 | **With a proxy configured the endpoint is never reached** — asserted by hit count, with a dead proxy port | `ProxyRoutingTest` | PASS (automated) |
+| D2.16 | An invalid proxy setting is ignored and the request still succeeds — a typo must not take the AI down | `ProxyRoutingTest` | PASS (automated) |
+| D2.17 | A connect failure **through** a proxy reports `AiError.Proxy`, not `Network` | `ProxyRoutingTest` | PASS (automated) |
+| D2.18 | Whole suite | `./gradlew :app:testDebugUnitTest --offline --rerun-tasks` | PASS — **505/505**, 0 failures (was 470; +35) |
+| D2.19 | String audit | `python3 tooling/audit_strings.py` | PASS — exit 0 |
+| D2.20 | AppClock invariant | grep | PASS — 0 violations |
+| D2.21 | R8 release build; both debug preview hosts absent from the release APK | `assembleRelease`, `strings classes.dex` | PASS — 0 hits each |
+| D2.22 | Install + launch with the authenticator installed at startup | `adb install -r`, PID-filtered logcat | PASS — 0 `FATAL|AndroidRuntime` |
+| D2.23 | `hamdars_ai_proxy.xml` exists as its own file; the proxy appears **nowhere** in `BackupService` | `run-as ls shared_prefs`, grep | PASS |
+| D2.24 | **Rendered on device** in all three variants (none / http / socks) under the real theme and forced RTL | `AiProxyPreviewActivity` + `uiautomator dump` + screenshots | PASS — `test-evidence/ai/2026-09-27_proxy_{none,http,socks}.png` |
+| D2.25 | 15-table row-count digest vs session start | `pretest_backup.sh` | PASS — byte-identical |
+
+### On-device renders
+
+- **none** — only the intro and the three chips; no fields, so the default state
+  costs nothing.
+- **http** — host, port, username, password (showing the stored-password
+  placeholder), and the cleartext warning «نشانی سرویس رمز ندارد؛ پروکسی هم متن
+  را می‌بیند.».
+- **socks** — host and port only, the credential fields **hidden**, and the
+  refusal notice in the error colour: «برای SOCKS5 نام کاربری و گذرواژه پشتیبانی
+  نمی‌شود. اگر پروکسی‌ات رمز دارد، از نوع HTTP استفاده کن.»
+
+Chip order is RTL-correct: «بدون پروکسی» rightmost, then HTTP, then SOCKS5.
+
+### Noted, not fixed
+
+- **No live proxy was available on the test device**, so the on-device evidence
+  is the settings UI plus the JVM-level routing proof (a real socket to a real
+  listener, with hit counts). A real 407-challenge round trip against an
+  authenticating proxy is **unverified** — the `ProxyAuthenticatorTest` proves the
+  guard rails and that the credential is offered, not that a specific proxy
+  accepts it.
+- `ProxySection` takes a `ProxyUiState` and a save lambda rather than the
+  ViewModel. That was forced — the section is only reachable in REMOTE mode, and
+  verifying it on device would have meant accepting «رضایت استفاده از راه دور» on
+  the owner's behalf, which STATUS_FOR_REVIEW.md §4 lists as a privacy decision
+  that is theirs to make. The debug host renders it with no state written.
+- Proxy settings are read imperatively (not via a Flow) in the ViewModel, because
+  an encrypted prefs file has no Flow. They are only mutated on this screen, so
+  the UI refreshes on every recomposition of the settings state.

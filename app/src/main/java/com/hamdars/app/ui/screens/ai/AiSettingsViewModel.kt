@@ -33,6 +33,7 @@ class AiSettingsViewModel @Inject constructor(
     private val clock: AppClock,
     private val aiProvider: AiProvider,
     private val keyStore: ApiKeyStore,
+    private val proxyStore: com.hamdars.app.ai.proxy.ProxyStore,
     private val modelStore: com.hamdars.app.ai.provider.local.ModelFileStore,
     @dagger.hilt.android.qualifiers.ApplicationContext private val appCtx: android.content.Context,
 ) : ViewModel() {
@@ -44,6 +45,13 @@ class AiSettingsViewModel @Inject constructor(
         val model: String = "",
         val keySet: Boolean = false,
         val sendCourseNames: Boolean = true,
+        val proxyType: com.hamdars.app.ai.proxy.ProxyType =
+            com.hamdars.app.ai.proxy.ProxyType.NONE,
+        val proxyHost: String = "",
+        val proxyPort: String = "",
+        val proxyUser: String = "",
+        /** True when a proxy password is already stored; the value is never shown. */
+        val proxyPassSet: Boolean = false,
         val local: com.hamdars.app.ai.data.AiLocalModel =
             com.hamdars.app.ai.data.AiLocalModel(),
         val freeBytes: Long = 0L,
@@ -62,6 +70,18 @@ class AiSettingsViewModel @Inject constructor(
             model = cu.model,
             keySet = keyStore.get() != null,
             sendCourseNames = cu.sendCourseNames,
+            // The proxy is read imperatively rather than observed: it lives in an
+            // encrypted prefs file, not a Room table, so there is no Flow to
+            // combine in. It only changes on this screen.
+            proxyType = runCatching { proxyStore.get().type }.getOrDefault(
+                com.hamdars.app.ai.proxy.ProxyType.NONE,
+            ),
+            proxyHost = runCatching { proxyStore.get().host }.getOrDefault(""),
+            proxyPort = runCatching { proxyStore.get().port }.getOrDefault(0)
+                .let { if (it == 0) "" else it.toString() },
+            proxyUser = runCatching { proxyStore.get().user }.getOrDefault(""),
+            proxyPassSet = runCatching { proxyStore.get().password.isNotBlank() }
+                .getOrDefault(false),
             local = l,
             freeBytes = runCatching { modelStore.freeBytes() }.getOrDefault(0L),
         )
@@ -73,6 +93,28 @@ class AiSettingsViewModel @Inject constructor(
     fun setMode(m: AiMode) {
         viewModelScope.launch { settings.setMode(m) }
     }
+
+    /**
+     * Saves the proxy. An empty password field means "keep the stored one", so
+     * the user is not forced to retype it on every edit — the same pattern the
+     * API key field uses.
+     */
+    fun saveProxy(draft: com.hamdars.app.ai.proxy.ProxySettings) {
+        val problem = com.hamdars.app.ai.proxy.ProxyConfig.validate(draft)
+        if (problem != null) {
+            proxyError = com.hamdars.app.ai.proxy.ProxyConfig.problemFa(problem)
+            return
+        }
+        proxyError = null
+        val existing = proxyStore.get()
+        proxyStore.set(
+            draft.copy(
+                password = draft.password.ifBlank { existing.password },
+            ),
+        )
+    }
+
+    var proxyError: String? by mutableStateOf(null)
 
     fun acceptConsent() {
         viewModelScope.launch {
@@ -270,6 +312,7 @@ internal fun errorFa(e: AiError): String = when (e) {
     AiError.Oom -> "حافظه کافی نیست"
     AiError.Timeout -> "مهلت تمام شد"
     AiError.Network -> "خطای شبکه"
+    AiError.Proxy -> "پروکسی در دسترس نیست"
     AiError.BadEndpoint -> "آدرس یا نام مدل درست نیست (۴۰۴)"
     AiError.Redirected -> "این آدرس منتقل می‌شود؛ آدرس نهایی را وارد کن"
     AiError.Auth -> "کلید نامعتبر است (۴۰۱/۴۰۳)"

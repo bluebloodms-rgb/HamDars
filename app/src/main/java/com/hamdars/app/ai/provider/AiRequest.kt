@@ -47,6 +47,13 @@ sealed class AiError {
     object Auth : AiError()
     object RateLimited : AiError()
     object Server : AiError()
+    /**
+     * The configured proxy could not be reached or refused the request. Distinct
+     * from [Network] because the fix is different: the endpoint may be perfect
+     * and the user is looking at the wrong box.
+     */
+    object Proxy : AiError()
+
     object MalformedResponse : AiError()
     object BlockedByPolicy : AiError()
     object Cancelled : AiError()

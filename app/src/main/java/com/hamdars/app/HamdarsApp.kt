@@ -20,6 +20,8 @@ class HamdarsApp : Application() {
 
     @Inject lateinit var localAi: com.hamdars.app.ai.provider.local.LocalAiProvider
 
+    @Inject lateinit var proxyAuth: com.hamdars.app.ai.proxy.ProxyAuthenticator
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     companion object {
@@ -36,6 +38,9 @@ class HamdarsApp : Application() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannels()
+        // Once per process: Android's Authenticator has no getDefault, so proxy
+        // auth cannot be installed per request. See ProxyAuthenticator.
+        runCatching { proxyAuth.install() }
         // R1: rollover evaluation runs every cold start (midnight alarm also covers
         // long-lived processes; see ReminderScheduler daily timers).
         appScope.launch {

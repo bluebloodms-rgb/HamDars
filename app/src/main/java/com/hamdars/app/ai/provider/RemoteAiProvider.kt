@@ -3,6 +3,8 @@ package com.hamdars.app.ai.provider
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
+import com.hamdars.app.ai.proxy.ProxyConfig
+import com.hamdars.app.ai.proxy.ProxyStore
 import com.hamdars.app.ai.settings.ApiKeyStore
 import java.io.ByteArrayOutputStream
 import java.net.SocketTimeoutException
@@ -26,6 +28,7 @@ import kotlinx.coroutines.withContext
 class RemoteAiProvider @Inject constructor(
     private val configProvider: RemoteConfigProvider,
     private val keyStore: ApiKeyStore,
+    private val proxyStore: ProxyStore,
 ) : AiProvider {
 
     override val mode: AiMode = AiMode.REMOTE
@@ -77,6 +80,15 @@ class RemoteAiProvider @Inject constructor(
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: java.net.ConnectException) {
+            // A connect failure through a proxy is far more often the proxy than
+            // the endpoint, and the two need different advice — so they are
+            // different errors rather than one "network" bucket.
+            if (proxy() != null) {
+                AiOutcome.Failure(AiError.Proxy)
+            } else {
+                AiOutcome.Failure(AiError.Network)
+            }
         } catch (e: SocketTimeoutException) {
             AiOutcome.Failure(AiError.Timeout)
         } catch (e: Exception) {
@@ -102,7 +114,18 @@ class RemoteAiProvider @Inject constructor(
         key: String,
         bodyBytes: Int,
     ): java.net.HttpURLConnection {
-        val conn = java.net.URL(normalizeUrl(cfg.baseUrl)).openConnection() as java.net.HttpURLConnection
+        val url = java.net.URL(normalizeUrl(cfg.baseUrl))
+        val settings = proxyStore.get()
+        val proxy = ProxyConfig.toProxy(settings)
+        val conn = if (proxy == null) {
+            url.openConnection() as java.net.HttpURLConnection
+        } else {
+            // Proxy type support comes from the JDK, not from a dependency:
+            // java.net.Proxy covers HTTP and SOCKS5 on both branches of
+            // openConnection. Redirects stay disabled below either way, so the
+            // Authorization header can never be forwarded to a third host.
+            url.openConnection(proxy) as java.net.HttpURLConnection
+        }
         conn.requestMethod = "POST"
         conn.connectTimeout = 15_000
         conn.readTimeout = min(cfg.timeoutSeconds.coerceAtLeast(1), 300) * 1000
@@ -113,6 +136,23 @@ class RemoteAiProvider @Inject constructor(
         conn.setRequestProperty("Content-Type", "application/json")
         return conn
     }
+
+    /**
+     * The configured proxy, or null to connect directly.
+     *
+     * Invalid settings resolve to null rather than throwing: a typo in the proxy
+     * box must not stop the AI from working when no proxy is actually needed,
+     * and the settings screen is where the problem is reported.
+     */
+    private fun proxy(): java.net.Proxy? = ProxyConfig.toProxy(proxyStore.get())
+
+    /**
+     * HTTP-proxy credentials are answered by [ProxyAuthenticator], installed once
+     * for the process at startup. It is NOT installed per call: Android's
+     * `java.net.Authenticator` has no `getDefault`, so there is nothing to
+     * restore, and swapping global state around a blocking socket call would race
+     * with any concurrent request anyway.
+     */
 
     /** Reads at most MAX_BODY_BYTES; null when the body is missing or over the cap. */
     private fun readCapped(conn: java.net.HttpURLConnection): String? {
@@ -144,6 +184,7 @@ class RemoteAiProvider @Inject constructor(
 
     companion object {
         const val MAX_BODY_BYTES = 1024 * 1024
+
 
         private val GSON = Gson()
 

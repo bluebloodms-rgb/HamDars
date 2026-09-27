@@ -101,6 +101,12 @@ class RemoteRedirectTest {
         runCatching { server.close() }
     }
 
+    /** These tests are about status mapping and redirect policy, so: no proxy. */
+    private val noProxy = object : com.hamdars.app.ai.proxy.ProxyStore {
+        override fun get() = com.hamdars.app.ai.proxy.ProxySettings()
+        override fun set(value: com.hamdars.app.ai.proxy.ProxySettings) = Unit
+    }
+
     private fun provider(base: String) = RemoteAiProvider(
         configProvider = {
             RemoteEndpoint(baseUrl = base, model = "test-model", timeoutSeconds = 5)
@@ -109,6 +115,7 @@ class RemoteRedirectTest {
             override fun get(): String? = "test-key"
             override fun set(value: String?) = Unit
         },
+        proxyStore = noProxy,
     )
 
     private fun request() = AiRequest(

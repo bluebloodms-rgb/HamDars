@@ -56,6 +56,10 @@
             android:name="com.hamdars.app.debug.AiConfirmPreviewActivity"
             android:exported="true"
             android:label="پیش‌نمایش تایید" />
+        <activity
+            android:name="com.hamdars.app.debug.AiProxyPreviewActivity"
+            android:exported="true"
+            android:label="پیش‌نمایش پروکسی" />
         <receiver
             android:name="com.hamdars.app.debug.AiSeedReceiver"
             android:exported="true">

@@ -86,6 +86,17 @@ fun AiSettingsScreen(
 
         if (ui.mode == AiMode.REMOTE) {
             RemoteSection(ui = ui, vm = vm)
+            ProxySection(
+                state = ProxyUiState(
+                    type = ui.proxyType,
+                    host = ui.proxyHost,
+                    port = ui.proxyPort,
+                    user = ui.proxyUser,
+                    passSet = ui.proxyPassSet,
+                    baseUrl = ui.baseUrl,
+                ),
+                onSave = vm::saveProxy,
+            )
         }
         if (ui.mode == AiMode.LOCAL) {
             LocalPlaceholder(ui = ui, vm = vm)

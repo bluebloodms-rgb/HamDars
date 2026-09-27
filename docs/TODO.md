@@ -512,7 +512,23 @@ checking it against the actual codebase. Decisions, with the evidence that force
       *instrumented*, so it cannot run in the `testDebugUnitTest` gate and would need a
       backup window). RTL walk vs `17-component-gallery.html` until the owner's mockup
       exists; the commit must NAME the RTL-prone elements checked.
-- [ ] **D2** `feat(ai)`: HTTP/SOCKS5 proxy, zero dep + zero migration.
+- [x] **D2** `feat(ai)`: HTTP/SOCKS5 proxy, zero dep + zero migration — DONE
+      2026-09-27. 505/505 unit (+35), audit 0, R8 green with both debug hosts
+      absent from the release, 0 FATAL, rendered on device in all three variants.
+      `java.net.Proxy` from the JDK covers HTTP and SOCKS5, so OkHttp was not
+      needed; settings live in a new encrypted prefs file (`hamdars_ai_proxy`) and
+      appear nowhere in the backup, so no Room migration and no BACKUP_VERSION bump.
+      Routing proven with a real loopback socket and hit counts: no proxy reaches
+      the endpoint with `Authorization` intact, a configured proxy means the
+      endpoint is never reached, and a connect failure through one reports
+      `AiError.Proxy`. **SOCKS5 credentials are refused on purpose** — Android has
+      no per-connection SOCKS authenticator and `Authenticator` is JVM-global, so
+      accepting them would leak the password to every socket in the process. HTTP
+      auth needed a redesign: Android's `Authenticator` has no `getDefault` (checked
+      against android-34), so set/restore-per-call is impossible; one authenticator
+      is installed at process start and answers PROXY challenges only, asserted
+      directly so the origin server can never receive the proxy password.
+      `feat(ai)`: HTTP/SOCKS5 proxy, zero dep + zero migration.
       `ai/proxy/ProxyConfig.kt` is pure (`(type,host,port,user,pass) → java.net.Proxy?`,
       JVM-testable, no Android); `ai/settings/ProxyStore.kt` is a new
       `EncryptedSharedPreferences` file `hamdars_ai_proxy` (same AES256_SIV/AES256_GCM

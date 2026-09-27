@@ -14,6 +14,8 @@ import com.hamdars.app.ai.provider.local.LocalAiProvider
 import com.hamdars.app.ai.provider.RemoteConfigProvider
 import com.hamdars.app.ai.provider.RemoteEndpoint
 import com.hamdars.app.ai.settings.AiSettingsRepository
+import com.hamdars.app.ai.proxy.EncryptedProxyStore
+import com.hamdars.app.ai.proxy.ProxyStore
 import com.hamdars.app.ai.settings.ApiKeyStore
 import com.hamdars.app.ai.settings.FileApiKeyStore
 import com.hamdars.app.service.ChellehService
@@ -33,6 +35,9 @@ object AiModule {
 
     @Provides @Singleton
     fun provideApiKeyStore(store: FileApiKeyStore): ApiKeyStore = store
+
+    @Provides @Singleton
+    fun provideProxyStore(store: EncryptedProxyStore): ProxyStore = store
 
     @Provides @Singleton
     fun provideRemoteConfigProvider(settings: AiSettingsRepository): RemoteConfigProvider =

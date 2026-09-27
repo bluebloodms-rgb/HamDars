@@ -1,5 +1,6 @@
 package com.hamdars.app.ai
 
+import com.hamdars.app.ai.advisor.StudyAdvisor
 import com.hamdars.app.ai.history.AiHistoryRepository
 import com.hamdars.app.ai.parse.TaskDraftParser
 import com.hamdars.app.ai.parse.TaskDraftResult
@@ -50,8 +51,11 @@ class AiAssistant @Inject constructor(
         val trimmed = safety.sanitizeInput(sentence)
             ?: return TaskDraftResultBundle(rule, null, AiError.BlockedByPolicy)
 
+        // Privacy toggle, read from storage: course names leave the device only
+        // when the user allowed it (consent dialog, REBUILD §5.3).
+        val allowedNames = safety.outgoingCourseNames(courseNames)
         val systemPrompt = PromptTemplates.nlTaskParse(clock.today())
-        val userPrompt = PromptTemplates.nlTaskParseUser(trimmed, courseNames)
+        val userPrompt = PromptTemplates.nlTaskParseUser(trimmed, allowedNames)
         val request = com.hamdars.app.ai.provider.AiRequest(
             capability = AiCapability.NL_TASK_PARSE,
             systemPrompt = systemPrompt,
@@ -88,11 +92,37 @@ class AiAssistant @Inject constructor(
     }
 
     /**
-     * Study advisor: free-text progress analysis over the full course
-     * schedule snapshot. Returns (text, error) — text is null on failure
-     * and the caller falls back to the rule summary. Nothing is saved.
+     * Study advisor: free-text progress analysis over the course schedule.
+     *
+     * The caller hands over structured snapshots and this method owns the
+     * outgoing payload, because the payload IS the privacy boundary: a
+     * prebuilt context string would let any caller bypass the
+     * `sendCourseNames` toggle, which is exactly the hole that let course
+     * names go out unconditionally until 2026-09-27. With the toggle off we
+     * return [AiError.BlockedByPolicy] *without calling the provider at
+     * all* — the caller answers with [StudyAdvisor.fallbackSummary], which
+     * never leaves the device.
+     *
+     * Returns (text, error); text is null on failure and the caller falls
+     * back to the rule summary. Nothing is saved.
      */
-    suspend fun adviseStudy(context: String): Pair<String?, AiError?> {
+    suspend fun adviseStudy(
+        courses: List<StudyAdvisor.CourseSnapshot>,
+        totalMinutes7d: Int,
+        todayFa: String,
+    ): Pair<String?, AiError?> {
+        if (!safety.courseNamesAllowed()) return null to AiError.BlockedByPolicy
+        val context = StudyAdvisor.buildContext(
+            courses = courses,
+            totalMinutes7d = totalMinutes7d,
+            todayFa = todayFa,
+            includeCourseNames = true,
+        )
+        return sendStudyContext(context)
+    }
+
+    /** The actual send path: sanitize, build the request, record, map the outcome. */
+    private suspend fun sendStudyContext(context: String): Pair<String?, AiError?> {
         val trimmed = safety.sanitizeInput(context, maxChars = 4000)
             ?: return null to AiError.BlockedByPolicy
         val request = com.hamdars.app.ai.provider.AiRequest(

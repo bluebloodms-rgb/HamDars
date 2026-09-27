@@ -2257,3 +2257,84 @@ earlier today:
   grading**. A `vocab_review_logs` row is written on grade, not on open.
 - **Pomodoro** — start, then `RESET_POMO`, then the `study_logs` count. The
   standing rule; now safe by construction.
+
+---
+
+## 2026-09-27 — Agentic AI round 1, item 0.2 (`sendCourseNames` privacy toggle)
+
+### The bug
+
+`AiSafetyPolicy.allowlistedCourseNames(courseNames, sendCourseNames)` existed with
+**zero callers** (verified by grep across `app/src`). So the persisted
+`ai_remote_config.sendCourseNames` toggle — rendered as a Switch in
+`AiSettingsSections.kt:67-70`, saved by `AiSettingsViewModel.saveEndpoint`, and
+described to the user by the consent dialog as sending course names "if allowed"
+(REBUILD §5.3) — had **no effect whatsoever**. Course names were attached to every
+prompt unconditionally at `AiAssistant.kt:54`, and the whole weekly-report context
+(course names, class schedules, open task titles, exam dates) went out through
+`adviseStudy` with the toggle never consulted.
+
+### The fix
+
+One enforcement point, so a caller cannot bypass it:
+
+- `AiSafetyPolicy.allowlistedCourseNames` moved to the **companion** (pure core,
+  no storage, directly testable) and `MAX_COURSE_NAMES = 30` named.
+- `AiSafetyPolicy.outgoingCourseNames(names)` / `courseNamesAllowed()` read the
+  **persisted** toggle, so no caller can pass a convenient `true`.
+- `AiAssistant.refineWithAi` now routes its `courseNames` argument through
+  `outgoingCourseNames`.
+- `StudyAdvisor.buildContext(..., includeCourseNames)` — `false` emits the date and
+  the aggregate minutes but **zero** per-course lines.
+- `AiAssistant.adviseStudy` changed signature from `(context: String)` to
+  `(courses, totalMinutes7d, todayFa)`. This is the load-bearing part: the payload
+  *is* the privacy boundary, so a prebuilt context string let any caller bypass the
+  toggle. The send path moved to a private `sendStudyContext`.
+- `WeeklyReportScreen` also checks the toggle and, when off, answers with the
+  on-device `StudyAdvisor.fallbackSummary` — no provider call and no error text the
+  user cannot act on. `AiAssistant` enforces independently, so the guarantee holds
+  even if this UI branch is later changed.
+
+**No regression when the toggle is ON:** `buildContext`'s new parameter defaults to
+the previous behaviour, and with the toggle on the context string is byte-identical
+to what the pre-change code produced.
+
+### Cases
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| 0.2.1 | Allowlist off drops every name; on keeps them, capped at 30 | `AiSafetyPolicyTest` (3) | PASS (automated) |
+| 0.2.2 | `outgoingCourseNames`/`courseNamesAllowed` read the persisted toggle, not a parameter | `AiSafetyPolicyTest` (2) | PASS (automated) |
+| 0.2.3 | **The leak**: refine with names off puts no course name on the wire, and the `نام درس‌های موجود` allowlist line is gone entirely (not just the names) | `AiSafetyPolicyTest` | PASS (automated) |
+| 0.2.4 | Refine with names ON still sends them, so the model can match a course | `AiSafetyPolicyTest` | PASS (automated) |
+| 0.2.5 | The rule parser (the merge floor) is unaffected by the toggle | `AiSafetyPolicyTest` | PASS (automated) |
+| 0.2.6 | Advisor context with names off leaks no name, no task title, no exam date; keeps the non-identifying aggregate | `AiSafetyPolicyTest` | PASS (automated) |
+| 0.2.7 | Advisor capability + tuning (`maxTokens=1024`, `timeoutMs=90_000`) unchanged by the toggle — the item-2 contract lock still holds | `AiSafetyPolicyTest`, `AdviseStudyTest` (6) | PASS (automated) |
+| 0.2.8 | `adviseStudy` with names off never calls the provider at all (`calls == 0`) | `AdviseStudyTest` | PASS (automated) |
+| 0.2.9 | Whole suite | `./gradlew :app:testDebugUnitTest --offline` | PASS — **352/352**, 0 failures (was 340; +12) |
+| 0.2.10 | String audit | `python3 tooling/audit_strings.py` | PASS — exit 0, 0 findings |
+| 0.2.11 | AppClock invariant (no wall clock outside `AppClock` / `PomodoroController`) | grep | PASS — 0 violations |
+| 0.2.12 | R8 release build | `./gradlew :app:assembleRelease --offline` | PASS |
+| 0.2.13 | Install + launch, no crash | `adb install -r`, `logcat` PID-filtered | PASS — 0 `FATAL|AndroidRuntime` |
+| 0.2.14 | **The changed path on device**: More → «گزارش هفتگی» → «تحلیل هوشمند هفته» in LOCAL mode. Ground truth read from a pulled DB, not from the UI: `ai_history` row `STUDY_ADVISOR / LOCAL / success=1 / errorKind=NULL / 67263 ms` | uiautomator dump before every tap + `run-as cat` → host sqlite3 | PASS (manual-on-device) — `test-evidence/ai/2026-09-27_advisor_after_toggle_fix.png` |
+| 0.2.15 | Advisor render: correct RTL (right-aligned, chevron right, «بدون درس» label right with the bar filling leftward), no clipping, Persian only | screenshot review | PASS (manual-on-device) |
+| 0.2.16 | The device run wrote nothing to the owner's data | `pretest_backup.sh backup` before + after, row-count digest diff | PASS — 15-table digest byte-identical (`study_logs=1` unchanged; only `ai_history`, which holds digests only, grew) |
+
+### Observed, not caused by this change
+
+- **The 1.5B model echoed its context instead of advising.** The advisor text is the
+  prompt's own `- تمرین‌ها (اهمیت 3، …)` line reproduced verbatim, where
+  `PromptTemplates.studyAdvisor()` asks for 3–5 short Persian bullets. The prompt
+  and the context content are unchanged by this work, so this is a pre-existing
+  model-quality limitation of the on-device 1.5B, consistent with the 18/20-JSON
+  finding in `STATUS_FOR_REVIEW.md` §4. Noted for the local-model decision rather
+  than fixed here.
+- **`STUDY_ADVISOR` took 67.3 s against a 90 s budget.** Inside the contract, but only
+  a 34% margin, and it is the same class of number as the 43.3 s refine. This is
+  further evidence for the round's decision that chat is REMOTE-only.
+- **`StudyAdvisor.buildContext` writes `totalMinutes7d` with a Latin digit** while the
+  `۷ روز` label around it is Persian. Prompt text only — never rendered — so it was
+  left alone rather than risk shifting model output. Recorded in
+  `docs/TODO.md` as noted-not-fixed.
+- The on-device DB has no `sqlite3`; verification read a `run-as cat` pull on the
+  host instead.

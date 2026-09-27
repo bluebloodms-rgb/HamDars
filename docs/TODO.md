@@ -436,7 +436,9 @@ checking it against the actual codebase. Decisions, with the evidence that force
 
 - [ ] **0.1** Commit this instruction list BEFORE any code (AGENTS.md: the repo is the
       memory, chat is not).
-- [ ] **0.2** `fix(ai)`: enforce the `sendCourseNames` privacy toggle.
+- [x] **0.2** `fix(ai)`: enforce the `sendCourseNames` privacy toggle. DONE 2026-09-27
+      (352/352 unit, audit 0, R8 green, 0 FATAL, device-verified — `ai_history` row
+      `STUDY_ADVISOR/LOCAL/success/67263 ms`; 15-table row digest byte-identical).
       `AiSafetyPolicy.allowlistedCourseNames` (`ai/safety/AiSafetyPolicy.kt:30`) has
       **zero callers**, so course names reach the model unconditionally
       (`AiAssistant.kt:54`) while the consent dialog promises "course names if
@@ -517,3 +519,17 @@ checking it against the actual codebase. Decisions, with the evidence that force
 `adb logcat` for `FATAL|AndroidRuntime` = 0 → `uiautomator dump` before every tap →
 `docs/TODO.md` + `TEST_REPORT.md` rows → one commit → push.
 No `connectedAndroidTest`, no `pm clear`, no `uninstall` this round.
+
+### Noted, deliberately not fixed in round 1
+
+- `StudyAdvisor.buildContext` appends `totalMinutes7d` as a Latin digit while the
+  `۷ روز` label around it is Persian. It is prompt text, never rendered, and changing
+  it could shift on-device model output — so it was left alone and recorded instead
+  (TEST_REPORT 0.2.16 area).
+- The on-device 1.5B model **echoes the advisor context** instead of returning the
+  3-5 Persian bullets `PromptTemplates.studyAdvisor()` asks for. Prompt and context
+  are unchanged by round 1, so this is pre-existing model quality, consistent with
+  the 18/20-JSON finding in `STATUS_FOR_REVIEW.md` §4.
+- `STUDY_ADVISOR` measured **67.3 s** against the 90 s budget on device. Inside the
+  contract but a thin margin, and the same class of number as the 43.3 s refine —
+  more evidence for chat being REMOTE-only.

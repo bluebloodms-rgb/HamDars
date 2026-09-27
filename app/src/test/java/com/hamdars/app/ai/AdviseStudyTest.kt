@@ -1,5 +1,6 @@
 package com.hamdars.app.ai
 
+import com.hamdars.app.ai.advisor.StudyAdvisor
 import com.hamdars.app.ai.data.AiDao
 import com.hamdars.app.ai.data.AiHistoryRow
 import com.hamdars.app.ai.data.AiLocalModel
@@ -35,12 +36,14 @@ import org.junit.Test
  */
 class AdviseStudyTest {
 
-    private class FakeDao : AiDao {
+    private class FakeDao(
+        private val config: AiRemoteConfig? = null,
+    ) : AiDao {
         override fun observeSettings(): Flow<AiSettings?> = MutableStateFlow(null)
         override suspend fun settings(): AiSettings? = null
         override suspend fun upsertSettings(value: AiSettings) = Unit
-        override fun observeRemoteConfig(): Flow<AiRemoteConfig?> = MutableStateFlow(null)
-        override suspend fun remoteConfig(): AiRemoteConfig? = null
+        override fun observeRemoteConfig(): Flow<AiRemoteConfig?> = MutableStateFlow(config)
+        override suspend fun remoteConfig(): AiRemoteConfig? = config
         override suspend fun upsertRemoteConfig(value: AiRemoteConfig) = Unit
         override fun observeLocalModel(): Flow<AiLocalModel?> = MutableStateFlow(null)
         override suspend fun localModel(): AiLocalModel? = null
@@ -71,13 +74,26 @@ class AdviseStudyTest {
         }
     }
 
+    private val COURSE = listOf(
+        StudyAdvisor.CourseSnapshot(
+            name = "مدارهای الکتریکی",
+            importance = 5,
+            difficulty = 4,
+            volumePages = 120,
+            sessions = listOf("شنبه ۰۸:۰۰–۱۰:۰۰"),
+            openTasks = listOf("گزارش کار آزمایشگاه"),
+            minutes7d = 0,
+            nextExam = "۲۱ آبان",
+        ),
+    )
+
     private val clock = object : AppClock {
         override fun now(): LocalDateTime = LocalDateTime.of(2026, 9, 22, 10, 0)
         override fun today(): LocalDate = LocalDate.of(2026, 9, 22)
     }
 
-    private fun assistant(provider: AiProvider): AiAssistant {
-        val dao = FakeDao()
+    private fun assistant(provider: AiProvider, sendCourseNames: Boolean = true): AiAssistant {
+        val dao = FakeDao(AiRemoteConfig(sendCourseNames = if (sendCourseNames) 1 else 0))
         val settings = AiSettingsRepository(dao)
         val router = AiRouter(modeProvider = { AiMode.REMOTE }, local = provider, remote = provider)
         return AiAssistant(router, AiSafetyPolicy(settings), AiHistoryRepository(dao, clock), clock)
@@ -85,7 +101,7 @@ class AdviseStudyTest {
 
     @Test fun `adviseStudy sends current tuning untouched`() = runTest {
         val provider = CapturingProvider()
-        val (text, error) = assistant(provider).adviseStudy("هفته شلوغی بود")
+        val (text, error) = assistant(provider).adviseStudy(COURSE, 90, "۲۹ شهریور ۱۴۰۵")
         assertEquals("نکته ۱", text)
         assertNull(error)
         assertEquals(1, provider.calls)
@@ -97,21 +113,21 @@ class AdviseStudyTest {
 
     @Test fun `adviseStudy maps provider failure to error`() = runTest {
         val provider = CapturingProvider(reply = AiOutcome.Failure(AiError.Timeout))
-        val (text, error) = assistant(provider).adviseStudy("هفته شلوغی بود")
+        val (text, error) = assistant(provider).adviseStudy(COURSE, 90, "۲۹ شهریور ۱۴۰۵")
         assertNull(text)
         assertTrue(error is AiError.Timeout)
     }
 
     @Test fun `adviseStudy blank output is malformed`() = runTest {
         val provider = CapturingProvider(reply = AiOutcome.Success("   ", 1))
-        val (text, error) = assistant(provider).adviseStudy("هفته شلوغی بود")
+        val (text, error) = assistant(provider).adviseStudy(COURSE, 90, "۲۹ شهریور ۱۴۰۵")
         assertNull(text)
         assertTrue(error is AiError.MalformedResponse)
     }
 
     @Test fun `adviseStudy oversize input is truncated, never sent raw`() = runTest {
         val provider = CapturingProvider()
-        val (text, error) = assistant(provider).adviseStudy("x".repeat(5000))
+        val (text, error) = assistant(provider).adviseStudy(COURSE, 90, "x".repeat(5000))
         assertEquals("نکته ۱", text)
         assertNull(error)
         assertEquals(1, provider.calls)
@@ -119,5 +135,23 @@ class AdviseStudyTest {
         // payload is bounded even for hostile input.
         val sent = provider.last?.userPrompt.orEmpty()
         assertTrue(sent.length <= 4000)
+    }
+
+    @Test fun `adviseStudy with course names off never calls the provider`() = runTest {
+        val provider = CapturingProvider()
+        val (text, error) = assistant(provider, sendCourseNames = false)
+            .adviseStudy(COURSE, 90, "۲۹ شهریور ۱۴۰۵")
+        assertNull(text)
+        assertTrue(error is AiError.BlockedByPolicy)
+        // The whole point: nothing was sent, so nothing can leak.
+        assertEquals(0, provider.calls)
+    }
+
+    @Test fun `adviseStudy with course names on includes them`() = runTest {
+        val provider = CapturingProvider()
+        val (_, error) = assistant(provider).adviseStudy(COURSE, 90, "۲۹ شهریور ۱۴۰۵")
+        assertNull(error)
+        assertEquals(1, provider.calls)
+        assertTrue(provider.last?.userPrompt.orEmpty().contains("مدارهای الکتریکی"))
     }
 }

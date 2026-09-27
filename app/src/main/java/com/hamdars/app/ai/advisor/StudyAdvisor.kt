@@ -26,16 +26,25 @@ object StudyAdvisor {
      * Builds the user-prompt context block: the full course schedule plus
      * the week's progress, as compact Persian text. Truncated to [maxChars]
      * (AI payload guardrail — per-course lines, most important first).
+     *
+     * [includeCourseNames] false emits the date and the aggregate study
+     * minutes but NOT a single per-course line. That is the privacy toggle
+     * (`ai_remote_config.sendCourseNames`): with it off the advisor has no
+     * course to reason about, so the caller is expected to answer with
+     * [fallbackSummary] — which is computed on-device and never sent —
+     * rather than to ask a model about data the user declined to share.
      */
     fun buildContext(
         courses: List<CourseSnapshot>,
         totalMinutes7d: Int,
         todayFa: String,
         maxChars: Int = 4000,
+        includeCourseNames: Boolean = true,
     ): String {
         val out = StringBuilder()
         out.append("امروز ").append(todayFa).append(". خلاصه هفته:\n")
         out.append("مجموع مطالعه ۷ روز: ").append(totalMinutes7d).append(" دقیقه.\n")
+        if (!includeCourseNames) return out.toString()
         val ordered = courses.sortedByDescending { it.importance }
         for (c in ordered) {
             val line = StringBuilder()

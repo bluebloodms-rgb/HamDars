@@ -162,11 +162,15 @@ class WeeklyReportViewModel @Inject constructor(
                 val total = logs.sumOf { it.minutes }
                 val j = JalaliDate.fromGregorian(today)
                 val todayFa = "${j.jd} ${j.monthName} ${j.jy}"
-                val text = if (aiSettings.mode() == AiMode.NONE) {
+                // The privacy toggle is read here too, not only inside
+                // AiAssistant: with course names off there is nothing for the
+                // model to reason about, so we skip the call and show the
+                // on-device summary instead of an error the user can't act on.
+                val sendNames = aiSettings.remoteConfig().sendCourseNames != 0
+                val text = if (aiSettings.mode() == AiMode.NONE || !sendNames) {
                     StudyAdvisor.fallbackSummary(snaps, total)
                 } else {
-                    val ctx = StudyAdvisor.buildContext(snaps, total, todayFa)
-                    val (aiText, err) = assistant.adviseStudy(ctx)
+                    val (aiText, err) = assistant.adviseStudy(snaps, total, todayFa)
                     aiText ?: (errorFa(err
                         ?: com.hamdars.app.ai.provider.AiError.MalformedResponse) +
                         "\n\n" + StudyAdvisor.fallbackSummary(snaps, total))

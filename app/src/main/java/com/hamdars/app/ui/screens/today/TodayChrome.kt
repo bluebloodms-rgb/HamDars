@@ -7,7 +7,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -114,6 +122,100 @@ fun TodayTopBar(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/**
+ * The top bar for a **pushed route** (pushed from a tab), as opposed to a tab.
+ *
+ * The mockups have no back control to copy, so this keeps a real one: a
+ * `RouteBackButton` at the start side with an `AutoMirrored` arrow, then the
+ * title and an optional subtitle stacked beside it.
+ *
+ * Written once after the fourth screen needed the same three lines. Four copies
+ * of a header is how one of them ends up with the wrong padding and nobody
+ * notices, because each looks fine in isolation.
+ */
+@Composable
+fun RouteTopBar(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            RouteBackButton(onBack)
+            Spacer(Modifier.padding(horizontal = 4.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The back affordance. `AutoMirrored` so the arrow points the way the user
+ * actually came from, which in a forced-RTL layout is not the same as the
+ * glyph's LTR direction.
+ */
+@Composable
+fun RouteBackButton(onBack: () -> Unit) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .hamPress(onClick = onBack),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = "بازگشت",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/**
+ * The standard page shell: a viewport-fixed margin rule plus the mockup's
+ * content box. Screens that need scroll pass [scrollable] = true.
+ *
+ * The rule is a sibling of the content rather than part of it, and it is
+ * [Modifier.align]ed with `CenterStart` — in forced RTL, `CenterEnd` is the
+ * physical left, which is the bug that put Today's rule on the wrong side.
+ */
+@Composable
+fun HamPage(
+    modifier: Modifier = Modifier,
+    scrollable: Boolean = false,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    Box(modifier.fillMaxSize()) {
+        MarginRuleHost(
+            Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 12.dp),
+        )
+        Column(
+            Modifier
+                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(start = 26.dp, end = 24.dp, top = 24.dp, bottom = 24.dp),
+            content = content,
+        )
     }
 }
 

@@ -95,7 +95,8 @@ fun FixedBlocksScreen(onBack: () -> Unit, viewModel: FixedBlocksViewModel = hilt
                 EmptyState(
                     message = "هنوز کار ثابتی نداری",
                     actionHint = "خواب، غذا و کارهای تکراری رو اینجا اضافه کن",
-                )
+                
+                art = com.hamdars.app.ui.kit.ham.HamEmptyArt.Tasks,)
             } else {
                 state.forEach { b ->
                     Row(

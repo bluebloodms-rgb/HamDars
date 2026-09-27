@@ -151,7 +151,8 @@ fun HabitsScreen(
                 EmptyState(
                     message = "هنوز عادتی نداری",
                     actionHint = "عادت‌های روزانه‌ت رو اینجا اضافه کن",
-                )
+                
+                art = com.hamdars.app.ui.kit.ham.HamEmptyArt.Tasks,)
             } else {
                 state.forEach { h ->
                     Row(

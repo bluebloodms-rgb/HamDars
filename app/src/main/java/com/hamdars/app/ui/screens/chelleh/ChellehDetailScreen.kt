@@ -225,22 +225,31 @@ fun ChellehDetailScreen(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(Spacing.S4))
-                Card {
-                    Box(Modifier.fillMaxWidth().height(190.dp), contentAlignment = Alignment.Center) {
-                        androidx.compose.material3.CircularProgressIndicator(
-                            progress = { dayNum.toFloat() / ChellehEngine.CHELLEH_DAYS },
-                            modifier = Modifier.size(150.dp),
+                // The 40-day Chelleh ring, on the shared kit rather than a raw
+                // CircularProgressIndicator.
+                //
+                // This was the one progress ring in the app that could not be
+                // mirrored: `CircularProgressIndicator` always sweeps clockwise,
+                // because like `Canvas` it does not read layout direction. In a
+                // Persian app a clockwise ring reads as counting down, so "روز
+                // ۱۷ از ۴۰" filled anticlockwise while the same idea on the pomodoro
+                // dial did the opposite. `HamProgressRing` mirrors explicitly.
+                com.hamdars.app.ui.kit.ham.HamProgressRing(
+                    progress = dayNum.toFloat() / ChellehEngine.CHELLEH_DAYS,
+                    size = 190.dp,
+                    strokeWidth = com.hamdars.app.ui.theme.HamMotion.RingHeroStroke,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            "${PersianDigits.num(dayNum)}",
+                            style = com.hamdars.app.ui.theme.HamNumeralHero,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                "روز ${PersianDigits.num(dayNum)}",
-                                style = MaterialTheme.typography.headlineSmall,
-                            )
-                            Text(
-                                "از ${PersianDigits.num(ChellehEngine.CHELLEH_DAYS)}",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
+                        Text(
+                            "از ${PersianDigits.num(ChellehEngine.CHELLEH_DAYS)} روز",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
                 Spacer(Modifier.height(Spacing.S3))

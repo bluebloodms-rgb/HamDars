@@ -95,7 +95,16 @@ fun PomodoroScreen(taskId: Long? = null, onBack: () -> Unit = {}) {
         snap.remainingMs
     }
     val total = snap.totalMs.coerceAtLeast(1L)
-    val progress = 1f - (remainingMs.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+    // An idle cycle has no total and no remaining, so the ratio below is 0/1 =
+    // 0 and progress comes out as 1f — a FULL ring, reading as "finished",
+    // directly above the words "آماده‌ای؟" ("ready?"). The clamp keeps it out of
+    // NaN territory but not out of being backwards. An unstarted timer has
+    // elapsed nothing, so it draws empty and shows the track only.
+    val progress = if (phase == null) {
+        0f
+    } else {
+        1f - (remainingMs.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+    }
     val mmss = com.hamdars.app.core.pomodoro.PomodoroEngine.format(remainingMs / 1000)
     val timeText = if (ui.persian) com.hamdars.app.core.format.PersianDigits.toPersian(mmss) else mmss
     val phaseText = when (phase) {
@@ -110,12 +119,9 @@ fun PomodoroScreen(taskId: Long? = null, onBack: () -> Unit = {}) {
         "Cycle ${snap.completedWork} of 4"
     }
 
-    Column(Modifier.padding(Spacing.S4)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "برگرد") }
-            Text("پومودورو", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-        }
-        Spacer(Modifier.size(Spacing.S2))
+    com.hamdars.app.ui.screens.today.HamPage {
+        com.hamdars.app.ui.screens.today.RouteTopBar(title = "پومودورو", onBack = onBack)
+        Spacer(Modifier.size(Spacing.S3))
         val task = ui.task
         if (task != null) {
             Text("تسک: ${task.title}", style = MaterialTheme.typography.bodyLarge)
@@ -129,8 +135,8 @@ fun PomodoroScreen(taskId: Long? = null, onBack: () -> Unit = {}) {
             Box(contentAlignment = Alignment.Center) {
                 HamProgressRing(
                     progress = progress,
-                    size = 240.dp,
-                    strokeWidth = 12.dp,
+                    size = com.hamdars.app.ui.theme.HamMotion.RingHeroSize,
+                    strokeWidth = com.hamdars.app.ui.theme.HamMotion.RingHeroStroke,
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(timeText, style = MaterialTheme.typography.displayMedium)

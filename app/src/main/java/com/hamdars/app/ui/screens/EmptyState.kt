@@ -28,42 +28,31 @@ import com.hamdars.app.ui.theme.Spacing
 // empty timeline/empty states. Timeline merging (sessions + fixed blocks +
 // plan chunks), deadlines card and habits land in Milestone 4.
 
-/** Shared friendly empty-state composable used by every list screen (§2). */
+/**
+ * Shared empty state for every list screen (§2).
+ *
+ * This is now a thin delegate to `HamEmptyState` rather than a second
+ * implementation. It used to draw a plain `primaryContainer` tile with no art,
+ * and eight screens were still calling it while the rest of the app had moved
+ * to the marks ported from the design package — so the same "nothing here" state
+ * looked like two different screens depending on which list you opened.
+ *
+ * One delegate fixes all of them at once, and there is now exactly one place
+ * where an empty state is defined. [art] defaults to [HamEmptyArt.Tasks] for
+ * callers that have no strong opinion; screens whose subject is obvious pass
+ * their own.
+ */
 @Composable
-fun EmptyState(message: String, actionHint: String? = null) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(Spacing.S6),
-        ) {
-            // §15.5: small flat illustration in the brand palette (no glyphs) —
-            // a rounded tile in the primary-container tonal role.
-            Box(
-                Modifier
-                    .size(Spacing.S7.times(1.5f))
-                    .background(
-                        MaterialTheme.colorScheme.primaryContainer,
-                        RoundedCornerShape(Radius.Card),
-                    ),
-            )
-            Spacer(Modifier.height(Spacing.S4))
-            Text(
-                message,
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            if (actionHint != null) {
-                Spacer(Modifier.height(Spacing.S2))
-                Text(
-                    actionHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
+fun EmptyState(
+    message: String,
+    actionHint: String? = null,
+    art: com.hamdars.app.ui.kit.ham.HamEmptyArt = com.hamdars.app.ui.kit.ham.HamEmptyArt.Tasks,
+) {
+    com.hamdars.app.ui.kit.ham.HamEmptyState(
+        art = art,
+        message = message,
+        actionHint = actionHint.orEmpty(),
+    )
 }
 
 /** A small colored bar representing one item on a timeline. */

@@ -202,16 +202,8 @@ fun VocabReviewScreen(
         return
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(Spacing.S4),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("برگشت") }
-            Text(s.deckName, style = MaterialTheme.typography.headlineSmall)
-        }
+    com.hamdars.app.ui.screens.today.HamPage(scrollable = true) {
+        com.hamdars.app.ui.screens.today.RouteTopBar(title = s.deckName, onBack = onBack)
         if (s.finished) {
             SessionEndBody(s = s, msg = msg, viewModel = viewModel)
         } else {

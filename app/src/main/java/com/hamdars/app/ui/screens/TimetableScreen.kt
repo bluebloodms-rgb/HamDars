@@ -19,5 +19,6 @@ fun TimetableScreen() {
     EmptyState(
         message = "هنوز درسی اضافه نکردی",
         actionHint = "اولین درست رو از بخش «بیشتر» اضافه کن تا اینجا ببینیش",
-    )
+    
+                art = com.hamdars.app.ui.kit.ham.HamEmptyArt.Courses,)
 }

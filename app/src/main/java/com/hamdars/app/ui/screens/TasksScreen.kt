@@ -273,7 +273,8 @@ fun TasksScreen(
                 EmptyState(
                     message = "هنوز تسکی نداری",
                     actionHint = "با دکمه «تسک جدید» اولین تسکت رو اضافه کن",
-                )
+                
+                art = com.hamdars.app.ui.kit.ham.HamEmptyArt.Tasks,)
             } else {
                 // D4: sticky group headers (overdue / today / this week / later / done).
                 LazyColumn(Modifier.fillMaxSize()) {

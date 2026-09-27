@@ -37,6 +37,13 @@ fun HamProgressRing(
     modifier: Modifier = Modifier,
     strokeWidth: Dp = HamMotion.RingStroke,
     label: String? = null,
+    /**
+     * Rich centre content, preferred over [label] when the ring needs more than
+     * one line — the Chelleh dial wants a numeral plus a caption, and
+     * concatenating them into a single string is how the two end up fighting
+     * over the same baseline.
+     */
+    content: (@Composable () -> Unit)? = null,
 ) {
     val track = MaterialTheme.colorScheme.surfaceVariant
     val fill = MaterialTheme.colorScheme.primary
@@ -60,7 +67,9 @@ fun HamProgressRing(
                 style = style,
             )
         }
-        if (label != null) {
+        if (content != null) {
+            content()
+        } else if (label != null) {
             Text(
                 PersianDigits.toPersian(label),
                 style = MaterialTheme.typography.titleLarge,

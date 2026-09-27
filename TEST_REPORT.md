@@ -2147,3 +2147,49 @@ force-stop:
 Backup taken at the end as well as the start
 (`/tmp/hamdars-pretest/20260927-074659`). The data is exactly as the owner
 handed it over this morning.
+
+## Design Phase 3 — route screens, and a backwards ring (2026-09-27)
+
+New shared chrome in `TodayChrome`: `RouteTopBar` (title + optional subtitle, a
+real `RouteBackButton` with an `AutoMirrored` arrow for pushed routes),
+`RouteBackButton`, and `HamPage` — the viewport-fixed margin rule plus the
+mockup's content box, with the rule `align`ed `CenterStart` because `CenterEnd`
+is the physical left in forced RTL. Written once after the fourth screen needed
+the same three lines; four copies of a header is how one ends up with the wrong
+padding unnoticed.
+
+Applied to **Pomodoro**, **Vocab review**, **Vocab deck detail**, and
+**Chelleh detail**.
+
+**A real bug, found by looking at the render rather than the code.** The
+pomodoro ring drew *full* when idle. `total = totalMs.coerceAtLeast(1)` and
+`remaining = 0` give a ratio of 0, so `progress = 1f - 0 = 1f` — a completed
+ring, directly above the words «آماده‌ای؟» ("ready?"). The clamp kept it out of
+NaN but not out of being backwards. An unstarted timer has elapsed nothing, so
+`phase == null` now draws 0 and shows the track alone. Caught only because the
+idle screen was screenshotted; unit tests could not have seen it, and neither
+could reading the code quickly.
+
+**The Chelleh ring was the last un-mirrorable progress arc.** It used a raw
+`CircularProgressIndicator`, which always sweeps clockwise because — like
+`Canvas` — it does not read layout direction. So "روز ۱۷ از ۴۰" filled one way
+while the pomodoro dial, after Phase 2, filled the other. It now uses
+`HamProgressRing` at the hero size and stroke, with the day number in
+`numeralHero` and a caption beneath. `HamProgressRing` gained a content slot for
+this: concatenating a numeral and a caption into one `label` string is how two
+lines end up fighting over a baseline.
+
+**Empty states unified.** There were two implementations: the kit's
+`HamEmptyState` with the marks ported from the design package, and a legacy
+`EmptyState` that drew a plain `primaryContainer` tile with no art — still
+called by Tasks, FixedBlocks, Habits and the Timetable stub. So "nothing here"
+looked like two different screens depending on which list you opened. The legacy
+one is now a thin delegate, which fixed all four at once and left exactly one
+definition of an empty state.
+
+**RTL walked on each before polish:** back control at the start side with a
+mirrored arrow pointing the way the user came from; title and subtitle stacked
+beside it; margin rule clear of content on every route; nav order unchanged.
+
+Verified at fontScale 130% in both themes: `pomodoro_130_light.png`,
+`pomodoro_130_dark.png`. 0 FATAL, audit 0.

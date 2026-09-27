@@ -87,3 +87,14 @@ Don't, without asking. Each one is a considered trade recorded because the
 mockup alone does not explain it. If a design decision needs to change, change
 it here first, with the reasoning, so the next session inherits a record
 instead of a puzzle.
+
+## 8. The nav label is allowed to wrap at fontScale 130%
+
+**Observed:** at 130% "برنامه هفتگی" wraps to two lines inside the 80dp bar.
+**Shipped:** left as is.
+
+It stays legible and is not clipped. The alternatives were both worse: shrinking
+the nav label to prevent the wrap costs legibility at 100%, which is the size
+almost every user runs at, and forcing a single line would ellipsise a Persian
+label — and a truncated Persian word is unreadable in a way a truncated English
+one is not. Accepted by the owner 2026-09-27.

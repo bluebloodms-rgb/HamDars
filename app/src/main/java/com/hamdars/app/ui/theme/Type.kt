@@ -8,7 +8,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.hamdars.app.R
 
-/** Vazirmatn font family (bundled, OFL licensed). */
+/** Vazirmatn font family (bundled, OFL licensed). The only family in the app:
+ *  DESIGN_SPEC §3 — "Do not use faux bold or alternate Latin UI fonts". */
 val Vazirmatn = FontFamily(
     Font(R.font.vazirmatn_regular, FontWeight.Normal),
     Font(R.font.vazirmatn_medium, FontWeight.Medium),
@@ -17,39 +18,78 @@ val Vazirmatn = FontFamily(
 )
 
 /**
- * App type scale (v3 "Blossom"): display 34/700 (heroes + big numbers only),
- * headline 26/700, title 18/600, body 16/400 ×1.6, label 13/500.
- * Times and list numbers use tabular figures where the font supports them.
+ * «حاشیه‌نویس» type scale (DESIGN_SPEC §3): size / line-height / weight.
+ *
+ * The previous v3 "Blossom" scale ran body at 16sp with display at 34; this
+ * direction is *denser* — display drops to 30, body to 15, and the line-height
+ * stays generous (25/15 ≈ 1.67) because Persian needs the vertical room. Every
+ * weight is a real bundled weight, never synthetic bold.
  */
 val HamdarsTypography = Typography(
+    displayLarge = TextStyle(
+        fontFamily = Vazirmatn, fontWeight = FontWeight.Bold,
+        fontSize = 30.sp, lineHeight = 38.sp,
+    ),
     displayMedium = TextStyle(
-        fontFamily = Vazirmatn, fontWeight = FontWeight.Bold, fontSize = TypeScale.DISPLAY_SP.sp,
+        fontFamily = Vazirmatn, fontWeight = FontWeight.Bold,
+        fontSize = 30.sp, lineHeight = 38.sp,
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = Vazirmatn, fontWeight = FontWeight.Bold,
+        fontSize = 24.sp, lineHeight = 32.sp,
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = Vazirmatn, fontWeight = FontWeight.Bold,
+        fontSize = 22.sp, lineHeight = 30.sp,
     ),
     headlineSmall = TextStyle(
-        fontFamily = Vazirmatn, fontWeight = FontWeight.Bold, fontSize = TypeScale.HEADLINE_SP.sp,
-        lineHeight = (TypeScale.HEADLINE_SP * TypeScale.LINE_HEIGHT).sp,
+        fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp, lineHeight = 28.sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.TITLE_SP.sp,
-        lineHeight = (TypeScale.TITLE_SP * TypeScale.LINE_HEIGHT).sp,
+        fontFamily = Vazirmatn, fontWeight = FontWeight.Bold,
+        fontSize = 18.sp, lineHeight = 28.sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
+        fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold,
+        fontSize = 15.sp, lineHeight = 24.sp,
+    ),
+    titleSmall = TextStyle(
+        fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp, lineHeight = 22.sp,
     ),
     bodyLarge = TextStyle(
-        fontFamily = Vazirmatn, fontWeight = FontWeight.Normal, fontSize = TypeScale.BODY_SP.sp,
-        lineHeight = (TypeScale.BODY_SP * TypeScale.LINE_HEIGHT).sp,
+        fontFamily = Vazirmatn, fontWeight = FontWeight.Normal,
+        fontSize = 15.sp, lineHeight = 25.sp,
     ),
     bodyMedium = TextStyle(
-        fontFamily = Vazirmatn, fontWeight = FontWeight.Normal, fontSize = 14.sp,
+        fontFamily = Vazirmatn, fontWeight = FontWeight.Normal,
+        fontSize = 14.sp, lineHeight = 23.sp,
     ),
     bodySmall = TextStyle(
-        fontFamily = Vazirmatn, fontWeight = FontWeight.Normal, fontSize = 12.sp,
+        fontFamily = Vazirmatn, fontWeight = FontWeight.Normal,
+        fontSize = 12.sp, lineHeight = 20.sp,
     ),
     labelLarge = TextStyle(
-        fontFamily = Vazirmatn, fontWeight = FontWeight.Medium, fontSize = TypeScale.LABEL_SP.sp,
+        fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold,
+        fontSize = 13.sp, lineHeight = 20.sp,
+    ),
+    labelMedium = TextStyle(
+        fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold,
+        fontSize = 12.sp, lineHeight = 19.sp,
     ),
     labelSmall = TextStyle(
-        fontFamily = Vazirmatn, fontWeight = FontWeight.Medium, fontSize = 11.sp,
+        fontFamily = Vazirmatn, fontWeight = FontWeight.SemiBold,
+        fontSize = 11.sp, lineHeight = 18.sp,
     ),
+)
+
+/**
+ * The hero numeral for Today / summary surfaces (DESIGN_SPEC §3 `numeralHero`
+ * 42/44/700). Typography-only, with a semantic label supplied by the caller —
+ * a bare giant number is never shown alone.
+ */
+val HamNumeralHero = TextStyle(
+    fontFamily = Vazirmatn, fontWeight = FontWeight.Bold,
+    fontSize = 42.sp, lineHeight = 44.sp,
 )

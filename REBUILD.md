@@ -406,12 +406,53 @@ coach marks. `MainActivity`: edge-to-edge, notification permission on
 
 ### 4.3 Theme (`ui/theme`)
 
-Vazirmatn 400/500/600/700 (bundled `R.font`, OFL). Type scale
-display 32 → label 11, line-height ×1.6 on headlines/body. Light:
-primary `#2D6A4F`, bg `#FAF8F5`; Dark: primary `#74C69D`, bg
-`#14161A`. **No dynamic color; `LocalLayoutDirection` forced RTL.**
-Spacing `4/8/12/16/24/32/48`; radii 12/16/28; elevations 0/1/4/8;
-status green `#2E7D32` / amber `#F9A825` / red `#B3261E`.
+Vazirmatn 400/500/600/700 (bundled `R.font`, OFL) — the only family.
+**No dynamic color; `LocalLayoutDirection` forced RTL.** Spacing
+`4/8/12/16/24/32/48` (DESIGN_SPEC §4).
+
+**Direction «حاشیه‌نویس» (2026-09-27) — supersedes the v3 "Blossom" tokens.**
+The app is a well-kept paper notebook: warm paper, ink hierarchy, green study
+marks, restrained terracotta. Source of truth is
+`HamDars_Hashiynevis_Design_Package/` — `DESIGN_SPEC.md` + `BUILD_PROMPT.md`
+for tokens, `mockups/*.html` as the per-screen pixel reference, and
+`assets/*.svg` for the empty-state language. Files: palette `Theme.kt`, shapes
+`Shape.kt`, motion `Motion.kt`, type `Type.kt`, semantic `DesignTokens.kt`.
+
+| Role | v3 (retired) | حاشیه‌نویس light | حاشیه‌نویس dark |
+|---|---|---|---|
+| primary | `#2D6A4F` | `#315A4A` | `#9ED2B8` |
+| background | `#FAF8F5` | `#F7F3EB` paper | `#171A18` |
+| surface | `#FFFFFF` | `#FFFCF6` | `#202420` |
+| secondary | `#A47148` | `#8D4A2F` terracotta | `#E3A78A` |
+| tertiary | `#A44A3F` (urgency) | `#6C657A` | `#C9C0D5` |
+| error | `#B3261E` | `#A64032` | `#FFB4A8` |
+
+Terracotta is **promoted from urgency-only to a real secondary** (DESIGN_SPEC
+§1 "restrained terracotta warnings"), which is why ordinary UI carries warm
+accents. The full M3 surface-container ramp (Lowest→Highest) is now defined —
+the paper canvas needs five tonal steps, not v3's three. Type is denser:
+display 30/38, headline 24/32, title 18/28, body 15/25 (×1.67), label 13/20,
+plus `numeralHero` 42/44. Shapes: row 12, card 18, hero 22, sheet 28, chip 999,
+FAB 18, control 14. Motion: 120/180/300/350ms with `springTactile(.78, 520)`
+and `springSoft(.9, 280)`. Deadline urgency is a four-bucket ramp (normal /
+soon / urgent / overdue) that **never relies on colour alone** — each bucket
+carries an icon and an explicit Persian word.
+
+The persistent signature is a 4dp right-edge margin rule with 8dp ticks
+(`HamMarginRule`), structural rather than decorative.
+
+**Contradiction in the package, resolved on evidence.** Three source files
+disagree on the light muted-text colour: `DESIGN_SPEC.md` `#6F756F` measures
+**4.26:1** on the paper background — it *fails* the WCAG AA that the same
+document mandates — `BUILD_PROMPT.md` `#424741` gives 8.59:1, and the mockups'
+own `--muted` `#5C635E` gives 5.58:1. We ship **`#424741`**;
+`TokenContrastTest` fails loudly if the DESIGN_SPEC value is restored, and
+says why. (Dark: BUILD_PROMPT's `#D7D9D4` at 12.33:1 over the spec's `#C1C0BA`
+at 9.62:1 — both pass, so the stronger paste-ready value is used.)
+
+**Unforced deviation:** the mockups use Material Symbols Rounded; the app ships
+`material-icons-extended`. The icon set is deliberately unchanged — swapping it
+is a dependency and accessibility change, not a styling one.
 Shared kit (`ui/kit/FormKit.kt`): bottom-sheet form, section labels,
 inline (never modal) errors, chip rows, stepper, more-options toggle.
 `ConfirmDialog` (red confirm), 8-color course palette, `EmptyState`

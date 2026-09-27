@@ -1683,3 +1683,55 @@ budget to match this hardware; (b) collapse the six statements into fewer (one
 removed the row-volume cost, so the ceiling is the round-trip count;
 (c) accept a cached queue for a few seconds, trading freshness for latency.
 326/326 JVM green, audit 0, clock grep 0, owner data untouched.
+
+## Design Phase 0+1 — «حاشیه‌نویس» direction landed (2026-09-27)
+
+**Phase 0.** The design package is in the repo (28 files, 420 KB) at
+`HamDars_Hashiynevis_Design_Package/`. Note for the record: it was swept into
+the V4.5 perf commit (`2ef45bd`) by a `git add -A` before I had read it —
+correct content, wrong commit. `REBUILD.md` §4.3 now carries the direction and
+marks the v3 "Blossom" tokens retired.
+
+**Phase 1 — tokens only**, per BUILD_PROMPT's own rule (no screen logic, no
+ViewModels, no navigation, no Room/Hilt/domain changes):
+
+| File | Change |
+|---|---|
+| `Theme.kt` | Both schemes on the paper/ink palette, **plus the full M3 surface-container ramp** (surfaceDim/Bright/Lowest→Highest) that DESIGN_SPEC tabulates but the paste-ready snippet omits — the paper canvas needs five tonal steps, not three. New `HamUrgency` ramp object; `HamPalettes` exposed for tests/gallery. |
+| `Shape.kt` *(new)* | row 12 / card 18 / hero 22 / sheet 28 / chip 999 / FAB 18 / control 14, wired into `MaterialTheme(shapes = …)`. |
+| `Motion.kt` *(new)* | 120/180/300/350ms, standard/emphasized/exit easings, `tactile` and `soft` springs. |
+| `Type.kt` | Retargeted to the spec's scale (display 30/38, headline 24/32, body 15/25 ≈1.67) + `HamNumeralHero` 42/44/700. Still real bundled weights, no faux bold. |
+| `DesignTokens.kt` | Palette-coupled values only: radius → new scale, type scale, status colours, brand seed. |
+| `TokenContrastTest` | Rewritten for the new palette (7 tests). |
+
+**The package contradicts itself, and the contradiction is tested.** Three
+files give three values for the light muted-text colour:
+
+| Source | Value | on paper bg | AA (4.5:1) |
+|---|---|---|---|
+| `DESIGN_SPEC.md` | `#6F756F` | **4.26:1** | **fails** |
+| `BUILD_PROMPT.md` | `#424741` | 8.59:1 | passes |
+| mockup `--muted` | `#5C635E` | 5.58:1 | passes |
+
+Shipped `#424741`, and one test asserts the DESIGN_SPEC value is *not* in use
+and explains why if it ever comes back. Beyond that, every text pair in both
+themes passes AA (onBackground/onSurface/primary/secondary/tertiary/error +
+all three container pairs + onSurfaceVariant on both background and variant),
+and all four urgency-ramp buckets pass in both themes with a non-blank Persian
+label. Two further tests pin the paper identity (`#F7F3EB`/`#1D211F`/`#171A18`,
+and the retired v3 values are gone) and that terracotta is a real secondary.
+
+**Device verification.** Merged debug build installed, `restore-if-wiped`
+reported *intact*, and Today was captured in both themes via the debug
+theme override: `test-evidence/design_tokens_light.png`,
+`design_tokens_dark.png`. The warm paper canvas, the deeper ink-green hero
+button, the mint dark-theme primary and the Persian digits are all visibly the
+new direction. The theme override was reset to system afterwards.
+
+**Owner's data: 6 courses / 9 sessions / 2 tasks / 2 decks / 1 card / 5 chunks
+— identical before and after.** Backup taken first (`preDesign_20260927-060147`,
+28 rows, v6). 330/330 JVM green, audit 0, clock grep 0, release builds.
+
+Phase 2 (restyle the shared kit, add `HamMarginRule` / `HamTimeline` /
+`HamDeadlineChip` / `HamNumeralHero` / `HamChellehRing` / `HamTileMark` /
+`HamJalaliDatePicker`) has not been started.

@@ -12,63 +12,108 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 
-// v3 "Blossom" palettes (DESIGN_SPEC.md — code exactly these values).
-// Warm paper light theme; amber secondary, terracotta tertiary (urgency only).
+/**
+ * «حاشیه‌نویس» — the app as a well-kept paper notebook: warm paper, ink
+ * hierarchy, green study marks, restrained terracotta for urgency.
+ * Source of truth: `HamDars_Hashiynevis_Design_Package/DESIGN_SPEC.md` §2 and
+ * `BUILD_PROMPT.md` (Phase 1 = tokens only). This supersedes the v3 "Blossom"
+ * palette that shipped in the D0–D7 pass.
+ *
+ * Conflict resolved on evidence, not taste: the two source files disagree on
+ * `onSurfaceVariant`. DESIGN_SPEC's light `#6F756F` measures **4.26:1** on
+ * `background` — below WCAG AA for body text, which the same spec mandates.
+ * BUILD_PROMPT's `#424741` measures **8.59:1**. We ship BUILD_PROMPT's values
+ * and `TokenContrastTest` locks the choice. Recorded in REBUILD/TEST_REPORT.
+ */
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF2D6A4F),
+    primary = Color(0xFF315A4A),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFB7E4C7),
-    onPrimaryContainer = Color(0xFF0B2E1F),
-    secondary = Color(0xFFA47148),
-    onSecondary = Color(0xFFFFFFFF), // large/bold text only (~4.0:1); body text uses the container pair
-    secondaryContainer = Color(0xFFF0E3D5),
-    onSecondaryContainer = Color(0xFF3A2A1A),
-    tertiary = Color(0xFFA44A3F),
+    primaryContainer = Color(0xFFD7E8DE),
+    onPrimaryContainer = Color(0xFF153428),
+    secondary = Color(0xFF8D4A2F),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFF3D9CB),
+    onSecondaryContainer = Color(0xFF462112),
+    tertiary = Color(0xFF6C657A),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFF5DDD8),
-    onTertiaryContainer = Color(0xFF4A1F19),
-    error = Color(0xFFB3261E),
+    tertiaryContainer = Color(0xFFE4DFEA),
+    onTertiaryContainer = Color(0xFF383244),
+    background = Color(0xFFF7F3EB),
+    onBackground = Color(0xFF1D211F),
+    surface = Color(0xFFFFFCF6),
+    onSurface = Color(0xFF1D211F),
+    surfaceVariant = Color(0xFFEEE7D9),
+    onSurfaceVariant = Color(0xFF424741),
+    surfaceDim = Color(0xFFDDD9D1),
+    surfaceBright = Color(0xFFFFFCF6),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF2EEE6),
+    surfaceContainer = Color(0xFFECE8E0),
+    surfaceContainerHigh = Color(0xFFE7E3DB),
+    surfaceContainerHighest = Color(0xFFE1DDD5),
+    outline = Color(0xFF6F756F),
+    outlineVariant = Color(0xFFBFC2BA),
+    error = Color(0xFFA64032),
     onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFF9DAD8),
-    onErrorContainer = Color(0xFF5C100B),
-    background = Color(0xFFFAF8F5),
-    onBackground = Color(0xFF1C1B17),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF23211C),
-    surfaceVariant = Color(0xFFF1EDE6),
-    onSurfaceVariant = Color(0xFF6B6557),
-    surfaceContainer = Color(0xFFF0EDE9),
-    outline = Color(0xFFDDD6C8),
-    outlineVariant = Color(0xFFC7C2BC),
+    errorContainer = Color(0xFFF8DAD4),
+    onErrorContainer = Color(0xFF45130D),
+    inverseSurface = Color(0xFF2E322F),
+    inverseOnSurface = Color(0xFFF8F7F2),
+    inversePrimary = Color(0xFFA9DCC3),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF7FC79E),
-    onPrimary = Color(0xFF0B2B1D),
-    primaryContainer = Color(0xFF1F4735),
-    onPrimaryContainer = Color(0xFFD7F0E0),
-    secondary = Color(0xFFD4A373),
-    onSecondary = Color(0xFF1C1B17),
-    secondaryContainer = Color(0xFF4A3524),
-    onSecondaryContainer = Color(0xFFF0E3D5),
-    tertiary = Color(0xFFE08A7E),
-    onTertiary = Color(0xFF2A0E0B),
-    tertiaryContainer = Color(0xFF5C2822),
-    onTertiaryContainer = Color(0xFFF5DDD8),
-    error = Color(0xFFF2B8B5),
-    onError = Color(0xFF4B130C),
-    errorContainer = Color(0xFF8C2B24),
-    onErrorContainer = Color(0xFFFFDCD7),
-    background = Color(0xFF14161A),
-    onBackground = Color(0xFFE6E1E5),
-    surface = Color(0xFF1B1E23),
-    onSurface = Color(0xFFE6E1E5),
-    surfaceVariant = Color(0xFF23262C),
-    onSurfaceVariant = Color(0xFFB0A99E),
-    surfaceContainer = Color(0xFF24272C),
-    outline = Color(0xFF3A3E45),
-    outlineVariant = Color(0xFF565B5F),
+    primary = Color(0xFF9ED2B8),
+    onPrimary = Color(0xFF17362A),
+    primaryContainer = Color(0xFF315A4A),
+    onPrimaryContainer = Color(0xFFE0F2E8),
+    secondary = Color(0xFFE3A78A),
+    onSecondary = Color(0xFF472315),
+    secondaryContainer = Color(0xFF6E3A26),
+    onSecondaryContainer = Color(0xFFFCE3D7),
+    tertiary = Color(0xFFC9C0D5),
+    onTertiary = Color(0xFF342E3D),
+    tertiaryContainer = Color(0xFF51495C),
+    onTertiaryContainer = Color(0xFFEFE7F7),
+    background = Color(0xFF171A18),
+    onBackground = Color(0xFFEDEBE5),
+    surface = Color(0xFF202420),
+    onSurface = Color(0xFFEDEBE5),
+    surfaceVariant = Color(0xFF2A2D28),
+    onSurfaceVariant = Color(0xFFD7D9D4),
+    surfaceDim = Color(0xFF121512),
+    surfaceBright = Color(0xFF2A2E2B),
+    surfaceContainerLowest = Color(0xFF0F120F),
+    surfaceContainerLow = Color(0xFF1A1E1B),
+    surfaceContainer = Color(0xFF202420),
+    surfaceContainerHigh = Color(0xFF2A2E2B),
+    surfaceContainerHighest = Color(0xFF343834),
+    outline = Color(0xFF9A9B94),
+    outlineVariant = Color(0xFF474A45),
+    error = Color(0xFFFFB4A8),
+    onError = Color(0xFF561F18),
+    errorContainer = Color(0xFF7F3026),
+    onErrorContainer = Color(0xFFFFDAD4),
+    inverseSurface = Color(0xFFEDEBE5),
+    inverseOnSurface = Color(0xFF2E322F),
+    inversePrimary = Color(0xFF315A4A),
 )
+
+/**
+ * Deadline urgency ramp (DESIGN_SPEC §6). Never colour alone: every bucket
+ * ships with an icon and an explicit Persian word, so the state survives
+ * colour-blindness and greyscale.
+ */
+object HamUrgency {
+    data class Ramp(val container: Color, val content: Color, val label: String)
+
+    val NormalLight = Ramp(Color(0xFFECE8E0), Color(0xFF1D211F), "عادی")
+    val NormalDark = Ramp(Color(0xFF2A2E2B), Color(0xFFEDEBE5), "عادی")
+    val SoonLight = Ramp(Color(0xFFF2D1A6), Color(0xFF4E3217), "نزدیک")
+    val SoonDark = Ramp(Color(0xFF644823), Color(0xFFFFE4B9), "نزدیک")
+    val UrgentLight = Ramp(Color(0xFFF8DAD4), Color(0xFF45130D), "فوری")
+    val UrgentDark = Ramp(Color(0xFF7F3026), Color(0xFFFFDAD4), "فوری")
+}
 
 /** Names for the DEBUG-BUILDS theme override pref. Only the ThemeDebugReceiver
  *  (src/debug) ever writes it; release builds never set it, so HamdarsTheme just
@@ -101,20 +146,27 @@ fun HamdarsTheme(
     darkTheme: Boolean = resolvedDark(),
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            // Keep the brand palette; do not use dynamic color so the app
-            // looks the same on every device and in screenshots.
-            if (darkTheme) DarkColors else LightColors
-        }
-        darkTheme -> DarkColors
-        else -> LightColors
-    }
+    // Brand palettes are pinned on purpose: no dynamic colour, so the paper
+    // canvas and the margin-rule signature look identical on every device and
+    // in every screenshot.
+    val colorScheme = if (darkTheme) DarkColors else LightColors
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = HamdarsTypography,
+            shapes = HamDarsShapes,
             content = content,
         )
+    }
+}
+
+/** The colour schemes, exposed for tests and the debug gallery. */
+object HamPalettes {
+    val light: androidx.compose.material3.ColorScheme get() = LightColors
+    val dark: androidx.compose.material3.ColorScheme get() = DarkColors
+    fun urgency(dark: Boolean, bucket: String): HamUrgency.Ramp = when (bucket) {
+        "soon" -> if (dark) HamUrgency.SoonDark else HamUrgency.SoonLight
+        "urgent" -> if (dark) HamUrgency.UrgentDark else HamUrgency.UrgentLight
+        else -> if (dark) HamUrgency.NormalDark else HamUrgency.NormalLight
     }
 }

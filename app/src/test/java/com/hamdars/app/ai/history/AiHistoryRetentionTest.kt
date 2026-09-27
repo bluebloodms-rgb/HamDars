@@ -84,6 +84,7 @@ class AiHistoryRetentionTest {
             suggestions[id]?.let { suggestions[id] = it.copy(status = status, targetId = targetId, decidedAt = decidedAt) }
         }
         override suspend fun clearSuggestions() { suggestions.clear() }
+        override suspend fun clearPendingForCapability(capability: String) = Unit
     }
 
     private val clock = object : AppClock {

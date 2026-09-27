@@ -32,8 +32,21 @@ class AiSelfTestReceiver : BroadcastReceiver() {
     @Inject lateinit var assistant: AiAssistant
     @Inject lateinit var courseDao: CourseDao
     @Inject lateinit var clock: AppClock
+    @Inject lateinit var agent: com.hamdars.app.ai.agent.AiAgentExecutor
+    @Inject lateinit var history: com.hamdars.app.ai.history.AiHistoryRepository
 
     override fun onReceive(context: Context, intent: Intent) {
+        // Clears agent proposals the user never acted on. Debug-only, and scoped
+        // by capability so the user's own quick-add history is untouched.
+        if (intent.action == ACTION_CLEAR_AGENT) {
+            val pendingResult = goAsync()
+            CoroutineScope(Dispatchers.Default).launch {
+                val n = history.clearPendingForCapability("CREATE_TASK")
+                Log.i(TAG, "AGENT cleared PENDING CREATE_TASK proposals")
+                pendingResult.finish()
+            }
+            return
+        }
         if (intent.action != ACTION_SELF_TEST) return
         val text = intent.getStringExtra("text").orEmpty()
         if (text.isBlank()) {
@@ -64,6 +77,22 @@ class AiSelfTestReceiver : BroadcastReceiver() {
                                 "type=${a.draft?.type}]"
                         }}",
                 )
+                // The agent: interpret, map to a tool, and PROPOSE only. Propose
+                // performs nothing, so this is safe to run against real data --
+                // which is the whole point of pinning it on device.
+                val agentOut = runCatching {
+                    val parsed = agent.interpret(text)
+                    parsed.actions.mapNotNull { a ->
+                        val call = agent.toResolvedToolCall(a)
+                        if (call == null) {
+                            "no-tool(intent=${a.intent})"
+                        } else {
+                            val proposed = agent.propose(call.tool, call.params)
+                            "tool=${call.tool} -> $proposed".take(300)
+                        }
+                    }
+                }.getOrElse { listOf("agent failed: ${it::class.simpleName}") }
+                Log.i(TAG, "AGENT " + agentOut.joinToString(" ;; "))
                 val bundle = try {
                     assistant.refineWithAi(text, emptyList())
                 } catch (e: Exception) {
@@ -84,6 +113,7 @@ class AiSelfTestReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_SELF_TEST = "com.hamdars.app.AI_SELF_TEST"
+        const val ACTION_CLEAR_AGENT = "com.hamdars.app.AI_CLEAR_AGENT"
         private const val TAG = "HamdarsAi"
     }
 }

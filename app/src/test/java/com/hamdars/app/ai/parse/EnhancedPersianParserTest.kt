@@ -236,6 +236,29 @@ class EnhancedPersianParserTest {
         assertEquals("زبان انگلیسی", a.courseName)
     }
 
+    @Test fun `a word ending in کی is not a question`() {
+        // REGRESSION. The question-word list contained «کی » with a trailing
+        // space and no left boundary, so it matched inside «الکتریکی بچین» and
+        // the whole clause came back as a QUESTION — no task created, silently.
+        // Any word ending in «ـکی» would have triggered it.
+        for (s in listOf(
+            "برای هفته بعد ۳ جلسه مطالعه مدارهای الکتریکی بچین",
+            "گزارش کار فیزیکی فردا",
+            "تمرین شیمی یکشنبه",
+            "امتحان آماری دوشنبه",
+        )) {
+            val r = parse(s, courses)
+            assertTrue("«$s» was read as a question: ${r.question}", r.actions.isNotEmpty())
+            assertNull(r.question)
+        }
+    }
+
+    @Test fun `real question words are still questions`() {
+        for (s in listOf("کی آزمون دارم؟", "چند کار باز دارم", "آیا فردا کلاس دارم", "چرا گزارش را ننوشتی")) {
+            assertTrue("«$s» should be a question", parse(s).isQuestion)
+        }
+    }
+
     @Test fun `a question is not turned into a task`() {
         val r = parse("فردا چند تا کار دارم؟")
         assertTrue(r.actions.isEmpty())

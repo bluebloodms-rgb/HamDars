@@ -136,6 +136,16 @@ interface AiDao {
 
     @Query("DELETE FROM ai_suggestions")
     suspend fun clearSuggestions()
+
+    /**
+     * Drops undecided suggestions for one capability.
+     *
+     * Scoped by capability on purpose: `clearSuggestions()` would also throw away
+     * the user's own quick-add history, which is the app's record of what it
+     * suggested and what they did about it.
+     */
+    @Query("DELETE FROM ai_suggestions WHERE capability = :capability AND status = 'PENDING'")
+    suspend fun clearPendingForCapability(capability: String)
 }
 
 /** UI-friendly view of [AiSettings] (mode enum + derived consent flag). */

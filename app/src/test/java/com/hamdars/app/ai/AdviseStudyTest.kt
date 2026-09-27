@@ -58,6 +58,7 @@ class AdviseStudyTest {
         override suspend fun allSuggestions(): List<AiSuggestionRow> = emptyList()
         override suspend fun decideSuggestion(id: Long, status: String, targetId: Long?, decidedAt: Long) = Unit
         override suspend fun clearSuggestions() = Unit
+        override suspend fun clearPendingForCapability(capability: String) = Unit
     }
 
     private class CapturingProvider(

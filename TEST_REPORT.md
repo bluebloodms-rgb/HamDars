@@ -2432,3 +2432,129 @@ a cleaner string to the next, and QuickAddParser's own title cleanup runs last.
   of the parser.
 - No UI consumes `EnhancedPersianParser` yet — that is A1/A3's job. Its on-device
   evidence therefore comes through the debug receiver's log, not a screenshot.
+
+---
+
+## 2026-09-27 — Agentic AI round 1, item A1 (tool registry + two-phase executors)
+
+### The core invariant
+
+**A mutation cannot happen without the user's confirmation, and a confirmation
+can only happen once.** Both are properties of *which method ran*, not of a
+boolean a caller might forget to check:
+
+- `AiActionExecutor.propose(tool, params)` validates, resolves references, writes
+  ONE `ai_suggestions` row in PENDING, and returns `RequiresConfirmation`. It
+  performs nothing.
+- `AiActionExecutor.confirm(action)` is the only path that mutates, and it
+  refuses unless the row is still PENDING.
+
+That reuse is deliberate. The app already ships this lifecycle
+(`ai_suggestions` PENDING → ACCEPTED/REJECTED/DISMISSED, "nothing is saved until
+the user confirms the form", REBUILD §5.1). A parallel `RequiresConfirmation`
+mechanism would be a second source of truth about whether the user agreed.
+
+### Seams, not rewritten services
+
+`TaskService` and `ChellehService` are concrete classes, so the executor depends
+on `TaskWriter` / `HabitChecker` / `VocabQueries` — narrow interfaces the real
+services satisfy through adapters declared on the **AI** side
+(`ai/agent/AiServices.kt`). `service/` never imports from `ai/`, so the layering
+holds, and the tests need no real DAO graph or `ReminderScheduler`. Same seam
+style as the existing `webremote/WebRemotePolicy.AuthValidator`.
+
+DAO access in the executors is **read-only** and exists only to resolve a
+reference (`taskId` → the entity the service needs). The read/write split is the
+one `webremote/WebApi.kt` already draws.
+
+### Cases
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| A1.1 | `propose` performs nothing — the service and the DAO are both untouched | `AiActionExecutorTest` | PASS (automated) |
+| A1.2 | `confirm` is what performs, and a second call does nothing: one task, one ACCEPTED row | `AiActionExecutorTest` | PASS (automated) |
+| A1.3 | `decline` performs nothing, marks REJECTED, and the action cannot be committed afterwards | `AiActionExecutorTest` | PASS (automated) |
+| A1.4 | A read-only tool is refused by `propose`; the query executor refuses a mutating tool | `AiActionExecutorTest`, `AiQueryExecutorTest` | PASS (automated) |
+| A1.5 | `CREATE_TASK` builds a full `TaskDraft` (type, course, due, priority, estimate) and goes through the service; a bare date means 23:59 | `AiActionExecutorTest` (2) | PASS (automated) |
+| A1.6 | A missing title is refused with **no suggestion row written** | `AiActionExecutorTest` | PASS (automated) |
+| A1.7 | A bad date is refused by field name; an unknown enum is refused rather than defaulted to OTHER | `AiActionExecutorTest` (2) | PASS (automated) |
+| A1.8 | A **missing row is `NOT_FOUND`, not bad input** — the two need different user-facing replies | `AiActionExecutorTest` (2) | PASS (automated) |
+| A1.9 | A service rejection surfaces its Persian message and marks the row REJECTED so it cannot be retried by accident | `AiActionExecutorTest` | PASS (automated) |
+| A1.10 | `UPDATE_TASK` resolves the row then goes through the service; a status change goes through `setStatus`, **not** `updateTask` (which would leave a DONE task with live deadline alarms) | `AiActionExecutorTest` (2) | PASS (automated) |
+| A1.11 | An update with no changes is refused rather than silently succeeding | `AiActionExecutorTest` | PASS (automated) |
+| A1.12 | `DELETE_TASK` is flagged `destructive`, its summary says the effect is permanent, and it goes through the service | `AiActionExecutorTest` (2) | PASS (automated) |
+| A1.13 | An impossible habit check is refused at **propose** time, so the user is never asked to confirm something that cannot happen | `AiActionExecutorTest` (2) | PASS (automated) |
+| A1.14 | The registry is total: every `AiTool` has exactly one spec, every enum option matches the real app enum, only `DELETE_TASK` is destructive, and the mutating set is exactly the four writers | `AiActionExecutorTest` (4) | PASS (automated) |
+| A1.15 | `ToolArgs` reports a named `ToolArgError` instead of a `ClassCastException`; booleans are lenient; an explicit JSON null is absent | `AiActionExecutorTest` (4) | PASS (automated) |
+| A1.16 | No query tool writes to the DAO | `AiQueryExecutorTest` | PASS (automated) |
+| A1.17 | `GET_TODAY` counts only what is due today and ignores DONE rows | `AiQueryExecutorTest` | PASS (automated) |
+| A1.18 | `onlyOverdue` filters, defaults to false, and is understood when written in Persian («بله») | `AiQueryExecutorTest` (2) | PASS (automated) |
+| A1.19 | Rows are bounded at 12 plus an overflow marker — a chat line is not a table | `AiQueryExecutorTest` | PASS (automated) |
+| A1.20 | **Every number any query prints is a Persian digit** — asserted across all five query tools | `AiQueryExecutorTest` | PASS (automated) |
+| A1.21 | The weekly report sums only the Jalali week (a 999-minute row from the previous week is excluded) | `AiQueryExecutorTest` | PASS (automated) |
+| A1.22 | Priority prints in Persian («بالا»), never as the enum name | `AiQueryExecutorTest` | PASS (automated) |
+| A1.23 | Vocab progress sums what is ready, filters by deck, and reports a missing deck as NOT_FOUND | `AiQueryExecutorTest` (2) | PASS (automated) |
+| A1.24 | Garbage identifiers produce an error, never a crash | `AiQueryExecutorTest` | PASS (automated) |
+| A1.25 | A garbage **boolean** is tolerated rather than fatal — a read should not fail over an unreadable flag | `AiQueryExecutorTest` | PASS (automated) |
+| A1.26 | End to end: `interpret` changes nothing; the parsed clause maps to `CREATE_TASK` unexecuted; confirm then creates the right task | `AiAgentExecutorTest` (3) | PASS (automated) |
+| A1.27 | A triple-confirm through the front door creates **one** task and one ACCEPTED row | `AiAgentExecutorTest` | PASS (automated) |
+| A1.28 | Habit / chelleh / question clauses map to **no tool at all** | `AiAgentExecutorTest` | PASS (automated) |
+| A1.29 | The pure mapping carries a course **name**; resolution turns it into a real `courseId`; an unresolvable name is dropped, not guessed; the resolved id reaches the service | `AiAgentExecutorTest` (4) | PASS (automated) |
+| A1.30 | Whole suite | `./gradlew :app:testDebugUnitTest --offline` | PASS — **452/452**, 0 failures (was 393; +59) |
+| A1.31 | String audit | `python3 tooling/audit_strings.py` | PASS — exit 0 |
+| A1.32 | AppClock invariant | grep | PASS — 0 violations |
+| A1.33 | R8 release build | `assembleRelease` | PASS |
+| A1.34 | Install + launch, no crash | `adb install -r`, PID-filtered logcat | PASS — 0 `FATAL|AndroidRuntime` |
+| A1.35 | **On device against real data**: the agent interpreted and PROPOSED four Persian sentences. Ground truth from a pulled DB, not the UI: `tasks` stayed at **2** and the owner had **no** new rows — proposal performs nothing | broadcast + logcat + pulled DB | PASS (manual-on-device) |
+| A1.36 | The 6 PENDING `CREATE_TASK` proposal rows that verification created were cleared through the app's own DAO path (`AI_CLEAR_AGENT`); the owner's 4 `NL_TASK_PARSE` quick-add rows survived untouched | pulled DB before/after | PASS (manual-on-device) |
+| A1.37 | 15-table row-count digest vs session start | `pretest_backup.sh` | PASS — byte-identical |
+
+### Device results, verbatim
+
+```
+برای هفته بعد ۳ جلسه مطالعه مدار بچین
+  AGENT tool=CREATE_TASK -> RequiresConfirmation(
+          params={"title":"مطالعه مدار","dueAt":"2026-10-04T23:59:00",
+                  "estimateMinutes":150,"courseId":5},
+          summary=کار «مطالعه مدار» ساخته می‌شود, destructive=false, …)
+فردا آزمون مدار دارم و گزارش کار را ننوشتم
+  AGENT two RequiresConfirmation actions (EXAM + LAB_REPORT, course resolved)
+گزارش کار فیزیکی فردا
+  AGENT tool=CREATE_TASK -> RequiresConfirmation(params={"title":"فیزیکی",
+          "type":"LAB_REPORT","dueAt":"2026-09-28T23:59:00"})   ← no courseId: unresolvable
+عادت مطالعه روزانه رو یادم نره
+  AGENT no-tool(intent=CREATE_HABIT)                            ← correctly not a task
+```
+
+### Three bugs found while building this
+
+1. **A Persian question-word matched inside ordinary words — the worst of the
+   three.** `QUESTION_MARKERS` contained `«کی »` (with a trailing space and no
+   left boundary), which matches inside **«الکتریکی بچین»**. So
+   «برای هفته بعد ۳ جلسه مطالعه مدارهای الکتریکی بچین» was classified as a
+   QUESTION and produced **no task at all** — silently. Any word ending in «ـکی»
+   (فیزیکی، الکتریکی, …) would have done the same. Markers are now matched as
+   whole words on both sides via the same `bounded()` helper the request-noise
+   stripper uses, and the regression is pinned with four sentences.
+2. **The agent answered in the wrong calendar.** `GET_WEEKLY_REPORT` printed the
+   week range as raw Gregorian `2026-09-26 تا 2026-10-02` with Latin digits,
+   while `WeeklyReportScreen`'s own header says «۴ مهر تا ۱۰ مهر». Two calendars
+   for the same week is worse than either alone. Now Jalali, matching the screen
+   the user is looking at. Caught by the "every number is a Persian digit" test.
+3. **A course name would have been silently dropped.** `toToolCall` emitted
+   `courseName` while the executor reads `courseId`, so confirming would have
+   created the task with **no course** — a data-quality bug visible weeks later.
+   Caught by reading the device log, not by a test. Added
+   `toResolvedToolCall`, which resolves name→id through `CourseDao` and drops an
+   unresolvable name rather than guessing.
+
+### Noted, not fixed
+
+- The registry duplicates the enum name lists that `TaskDraft` and the entities
+  already imply. A test asserts the two agree, so drift fails loudly, but the
+  duplication is real. Collapsing it would mean making `TaskType`/`TaskPriority`
+  carry their own Persian labels.
+- `AiSuggestionRow.targetEntity` is still never written (pre-existing). The
+  agent records `targetId` on ACCEPT, which is the useful half.
+- `QueryExecutor` has no tool for "which courses do I have" or "what habits";
+  they are the obvious next two, and both are one DAO read away.

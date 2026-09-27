@@ -52,7 +52,12 @@ class AiHistoryRepository @Inject constructor(
             ),
         )
 
-    suspend fun markAccepted(id: Long, targetId: Long) =
+    /**
+     * [targetId] is the row the suggestion produced, when it produced one. A
+     * tool that only reads has no target, and an agent action may legitimately
+     * create nothing referencable — so null is allowed and stored as null.
+     */
+    suspend fun markAccepted(id: Long, targetId: Long?) =
         dao.decideSuggestion(id, "ACCEPTED", targetId, clock.now().toEpochSecond(java.time.ZoneOffset.UTC) * 1000)
 
     suspend fun markRejected(id: Long) =
@@ -62,6 +67,15 @@ class AiHistoryRepository @Inject constructor(
         dao.decideSuggestion(id, "DISMISSED", null, clock.now().toEpochSecond(java.time.ZoneOffset.UTC) * 1000)
 
     suspend fun suggestionStatus(id: Long): String? = dao.suggestion(id)?.status
+
+    /**
+     * Forgets undecided suggestions from one source. Used to clear agent
+     * proposals the user never acted on — the rows are inert (nothing can commit
+     * a PENDING row without the in-memory action, which does not survive process
+     * death) but they would otherwise sit in the log and in every backup export.
+     */
+    suspend fun clearPendingForCapability(capability: String) =
+        dao.clearPendingForCapability(capability)
 
     suspend fun clearAll() {
         dao.clearHistory()

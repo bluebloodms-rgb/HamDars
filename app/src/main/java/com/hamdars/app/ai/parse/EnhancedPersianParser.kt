@@ -118,7 +118,12 @@ object EnhancedPersianParser {
 
     private val CHELLEH_MARKERS = listOf("چله", "چهل‌روزه", "چهل روزه")
 
-    private val QUESTION_MARKERS = listOf("؟", "?", "آیا", "چند", "چقدر", "کِی", "کی ", "چرا")
+    /**
+     * Question words, matched as WHOLE words only — see [looksLikeQuestion]. The
+     * «؟»/«?» characters are handled separately there because a punctuation mark
+     * has no word boundary to speak of.
+     */
+    private val QUESTION_MARKERS = listOf("آیا", "چند", "چقدر", "کی", "چرا", "چطور", "کجا")
 
     private val LOW_PRIORITY = listOf("بعداً", "بعدا", "کم‌اهمیت", "کم اهمیت", "غیرفوری", "وقتی وقت داشتم")
 
@@ -252,9 +257,18 @@ object EnhancedPersianParser {
         return t.replace(Regex("[^\\p{L}]"), "").isBlank()
     }
 
+    /**
+     * A question is a question only when the marker is a WHOLE word.
+     *
+     * This was a real bug, not a theoretical one: the marker list contained
+     * «کی » with a trailing space and no left boundary, which matches inside
+     * «الکتریکی بچین» — so «برای هفته بعد ۳ جلسه مطالعه مدارهای الکتریکی بچین»
+     * came back as a QUESTION and produced no task at all. Any course or word
+     * ending in «ـکی» (فیزیکی، الکتریکی, …) would have done the same, silently.
+     */
     private fun looksLikeQuestion(fragment: String): Boolean {
         if (fragment.contains("؟") || fragment.contains("?")) return true
-        return QUESTION_MARKERS.any { fragment.contains(it) }
+        return QUESTION_MARKERS.any { fragment.contains(bounded(it)) }
     }
 
     /** A date, a time, a task-type keyword, or an explicit request verb. */

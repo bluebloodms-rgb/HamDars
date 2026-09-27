@@ -469,7 +469,18 @@ checking it against the actual codebase. Decisions, with the evidence that force
       «کار ثانیه»→MEDIUM and «بعداً»→LOW; fuzzy course match against an injected
       `List<String>`. `toLatinDigits()` first; never throws, never empty, falls back to
       the whole sentence (the `QuickAddParser` contract).
-- [ ] **A1** `feat(ai)`: tool registry + executors in `ai/agent/`. `AiTool` enum,
+- [x] **A1** `feat(ai)`: tool registry + executors in `ai/agent/` — DONE 2026-09-27.
+      452/452 unit (+59), audit 0, R8 green, 0 FATAL, verified on device against
+      real data (`tasks` stayed at 2; proposals only). Two-phase: `propose`
+      performs nothing, `confirm` is the only mutation and is gated on still-PENDING
+      so a double-tap cannot double-create. Reuses the shipped
+      `ai_suggestions` lifecycle rather than adding a second confirmation system.
+      Writes go through `TaskWriter`/`HabitChecker` seams the real services satisfy,
+      declared on the AI side so `service/` never imports `ai/`. Three bugs found:
+      the question marker `«کی »` matched inside «الکتریکی» so a whole class of
+      sentences produced no task; the weekly report printed Gregorian dates while
+      the screen showed Jalali; a course name was silently dropped instead of
+      resolved to an id. `AiTool` enum,
       `ToolSpec` (Persian title/description + a `JsonObject` schema that is both the
       future model tool contract and a test-pinned parse contract), `AiQueryExecutor`
       (read-only; DAO reads are fine, `webremote/WebApi.kt` is the precedent),

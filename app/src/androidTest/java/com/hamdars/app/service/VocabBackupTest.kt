@@ -36,7 +36,7 @@ class VocabBackupTest {
         val settingsRepo = com.hamdars.app.data.repo.SettingsRepository(db.settingsDao())
         val scheduler = ReminderScheduler(
             ctx.applicationContext, db.taskDao(), db.sessionDao(), db.courseDao(),
-            settingsRepo, db.chellehDao(), clock,
+            settingsRepo, db.chellehDao(), db.vocabDao(), clock,
         )
         val safety = object : SafetyBackupStore {
             override fun save(json: String): String = json
@@ -44,7 +44,7 @@ class VocabBackupTest {
         service = BackupService(db, clock, scheduler, safety)
         vocab = VocabService(
             db.vocabDao(), db.habitDao(), db.chellehDao(), db.studyLogDao(),
-            db.fixedBlockDao(), clock,
+            db.fixedBlockDao(), settingsRepo, clock,
         )
     }
 

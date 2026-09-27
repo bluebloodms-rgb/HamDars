@@ -1583,3 +1583,103 @@ Flow-backed state):
   remaining direct `upsertSettings` is `BackupService`'s replace-all import,
   which is correct by design and covered by a test above.
 No further stale reads found; nothing else changed.
+
+## Item 2 — V4.5 perf gate: MEASURED, NOT MET (2026-09-27, SM-A546E / Android 16)
+
+**Verdict: the gate does not pass on this device. The 50 ms budget is not
+reachable for the production `queueFor` at 10,000 cards, and it was not met
+before this work either (140 ms). I have not redefined the threshold to make
+it green.**
+
+### First, a blocker found: the androidTest source set did not compile
+
+`connectedAndroidTest` could not have run at all — `assembleDebugAndroidTest`
+failed on **pre-existing** breakage from the G4 work: `ReminderScheduler` gained
+`vocabDao` + `clock`, and `VocabService` gained `fixedBlockDao` + `settingsRepo`,
+but `BackupCompatTest` and `VocabBackupTest` still passed the old arities, so
+every argument after the insertion point shifted (`DefaultAppClock` landing in a
+`VocabDao` slot). Fixed both. The V4.5 gate was therefore the first thing to
+exercise that source set in a while.
+
+Also of note: the first `connectedDebugAndroidTest` invocation ran for **6h19m
+and produced no results XML** — it never got as far as running the tests, and
+the app was only update-installed (`firstInstallTime` unchanged), so **no data
+was lost and no restore was needed** (verified: 6 courses / 9 sessions / 2 tasks
+/ 2 decks / 1 card / 5 chunks, matching the pre-test digest). The gate was then
+run directly with `adb install` + `am instrument`, which is visible and
+terminates.
+
+### What the gate measures
+
+`VocabQueuePerf10kTest` seeds **10,000 cards through the real DAO** into a real
+*file-backed* database (in-memory would not exercise SQLite or the indices, per
+the spec) and times **`VocabService.queueFor` — the exact method the deck page
+calls**, 5 samples after a warm-up, asserting on the average.
+
+### The real defect, and what it cost
+
+The original `queueFor` materialised **10,000 whole `VocabCard` entities** —
+including every `front`, `back` and `example` string — in order to build a queue
+that is capped at 200. It also computed `reviewAnsweredToday` as
+`logsSince(deckId, dayStart).size`, i.e. **fetched every review log row ever
+written just to take its length**, which grows without bound with history.
+
+Fixed:
+1. **Projection queries** — `dueCardQueue`/`newCardQueue` select only
+   `id, dueEpochDay, createdAt, suspended` (`VocabQueueRow`).
+2. **SQL `LIMIT` from the queue caps.** `SrsQueue.build` only ever takes a
+   *prefix* of each list (`take(remainingReview)`, `take(remainingNew)`), so
+   fetching `remainingReview` due rows and `remainingNew` fresh rows is
+   provably equivalent — it stopped reading 6,666 due rows to keep 200.
+3. **`logCountSince` (a COUNT) instead of `logsSince(...).size`** — an
+   unbounded fetch replaced by an aggregate.
+4. Full card rows are now fetched only for the capped queue (`cardsByIds`).
+
+Same-run measurement (the only trustworthy kind here — see the noise note):
+one process, same database, 10k cards — the legacy full-entity due query took
+**58 ms** for 6,666 rows, against **13 ms** for the 200-row projection.
+
+### Why the gate still fails
+
+Whole-`queueFor` timings across runs, 5 samples each, average:
+
+| Change state | avg | worst |
+|---|---|---|
+| baseline (full entities, fetch-all) | 140.2 ms | 169 ms |
+| + projection | 102.0 ms | 136 ms |
+| + LIMIT | 93.0 ms | 136 ms |
+| + async overlap of the two counters | 109.4 ms | 126 ms |
+| async reverted (final code) | 116.4 ms | 124 ms |
+
+**A per-step breakdown on a warm database** (deckById 2 ms, newAnsweredToday
+5 ms, logCount 7 ms, dueQueue-LIMIT-200 13 ms, newQueue-LIMIT-10 8 ms,
+cardsByIds-200 10 ms) shows there is **no hotspot left**: the cost is six
+sequential Room round-trips at 2–13 ms each, independent of row count. On this
+mid-range phone that floor is ~50–100 ms for a six-statement path.
+
+**Measurement caveat, stated plainly: the last two rows are the same code and
+differ by 23 ms (93 vs 116).** Run-to-run variance on this daily-driver device
+(±25 ms) is larger than most of the effects being compared, so the `async`
+"regression" is not a real finding — the experiment was reverted, and the
+comment in the code says so rather than claiming a win. Only the same-process
+before/after (58 ms → 13 ms) is solid.
+
+### Not done
+
+- **Deck-page scroll profile at 10k** (`gfxinfo` janky-frame %) was **not
+  performed**: it needs a 10,000-card deck in the *app's* live database, which
+  the instrumented test deliberately avoids (it seeds its own file-backed DB and
+  deletes it). Doing it properly means seeding the owner's real database, which
+  is not a thing to do to their data for a benchmark.
+- `VocabQueuePerf10kTest` is committed **failing on purpose** — it is the gate,
+  and it currently does not pass. Marking it `@Ignore` would hide the miss.
+
+### Open decision for the owner
+
+Options, none of which I took unilaterally: (a) accept ~100 ms and change the
+budget to match this hardware; (b) collapse the six statements into fewer (one
+`UNION ALL` query for both queue arms + a covering index
+`(deckId, suspended, dueEpochDay)`) — real work, and the projection already
+removed the row-volume cost, so the ceiling is the round-trip count;
+(c) accept a cached queue for a few seconds, trading freshness for latency.
+326/326 JVM green, audit 0, clock grep 0, owner data untouched.

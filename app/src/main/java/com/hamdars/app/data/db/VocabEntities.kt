@@ -71,3 +71,15 @@ data class VocabReviewLog(
     val prevIntervalDays: Int,
     val newIntervalDays: Int,
 )
+
+/**
+ * V4.5: the four columns a session queue actually needs. Selecting these
+ * instead of whole [VocabCard] rows avoids hydrating 10,000 `front`/`back`/
+ * `example` strings just to build a queue capped at ~200 entries.
+ */
+data class VocabQueueRow(
+    val id: Long,
+    val dueEpochDay: Long?,
+    val createdAt: Long,
+    val suspended: Boolean,
+)

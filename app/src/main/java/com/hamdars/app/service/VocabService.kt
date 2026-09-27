@@ -221,23 +221,45 @@ class VocabService @Inject constructor(
         val deck = dao.deckById(deckId) ?: return emptyList()
         val today = todayEpochDay()
         val dayStart = dayStartMillis()
-        val due = dao.dueCards(deckId, today)
-        val fresh = dao.newCards(deckId)
+        val newAnsweredToday = dao.newAnsweredToday(deckId, dayStart)
+        // A COUNT, not a fetch: `logsSince(...).size` loaded every log row just
+        // to take its length, which grows without bound with review history.
+        // (Overlapping these two with `async` was tried and measured *worse* —
+        // 93ms -> 109ms — because Room serialises on its transaction executor
+        // and the dispatch hop costs more than the overlap saves here.)
+        val reviewAnsweredToday = dao.logCountSince(deckId, dayStart)
         val spec = SrsQueue.QueueSpec(
             dailyNewLimit = deck.dailyNewLimit,
             dailyReviewLimit = deck.dailyReviewLimit,
-            newAnsweredToday = dao.newAnsweredToday(deckId, dayStart),
-            reviewAnsweredToday = dao.logsSince(deckId, dayStart).size,
+            newAnsweredToday = newAnsweredToday,
+            reviewAnsweredToday = reviewAnsweredToday,
         )
-        val byId = (due + fresh).associateBy { it.id }
+        // V4.5, in order of what actually cost the time:
+        //  1. the spec first, because it caps what the queue can ever consume —
+        //     `build` takes a *prefix* of each list (`take(remainingReview)` and
+        //     `take(remainingNew)`), so fetching more rows than the caps allow
+        //     is wasted work. On a 10k deck that was 6,666 due rows fetched to
+        //     keep 200.
+        //  2. a projection of the four queue columns, not whole cards: hydrating
+        //     10,000 front/back/example strings measured 140ms on the A54
+        //     against a 50ms budget. Same rows, same order.
+        val remainingReview = (spec.dailyReviewLimit - reviewAnsweredToday).coerceAtLeast(0)
+        val remainingNew = (spec.dailyNewLimit - newAnsweredToday).coerceAtLeast(0)
+        if (remainingReview <= 0) return emptyList()
+        val due = dao.dueCardQueue(deckId, today, remainingReview)
+        val fresh = dao.newCardQueue(deckId, remainingNew)
         // DAO lists arrive pre-sorted (dueEpochDay,id / createdAt,id) —
         // SrsQueue.build does no sorting (perf path, <50ms @10k on device).
-        return SrsQueue.build(
+        val queue = SrsQueue.build(
             dueSorted = due.map { SrsQueue.QueueCard(it.id, it.dueEpochDay, it.createdAt, it.suspended) },
             freshSorted = fresh.map { SrsQueue.QueueCard(it.id, it.dueEpochDay, it.createdAt, it.suspended) },
             spec = spec,
             todayEpochDay = today,
-        ).mapNotNull { byId[it.id] }
+        )
+        if (queue.isEmpty()) return emptyList()
+        // Full rows for the capped queue only.
+        val byId = dao.cardsByIds(queue.map { it.id }).associateBy { it.id }
+        return queue.mapNotNull { byId[it.id] }
     }
 
     /** Decks with a non-empty queue, for the Today card + picker. */

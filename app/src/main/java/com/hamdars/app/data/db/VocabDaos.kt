@@ -49,6 +49,36 @@ interface VocabDao {
     )
     suspend fun newCards(deckId: Long): List<VocabCard>
 
+    // ---- V4.5: projection queries for the session queue ----
+    // Same rows, same order, but only the four columns the queue needs. The
+    // full cards are fetched afterwards for the capped queue only.
+
+    @Query(
+        "SELECT id, dueEpochDay, createdAt, suspended FROM vocab_cards " +
+            "WHERE deckId = :deckId AND suspended = 0 " +
+            "AND dueEpochDay IS NOT NULL AND dueEpochDay <= :today " +
+            "ORDER BY dueEpochDay ASC, id ASC LIMIT :limit"
+    )
+    suspend fun dueCardQueue(deckId: Long, today: Long, limit: Int): List<com.hamdars.app.data.db.VocabQueueRow>
+
+    @Query(
+        "SELECT id, dueEpochDay, createdAt, suspended FROM vocab_cards " +
+            "WHERE deckId = :deckId AND suspended = 0 AND dueEpochDay IS NULL " +
+            "ORDER BY createdAt ASC, id ASC LIMIT :limit"
+    )
+    suspend fun newCardQueue(deckId: Long, limit: Int): List<com.hamdars.app.data.db.VocabQueueRow>
+
+    /** The full cards for an already-capped queue (<= dailyReviewLimit rows). */
+    @Query("SELECT * FROM vocab_cards WHERE id IN (:ids)")
+    suspend fun cardsByIds(ids: List<Long>): List<com.hamdars.app.data.db.VocabCard>
+
+    /** V4.5: a COUNT, not a fetch — `logsSince(...).size` loaded every row. */
+    @Query(
+        "SELECT COUNT(*) FROM vocab_review_logs WHERE reviewedAt >= :since AND cardId IN " +
+            "(SELECT id FROM vocab_cards WHERE deckId = :deckId)"
+    )
+    suspend fun logCountSince(deckId: Long, since: Long): Int
+
     // ---- Deck-page counters (G1) ----
 
     /** «در انتظار امروز» — due today or earlier, suspended excluded. */

@@ -89,6 +89,27 @@ class VocabServiceTest {
 
         override suspend fun cardById(id: Long): VocabCard? = cards[id]
 
+        // V4.5 projection path — the one `queueFor` now uses, honouring LIMIT.
+        override suspend fun dueCardQueue(deckId: Long, today: Long, limit: Int) =
+            cards.values.filter { card ->
+                val due = card.dueEpochDay
+                card.deckId == deckId && !card.suspended && due != null && due <= today
+            }.sortedWith(compareBy({ it.dueEpochDay ?: Long.MAX_VALUE }, { it.id }))
+                .take(limit)
+                .map { com.hamdars.app.data.db.VocabQueueRow(it.id, it.dueEpochDay, it.createdAt, it.suspended) }
+
+        override suspend fun newCardQueue(deckId: Long, limit: Int) =
+            cards.values.filter { it.deckId == deckId && !it.suspended && it.dueEpochDay == null }
+                .sortedWith(compareBy({ it.createdAt }, { it.id }))
+                .take(limit)
+                .map { com.hamdars.app.data.db.VocabQueueRow(it.id, it.dueEpochDay, it.createdAt, it.suspended) }
+
+        override suspend fun cardsByIds(ids: List<Long>): List<VocabCard> =
+            ids.mapNotNull { cards[it] }
+
+        override suspend fun logCountSince(deckId: Long, since: Long): Int =
+            logs.count { it.reviewedAt >= since }
+
         override suspend fun dueCards(deckId: Long, today: Long): List<VocabCard> =
             cards.values.filter { card ->
                 val due = card.dueEpochDay

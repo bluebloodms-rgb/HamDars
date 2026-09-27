@@ -115,9 +115,41 @@ class EnhancedPersianParserTest {
     }
 
     @Test fun `a verb-only clause never yields a verb as the title`() {
-        for (v in listOf("ننوشتم", "نکردم", "نیست", "ندارم")) {
+        for (v in listOf("ننوشتم", "نکردم", "نیست", "ندارم", "نرفتم", "نخوندم")) {
             val a = parse("گزارش کار $v", courses).actions.single()
             assertFalse("verb survived as a title: ${a.draft?.title}", a.draft!!.title.contains(v))
+        }
+    }
+
+    @Test fun `the order's three negation verbs never become a title`() {
+        // «ننوشتم» was already handled; «نرفتم» and «نخوندم» were NOT, because
+        // STATUS_VERBS was built as an ad-hoc list of the negations that happened
+        // to be noticed on device. «ننوشتم» (ن+نوش+دم) and «ننوشدم» (ن+نوش+دم,
+        // colloquial) are in it; «نرفتم» (ن+رفت+م) and «نخوندم» (ن+خوان+دم)
+        // are not — they are just as much a statement about the item, and each
+        // became a task titled "I didn't go" / "I didn't read".
+        for (v in listOf("ننوشتم", "نرفتم", "نخوندم")) {
+            val a = parse("گزارش کار $v", courses).actions.single()
+            assertEquals("verb survived as a title: ${a.draft?.title}", "گزارش کار", a.draft!!.title)
+
+            // And with a lead-in, in a real two-intent sentence.
+            val r = parse("فردا آزمون مدار دارم و گزارش کار $v", courses)
+            val report = r.actions.first { it.draft?.type == com.hamdars.app.core.model.TaskType.LAB_REPORT }
+            assertEquals("verb survived as a title: ${report.draft?.title}", "گزارش کار", report.draft!!.title)
+        }
+    }
+
+    @Test fun `a real title that merely CONTAINS a status word is not thrown away`() {
+        // isSubjectless matched with String.contains, so any title with one of
+        // these words ANYWHERE was treated as a verb and replaced by the type
+        // keyword. «رفع جلوی مشکل» and «عقب‌نشینی از بابت» are ordinary task
+        // titles; both contain a STATUS_VERBS entry as a substring.
+        // Bare noun phrases only: «کار ناتمام را ببند» is a COMMAND ("close the
+        // unfinished task"), so the parser is right to strip «را ببند» and keep
+        // «کار ناتمام» — that is the request-stripping working, not this bug.
+        for (t in listOf("رفع جلوی مشکل شبکه", "عقب نشینی از بابت هزینه", "بررسی کار ناتمام", "جبران کار ناتمام دیروز")) {
+            val a = parse(t).actions.single()
+            assertEquals("a legitimate title was discarded: ${a.draft?.title}", t, a.draft!!.title)
         }
     }
 

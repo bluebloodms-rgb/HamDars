@@ -3135,3 +3135,62 @@ change is visible in the diff.
 - The device showed the pre-existing B17 16 KB-compatibility dialog on launch and
   had to be dismissed before any UI verification. Unrelated to this change; it is
   the known AGP 8.2.2 item in STATUS §4.
+
+---
+
+## 2026-09-27 — Order 2: negation verbs never become titles, and real titles stop being discarded
+
+### The gap the order named
+
+`STATUS_VERBS` was not a designed set. It was the handful of negations that happened to
+surface on device, so it contained `ننوشتم` and `ننوشدم` but **not** `نرفتم` (ن+رفت+م)
+and **not** `نخوندم` (ن+خوان+دم). The order named all three; only the first was covered,
+and the omission was an accident of history rather than a rule. Each unhandled verb became
+a task titled "I didn't go" or "I didn't read".
+
+The set is now **constructed by tense/person**, not collected: 1sg perfect
+(`نکردم نرفتم نخوندم ننوشتم`), 3sg (`نکرد نرفت نخواند ننوشت`), plural/formal
+(`نکردیم نرفتیم …`), present negation (both `نمی‌کنم` and the typed-as-two-words form,
+which `normalize` folds to two tokens), evidential (`نکرده ننوشته نرفته نخوانده`), state
+(`نیست نبود ندارم نداشتم نشده`) and incomplete (`ناتمام ناتوان …`). Listed with the
+reasoning so the next addition does not have to be rediscovered on a user's device.
+
+### A second bug found while making the first test pass
+
+`isSubjectless` matched with `String.contains`, so **any** title containing a status word
+*inside another word* was treated as a leftover verb and silently replaced by the type
+keyword. `رفع جلوی مشکل شبکه` and `عقب نشینی از بابت هزینه` are ordinary task titles, and
+both contain an entry (`جلو`, `عقب`) as a substring. Subtracting the user's own words to
+protect them from a verb is worse than letting the verb through.
+
+Matching is now by **whole word** (`tokenWords()` splits on non-letter/non-digit). The three
+status words that are also real nouns in their own right (`ناتمام`, `ناتوان`, `نمانده`) still
+count — a whole title that *is* one of them really is a statement, not a name.
+
+### Cases
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| O2.1 | `ننوشتم` → title `گزارش کار` | `EnhancedPersianParserTest` | PASS (automated) |
+| O2.2 | `نرفتم` → title `گزارش کار` | `EnhancedPersianParserTest` | PASS (automated) — **failed before the fix**, produced `نرفتم` |
+| O2.3 | `نخوندم` → title `گزارش کار` | `EnhancedPersianParserTest` | PASS (automated) — **failed before the fix**, produced `نخوندم` |
+| O2.4 | All three again inside a real two-intent sentence, asserting the LAB_REPORT draft by type | `EnhancedPersianParserTest` | PASS (automated) |
+| O2.5 | The pre-existing `verb-only clause` sweep extended to the two new verbs | `EnhancedPersianParserTest` | PASS (automated) |
+| O2.6 | A legitimate title containing a status word survives: 4 noun phrases incl. `رفع جلوی مشکل شبکه`, `عقب نشینی از بابت هزینه` | `EnhancedPersianParserTest` | PASS (automated) — **failed before the fix**, all 4 were replaced |
+| O2.7 | Four-clause input yields **4** CREATE_TASK intents with titles `گزارش کار` ×3 + `رفع جلوی مشکل شبکه` | `EnhancedPersianParserTest` | PASS (automated) |
+| O2.8 | Whole suite | `./gradlew :app:testDebugUnitTest --offline` | PASS — **554/554**, 0 failures (was 552; +2) |
+| O2.9 | String audit | `python3 tooling/audit_strings.py` | PASS — exit 0 |
+| O2.10 | **The order's exact sentence typed into quick-add on device via ADBKeyboard** (Persian needs `ADB_INPUT_B64`, not `ADB_INPUT_TEXT`; the plain form silently dropped the text) | `uiautomator dump` | PASS (manual-on-device) — the confirmation sheet titled the task **`گزارش کار`**, not any of the three verbs |
+| O2.11 | Nothing written during that device check | `pretest_backup.sh` digest | PASS — 15-table row-count digest byte-identical; declined with `بی‌خیال` rather than confirming |
+| O2.12 | Pre-existing limitations found and *not* silently changed | — | REPORTED — see below |
+
+### Reported, not changed
+
+- **QuickAdd collapses a multi-clause sentence to one task.** The on-device sheet showed
+  one task where the parser had produced four. Traced to `QuickAddBar.kt` `DraftPreview`,
+  which renders a single `TaskDraftResult.Parsed`; the multi-intent list is only consumed
+  by the AI/chat path. So a user confirming that sheet would get 1 of 4 tasks. This is a
+  quick-add *UI* limitation, not a parser defect, and it predates this change. Recorded in
+  `docs/TODO.md` for an owner decision rather than redesigned here.
+- The chat path could not be exercised on device: B1 makes chat REMOTE-only and no server
+  is configured, which the app correctly enforces («چت فقط در حالت اتصال به سرور در دسترسه»).

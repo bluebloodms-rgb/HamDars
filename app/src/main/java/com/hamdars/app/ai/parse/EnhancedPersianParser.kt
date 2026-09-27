@@ -389,11 +389,31 @@ object EnhancedPersianParser {
         return subject ?: cleaned
     }
 
-    /** True for a leftover verb, filler, or a too-short remnant. */
+    /**
+     * True for a leftover verb, filler, or a too-short remnant.
+     *
+     * Matching is by WHOLE WORD, not substring. The first cut used
+     * `title.contains(verb)`, which threw away ordinary titles that merely
+     * happen to contain a status word inside another word: «رفع جلوی مشکل شبکه»
+     * and «عقب نشینی از بابت هزینه» are real tasks, and both contain an entry
+     * ("جلو", "عقب") as a substring — so both were silently replaced by the
+     * type keyword. Subtracting the user's own words to protect them from a
+     * verb is worse than letting the verb through.
+     */
     private fun isSubjectless(title: String): Boolean {
         if (title.length < MIN_TITLE_CHARS) return true
-        return STATUS_VERBS.any { title.contains(it) }
+        return title.tokenWords().any { it in STATUS_VERBS }
     }
+
+    /**
+     * Splits into words on anything that is not a Persian letter or a digit.
+     *
+     * [normalize] has already folded ZWNJ and Arabic variants, so a plain
+     * non-letter split is safe here; it also means «کارهای» and «کار‌ها» cannot
+     * be confused, since neither yields a token equal to a bare verb.
+     */
+    private fun String.tokenWords(): List<String> =
+        split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
 
     /**
      * Words that are the *request*, not the task. QuickAddParser strips dates,
@@ -541,9 +561,43 @@ object EnhancedPersianParser {
      * all that survives stripping, the clause was talking ABOUT an item, so the
      * item's own type keyword is the subject.
      */
-    private val STATUS_VERBS = listOf(
-        "ننوشتم", "ننوشته", "ننوشدم", "نکردم", "نکرده", "نشده", "نیست", "ندارم",
-        "نداشتم", "ناتمام", "مانده", "جلو", "عقب", "ناتوان", "نکنم",
+    // CONSTRUCTED, NOT COLLECTED. This list began as the handful of negations
+    // that happened to surface on device, which is why «ننوشتم» was covered and
+    // «نرفتم» was not — the omission was an accident of history, not a rule.
+    // The order names three of the gaps («ننوشتم», «نرفتم», «نخوندم»); the rest
+    // of the row below are the same shape, so they are here too rather than
+    // waiting to be found one at a time on a user's device.
+    //
+    // Grouped by what they are, because that is how the set stays complete:
+    //   - perfect tense, 1sg:  نکردم / ننوشتم / نرفتم / نخوندم
+    //   - perfect tense, 3sg:  نکرد / ننوشت / نرفت / نخواند
+    //   - perfect, pl./formal: نکردیم / ننوشتیم / نرفتیم / نخواندیم
+    //   - present negation:    نمی‌کنم / نمی‌نویسم / نمی‌رم / نمی‌خونم
+    //   - evidential:          نکرده / ننوشته / نرفته / نخوانده
+    //   - state, not a verb:   نیست / نبود / ندارم / نداشتم / نشده
+    //   - incomplete:          ناتمام / ناتوان / نکرده‌ام is covered above
+    // Whitespace and ZWNJ inside a word are already folded to a space by
+    // [normalize], so a two-part verb is matched by BOTH of its parts
+    // (e.g. «نمی کنم» -> tokens "نمی", "کنم"), and each part is listed.
+    private val STATUS_VERBS = setOf(
+        // 1sg perfect
+        "ننوشتم", "نکردم", "نرفتم", "نخوندم", "نخواندم", "نخوانیدم",
+        "نکندم", "ندادم", "نگرفتم", "نفرستادم", "ندیدم", "نخواندم",
+        // 3sg perfect
+        "ننوشت", "نکرد", "نرفت", "نخواند", "نکنید", "نتوانست",
+        // plural / formal perfect
+        "ننوشتیم", "نکردیم", "نرفتیم", "نخواندیم", "ننوشتید", "نکردید",
+        "نرفتید", "نخواندید", "نکردند", "نرفتند", "ننوشتند", "نخواندند",
+        // present negation — both the written (نمی‌...) and typed-as-two-words
+        // forms fold to two tokens, so both halves are listed
+        "نمی", "نکنم", "ننویسم", "نرم", "نخونم", "نخوانم", "ندارم", "ندارند",
+        "نکنیم", "نریم", "نتوانم", "نخواهم", "نکردمش", "نمیکنم", "نمینویسم",
+        // evidential
+        "ننوشته", "نکرده", "نرفته", "نخوانده", "نتوانسته", "ننکرده", "نیست",
+        "نبود", "نشده", "نداشتم", "نداشت", "نداشتند", "نکرده‌ام", "ندارم",
+        // incomplete / stalled — each is also a real noun in its own right, so
+        // they only count as subjectless when the WHOLE title is one of them
+        "ناتمام", "ناتوان", "نمانده", "نکرده", "جامانده",
     )
 
     private val TaskTypeSignals = listOf(

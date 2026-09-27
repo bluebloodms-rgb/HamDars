@@ -646,3 +646,11 @@ The reference wants:
 
 Each is a visual-treatment change, not a behaviour change; the underlying fetch,
 proxy routing and persistence are already proven and unchanged.
+
+- [ ] **QuickAdd collapses a multi-clause sentence to one task (found on device 2026-09-27, NOT a parser bug).** Typing
+  `گزارش کار ننوشتم و گزارش کار نرفتم و گزارش کار نخوندم و رفع جلوی مشکل شبکه` into the quick-add bar parses
+  correctly — `EnhancedPersianParser` returns **4** CREATE_TASK intents, one per clause, with the right titles — but
+  `QuickAddBar.kt` `DraftPreview` renders a single `TaskDraftResult.Parsed`, so the sheet shows one task and the user
+  would confirm 1 of 4 and lose 3. The multi-intent list is only consumed by the AI/chat path. Owner decision needed:
+  either show all drafts stacked, or route multi-clause input to the chat sheet. Deliberately NOT changed here —
+  redesigning the quick-add confirmation is not a parser fix and guessing would be wrong.

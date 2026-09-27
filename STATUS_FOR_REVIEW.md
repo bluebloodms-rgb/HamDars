@@ -4,7 +4,7 @@
      Sections 3 and 4 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-09-25 22:47 +0330 · repo `master` · HEAD `3287e95` (docs(todo): reconcile delivered items and record the owner's follow-ups) · uncommitted files: 1
+Generated: 2026-09-27 09:39 +0330 · repo `master` · HEAD `de99b08` (feat(design): phase 3 — courses, course detail, onboarding headers) · uncommitted files: 5
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -28,8 +28,8 @@ Generated: 2026-09-25 22:47 +0330 · repo `master` · HEAD `3287e95` (docs(todo)
 |---|---|---|
 | Room schema version | 6 | `app/schemas/` |
 | Backup JSON version | 6 | `BackupService` |
-| JVM unit tests | 266 (failures: 0) | `app/build/test-results/` |
-| Device evidence PNGs | 96 | `test-evidence/` |
+| JVM unit tests | 340 (failures: 0) | `app/build/test-results/` |
+| Device evidence PNGs | 123 | `test-evidence/` |
 | Test device | a54xnsxx (SM-A546E), Android 16 (SDK 36) | `adb` |
 
 Canonical spec: **`REBUILD.md`**. Verification history: **`TEST_REPORT.md`**.
@@ -103,3 +103,61 @@ bash tooling/gen_status.sh
 
 Sections 1, 2 and 5 are computed. Sections 3 and 4 are preserved verbatim so
 regeneration cannot silently drop a human judgement call.
+
+---
+
+## 5. Design phase 3 — closed, handed over (2026-09-27)
+
+**«حاشیه‌نویس» is applied across the app.** Tokens (Phase 1), the shared kit
+(Phase 2) and every screen (Phase 3) are in, and the per-screen loop was build →
+install → compare against the reference mockup → fix → commit, with the RTL walk
+done *before* any polish.
+
+**Screens migrated:** Today · Timetable · Tasks · More · Weekly report · Vocab
+decks · Vocab deck detail · Vocab review · Pomodoro · Chelleh detail · Courses ·
+Course detail. Dialogs (task form, Jalali picker) inherit the new shape scale via
+`MaterialTheme`; the picker was spot-checked at 130% and is correct in RTL
+(Saturday rightmost, nothing clipped).
+
+**Bugs the mockup comparison found that code review had not:**
+
+1. `Alignment.CenterEnd` in forced RTL is the physical **left** — Today's margin
+   rule and hero bar were mirrored. Invisible to inspection, obvious against the
+   mockup.
+2. `HamProgressRing` swept **clockwise**; RTL wants anticlockwise.
+3. The Chelleh ring was the last un-mirrorable arc (raw
+   `CircularProgressIndicator`).
+4. The now-line and the overdue task chip were `colorScheme.tertiary` — which
+   under this palette is **violet**, a course-type colour, so "you are here" and
+   "this is late" were painted as categories.
+5. The same due-today deadline was **amber on Today and terracotta on Tasks** —
+   urgency depended on which tab you were on. Now one `countdownBucket()`.
+6. The idle pomodoro ring drew **full** (`1f - 0/1`), reading as "complete" above
+   «آماده‌ای؟».
+7. `PaperRow` wrapped its content, producing a cascade of ragged left edges in
+   More, where every label length differs.
+
+**Also:** two `study_logs` rows I wrote into the owner's real data were removed
+with the owner's approval, and the missing tool that caused them was built —
+`PomodoroDebugReceiver` `RESET_POMO`, with "a reset never logs" pinned by
+`PomodoroEngineTest` rather than asserted in a comment.
+
+**Verification:** 340/340 unit · release R8 · audit 0 · clock grep 0 · 0 FATAL ·
+golden path walked on device writing nothing (courses 6 · sessions 9 · tasks 2 ·
+chunks 5 · decks 2 · cards 1 · `study_logs` 0 · `vocab_review_logs` 0).
+
+**Two known gaps, stated rather than buried:**
+
+- **`monkey` is unusable on this device.** All 500 events failed with
+  `EACCES: /dev/input/event0` — the injector cannot write input events. It is not
+  a pass. Substituted: a scripted 5-tab storm ×4 with 0 FATAL, which is weaker
+  and is not claimed as equivalent.
+- **Onboarding is compile- and suite-verified only.** It is reachable solely on a
+  fresh install, and reaching it would mean wiping the owner's data, which is
+  forbidden. It needs an owner's eye on a new device.
+
+**Handing over.** The next round of fixes should come from the owner living with
+the app, not from more self-review. Nothing is mid-edit: the tree is clean, local
+and remote are in sync, the database is byte-identical to the pre-session export,
+and the device is left at fontScale 100%, system theme, pomodoro reset, no
+service running.

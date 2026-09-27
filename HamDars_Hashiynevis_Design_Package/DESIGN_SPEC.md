@@ -147,7 +147,26 @@ Minimum 92dp for summary, 224dp hero. Stroke 9dp summary / 12dp hero. Progress f
 ### Navigation bar
 72dp visible height in mockups, M3 NavigationBar restyled to paper surface and 4 items. Active destination uses `primaryContainer`.
 
-## 10. Accessibility
+## 10. AI conversation + settings extensions
+### Chat — «گفتگو با همیار»
+- Full-screen M3 surface, no modal chat shell.
+- User bubbles are **start-side** in RTL (right); AI bubbles are **end-side** (left).
+- Timestamp uses Persian digits and 24h formatting.
+- AI action confirmation is an in-chat `Card`, never a dialog/modal. It contains: intent line, parsed-field chips, and three actions: `انجام بده` / `ویرایش` / `بی‌خیال`.
+- Thinking state uses text `در حال پاسخ‌گویی…` plus three 5dp dots; 120ms stagger, opacity only.
+- Online input: `OutlinedTextField` + 48dp send `IconButton`/button; mode chip reads `روی سرور`.
+- Local mode input area is replaced by one-line availability message: `چت فقط در حالت اتصال به سرور در دسترسه` + `تنظیمات هوش مصنوعی` link/action.
+- Never auto-execute an AI-requested mutation without explicit user confirmation.
+
+### AI settings
+- Existing AI settings remain unchanged unless extended below.
+- Add a `ListItem` row named `انتخاب مدل`; trailing action `دریافت فهرست مدل‌ها` fetches available models.
+- Model picker is a `ModalBottomSheet` with search field, fetched model list, selected checkmark, and refresh action.
+- Proxy is a grouped settings section with: enable toggle, type (`HTTP` / `SOCKS5`), host, port, test button.
+- When HTTP is selected, reserve an inline warning region stating that HTTP traffic is unencrypted; warning is textual + icon, not color-only.
+- Proxy validation keeps error/help space reserved to avoid layout jumps.
+
+## 11. Accessibility
 - WCAG AA for text pairs in both themes.
 - Minimum 48dp interactive targets.
 - Never convey deadline state with color alone.

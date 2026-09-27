@@ -153,10 +153,32 @@ object HamMotion {
 | `.sheet` | `ModalBottomSheet` |
 | `.field` | `OutlinedTextField` / maintained project field |
 | `.seg` | `SegmentedButtonRow` / segmented buttons |
+| `.bubble.user/.bubble.ai` | custom `HamChatBubble` around M3 `Surface`/`Card`, start/end aligned by RTL |
+| `.action-card` | `Card` variant `HamAiActionCard` (in-chat confirmation, not dialog) |
+| `.input` / `.send` | `OutlinedTextField` + 48dp send button |
+| `.sheet` / `.model` | `ModalBottomSheet` + `ListItem`/`RadioButton`/checkmark rows |
+| `.warning` | `Card`/`Surface` inline warning variant |
 | `.ring-xl/.ring-sm` | custom `Canvas` progress ring |
 | `.timeline` | custom layout + M3 `Card` children |
 | `.margin-rule` | custom `HamMarginRule` |
 | `.calendar` | custom grid of M3 surfaces; Saturday rightmost |
+
+## AI extension requirements
+### Chat screen — «گفتگو با همیار»
+- Add a full-screen RTL conversation using shared M3 surfaces and existing chat/domain components where present.
+- User bubbles align to RTL start-side (right); AI bubbles align end-side (left).
+- Render timestamps with Persian digits.
+- AI mutations must never execute immediately. Render an in-chat `Card` containing the intended action, parsed chips, and `انجام بده` / `ویرایش` / `بی‌خیال`. This is not a modal.
+- Thinking state: `در حال پاسخ‌گویی…` with lightweight opacity-dot animation.
+- Server mode: message field + send action + mode chip `روی سرور`.
+- Local mode: replace the composer with `چت فقط در حالت اتصال به سرور در دسترسه` and an action to AI settings. Do not render a fake disabled text field.
+
+### AI settings extension
+- Preserve all existing AI settings. Add `انتخاب مدل` with `دریافت فهرست مدل‌ها`.
+- Fetching the model list opens/updates an M3 `ModalBottomSheet`: search, fetched model list, selected checkmark, refresh.
+- Add a `پروکسی` group: enabled toggle, type segmented control/selection (`HTTP` / `SOCKS5`), host, port, test button.
+- When type is HTTP, show a reserved inline cleartext warning with icon + explanatory text.
+- Keep validation and loading geometry stable.
 
 ## Phased plan
 ### Phase 1 — tokens
@@ -179,7 +201,9 @@ Implement one screen at a time, **starting with Today**, in this order:
 7. Weekly report
 8. More/settings
 9. Onboarding
-10. Empty states
+10. Chat screen
+11. AI settings extension
+12. Empty states
 
 ## Per-screen loop
 For every screen:

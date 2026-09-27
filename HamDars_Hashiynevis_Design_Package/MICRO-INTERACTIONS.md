@@ -24,3 +24,29 @@ Use only lightweight, monochrome/brand-palette animations from lottiefiles.com a
 
 ## RTL interaction notes
 Swipe gestures that expose destructive actions should feel natural in RTL: reveal the action from the left edge when the user swipes the row left. Back navigation arrow remains visually right-pointing. Horizontal pager direction is mirrored so next content is entered from the left.
+
+
+## AI conversation + settings
+### Chat message arrival
+- 180ms, standard easing: bubble enters with 8dp vertical offset -> 0 and opacity 0 -> 1.
+- Emotional message: «همیار حاضر و قابل‌فهم است، نه نمایشی.»
+### Thinking dots
+- 120ms per-dot opacity pulse, stagger 60ms, no movement/blur.
+- Emotional message: «در حال پردازش است، اما کاربر را معطل و عصبی نمی‌کند.»
+### Action-confirmation card
+- 180ms emphasized entrance; parsed chips reveal 40ms apart, then settle.
+- Emotional message: «هوش مصنوعی قبل از دست‌زدن به برنامه، نیتش را شفاف می‌کند.»
+### Confirm / edit / cancel
+- Confirm: tactile spring (`dampingRatio=.78`, `stiffness=520`) on icon/state; success settles in 180ms.
+- Edit: sheet opens in 300ms emphasized.
+- Cancel: card collapses in 180ms exit and leaves a small textual status.
+- Emotional message: «اختیار همیشه دست دانشجو می‌ماند.»
+### Local-mode availability
+- 180ms crossfade only when mode switches; no fake disabled input.
+- Emotional message: «محدودیت اتصال صریح و محترمانه است، نه گمراه‌کننده.»
+### Model picker
+- Sheet 300ms emphasized; selected row checkmark uses 120ms spring; refresh uses 180ms rotation/alpha cue only.
+- Emotional message: «انتخاب فنی پیچیده، خوانا و قابل‌کنترل می‌ماند.»
+### Proxy test
+- Button enters loading without width change; 180ms result reveal; success/error copy stays inline.
+- Emotional message: «اتصال قابل‌اعتماد یعنی قبل از ادامه، مسیر را امتحان می‌کنیم.»

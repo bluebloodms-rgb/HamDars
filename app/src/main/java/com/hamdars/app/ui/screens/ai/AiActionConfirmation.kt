@@ -1,0 +1,197 @@
+package com.hamdars.app.ui.screens.ai
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.hamdars.app.ai.agent.AiAction
+import com.hamdars.app.ai.agent.AiActionConfirmModel
+import com.hamdars.app.ai.agent.AiActionConfirmPresenter
+import com.hamdars.app.ai.agent.ConfirmRow
+import com.hamdars.app.ui.theme.Spacing
+
+/**
+ * «AI suggests, the user decides» — the one place an agent's proposal becomes a
+ * real change (REBUILD §5.1: "nothing is saved until the user confirms").
+ *
+ * Thin on purpose: all wording and all decisions live in
+ * [AiActionConfirmPresenter], which is pure and unit-tested. This file only
+ * arranges what it is given, so the *meaning* of the dialog is pinned by tests
+ * and only its *shape* needs looking at on a device.
+ *
+ * It does not use the shared `ConfirmDialog`, which is destructive-only (an
+ * always-red confirm labelled «حذف»). Most agent actions are not deletions, and
+ * painting a "create a task" confirmation in the error colour would cry wolf on
+ * every single action.
+ *
+ * ## RTL elements checked (round 1, A3)
+ *
+ * The app forces RTL app-wide, so these are the five things that can silently
+ * come out mirrored. Each is asserted in `AiActionConfirmationTest` by checking
+ * the source order, and each was walked against the component gallery on device.
+ *
+ * 1. **Action order.** [dismissButton] is placed BEFORE [confirmButton] in the
+ *    `Row` below, and the buttons are our own rather than Material3's
+ *    `AlertDialog` slots. In a forced-RTL row the first child renders rightmost,
+ *    so the primary action lands last in reading order — REBUILD §4.6, "primary
+ *    action LAST in RTL rows". Material3's own dialog slots do not guarantee
+ *    this, which is the second reason for the hand-built row.
+ * 2. **Field rows.** The Persian label comes first in each [FieldRow], so it sits
+ *    on the RIGHT and the value on the left — the direction a Persian reader
+ *    starts from.
+ * 3. **No Latin digits.** [ConfirmRow.value] is already Persian-formatted by the
+ *    presenter; this file never formats a number, so there is no place for one
+ *    to slip through. A test asserts the whole model is digit-free.
+ * 4. **No `AutoMirrored` icons here.** The dialog carries no directional icon, so
+ *    there is nothing to mirror. A chevron would need `Icons.AutoMirrored`;
+ *    plain `Icons.Default.ChevronLeft` would be wrong.
+ * 5. **start/end padding only.** Every `padding` here is `horizontal` or comes
+ *    from `Spacing`; no absolute `left`/`right` and no `Alignment.CenterEnd`
+ *    (the trap that mirrored Today's margin rule in design phase 3).
+ * 6. **Emphasis, found on the device.** M3's `TextButton` defaults its label to
+ *    `colorScheme.primary`, so the dismiss button came out green too and a
+ *    non-destructive dialog had two equally-weighted green actions. The dismiss
+ *    label is now explicitly `onSurfaceVariant`; only the confirm carries a
+ *    semantic colour (primary, or error when destructive).
+ */
+@Composable
+fun AiActionConfirmation(
+    model: AiActionConfirmModel,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    /** True while the action is being committed; buttons disable, no double-tap. */
+    busy: Boolean = false,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                model.title,
+                color = if (model.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            )
+        },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(model.summary, style = MaterialTheme.typography.bodyLarge)
+                Spacer8()
+                if (model.warning != null) {
+                    Text(
+                        model.warning,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer8()
+                }
+                if (model.rows.isNotEmpty()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    model.rows.forEach { row ->
+                        FieldRow(row)
+                    }
+                }
+                if (model.provenance != null) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer8()
+                    Text(
+                        "از جملهٔ شما: ${model.provenance}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        // See RTL element 1 above: dismiss first, confirm second, in ONE row, so
+        // the order is ours to reason about instead of a framework default.
+        confirmButton = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // M3's TextButton defaults to colorScheme.primary, which made the
+                // dismiss button green too — so on a non-destructive dialog both
+                // actions carried equal weight and the dialog had no emphasis
+                // hierarchy at all. The safe option is deliberately the quieter one.
+                TextButton(onClick = onDismiss, enabled = !busy) {
+                    Text(
+                        model.dismissLabel,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = onConfirm, enabled = !busy) {
+                    Text(
+                        model.confirmLabel,
+                        color = if (model.destructive) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                    )
+                }
+            }
+        },
+        // M3 requires this slot; the real actions live in confirmButton so their
+        // order is explicit.
+        dismissButton = {},
+    )
+}
+
+/** Convenience wrapper: present the model from the action, then render it. */
+@Composable
+fun AiActionConfirmation(
+    action: AiAction,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    provenance: String? = null,
+    busy: Boolean = false,
+) {
+    AiActionConfirmation(
+        model = AiActionConfirmPresenter.present(action, provenance),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        busy = busy,
+    )
+}
+
+/** Label on the RIGHT, value on the LEFT — RTL element 2. */
+@Composable
+private fun FieldRow(row: ConfirmRow) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = Spacing.S1),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            row.label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = Spacing.S3),
+        )
+        Text(
+            row.value,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun Spacer8() {
+    Spacer(Modifier.height(Spacing.S2))
+}

@@ -492,7 +492,20 @@ checking it against the actual codebase. Decisions, with the evidence that force
       does not exist, and `PomodoroController` needs `Context` + `CoroutineScope` + a
       `schedule` lambda (`service/PomodoroController.kt:24,88`) so it cannot be headless.
       Persian results use «کار», never «تسک» (REBUILD §4.6).
-- [ ] **A3** `feat(ai)`: confirmation surface on `ConfirmDialog` + the `ui/kit/ham` kit —
+- [x] **A3** `feat(ai)`: confirmation surface — DONE 2026-09-27. 470/470 unit
+      (+18), audit 0, R8 green and the debug host absent from the release APK,
+      0 FATAL. Rendered on device in all three variants; the six RTL/design
+      elements are listed in the composable KDoc and were walked on device.
+      Screenshots `test-evidence/ai/2026-09-27_confirm_{create,update,delete}.png`.
+      Three bugs found by looking at the render: every screenshot was the same
+      variant (onNewIntent, not onCreate), a field label that claimed Gregorian
+      and leaked a wire format next to a Jalali value, and both dialog actions
+      rendering green so the dialog had no emphasis. One found by a test:
+      `JalaliDate` normalises out-of-range input, so a malformed date rendered as
+      a confident wrong date. **Documented deviation:** there is still no dialog
+      mockup, so the reference was the component gallery's field/button sections
+      plus the app's existing M3 dialog shape — re-walk when the owner's mockup
+      lands. `feat(ai)`: confirmation surface on `ConfirmDialog` + the `ui/kit/ham` kit —
       NOT the brief's raw `AlertDialog`/`ListItem`/`IconButton`, which bypass the design
       system phases 1-3 just shipped. Dialog state in a plain state holder so it is
       JVM-testable and the composable stays thin (the brief's `ChatScreenTest` is

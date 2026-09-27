@@ -2558,3 +2558,122 @@ one `webremote/WebApi.kt` already draws.
   agent records `targetId` on ACCEPT, which is the useful half.
 - `QueryExecutor` has no tool for "which courses do I have" or "what habits";
   they are the obvious next two, and both are one DAO read away.
+
+---
+
+## 2026-09-27 — Agentic AI round 1, item A3 (confirmation surface)
+
+«AI suggests, the user decides» made visible. This is the one screen where an
+agent's proposal becomes a real change, so its *wording* is treated as
+correctness, not decoration.
+
+### Structure: thin composable, pure presenter
+
+- `AiActionConfirmPresenter` (pure, JVM) turns an `AiAction` into Persian text,
+  reading labels from `ToolRegistry` — so a field added to a spec appears
+  automatically, and a field the presenter does not understand is shown raw
+  rather than silently dropped.
+- `AiActionConfirmation` (composable) only arranges what it is given. It holds no
+  text and formats no number, so there is nowhere for an untranslated enum or a
+  Latin digit to appear.
+- It deliberately does **not** reuse the shared `ConfirmDialog`, which is
+  destructive-only (an always-red confirm labelled «حذف»). Painting a
+  "create a task" confirmation in the error colour would cry wolf on every action.
+
+### The RTL walk — the six elements checked
+
+The app forces RTL app-wide, and visual inspection does not catch RTL bugs
+(REBUILD §4.6; the design-phase-3 lesson was that `Alignment.CenterEnd` in forced
+RTL is the physical *left*, and both a margin rule and a hero bar shipped
+mirrored while looking plausible in a screenshot). So each element is a decision
+recorded in the composable's KDoc **and** verified on device.
+
+1. **Action order** — dismiss is placed before confirm in one hand-built `Row`, so
+   in forced RTL the dismiss renders rightmost and the **primary action lands last
+   in reading order** (REBUILD §4.6). Confirmed on device: «نه، بی‌خیال» at x≈536,
+   «بله، انجام بده» at x≈306. Material3's own dialog slots do not guarantee this,
+   which is the second reason for the hand-built row.
+2. **Field rows** — the Persian label comes first in each row, so it sits on the
+   **RIGHT** and the value on the left, the direction a Persian reader starts
+   from. Confirmed: «عنوان» x≈863 / its value x≈490.
+3. **No Latin digits** — asserted across the whole model, all tools.
+4. **No `AutoMirrored` icon needed** — the dialog carries no directional icon, so
+   there is nothing to mirror. Recorded so a future chevron is added as
+   `Icons.AutoMirrored`, not `Icons.Default.ChevronLeft`.
+5. **start/end padding only** — no absolute `left`/`right`, no
+   `Alignment.CenterEnd`.
+6. **Emphasis** — see bug 3 below.
+
+### Reference used, and the deviation
+
+There is **no dialog mockup** in the design package (17 mockups: today, timetable,
+tasks, task form, vocab ×4, pomodoro, weekly report, more, onboarding, four empty
+states, component gallery). The chat/settings mockup the owner agreed to produce
+has not landed. So the reference used here is the component gallery's «فیلد» and
+«دکمه‌ها» sections plus the shape the app's own M3 dialogs already inherit
+(task form, Jalali picker). **This is a documented deviation from AGENTS.md's
+"capture every screen next to its reference mockup" and should be re-walked once
+the owner's mockup exists.** The gallery comparison did earn its keep: it is what
+made the «مهلت» label's Latin format text and the equal-weight buttons visible.
+
+### Cases
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| A3.1 | A create confirmation is not styled as a warning: plain title, primary-coloured confirm, no warning line | `AiActionConfirmationTest` | PASS (automated) |
+| A3.2 | A delete confirmation says so and cannot be mistaken for a create — different title, different confirm label, a warning line | `AiActionConfirmationTest` (2) | PASS (automated) |
+| A3.3 | The two actions never share a label, so colour is not the only distinguisher | `AiActionConfirmationTest` | PASS (automated) |
+| A3.4 | Every declared field appears, in **schema** order rather than JSON order | `AiActionConfirmationTest` (2) | PASS (automated) |
+| A3.5 | Enums print in Persian; `LAB_REPORT`/`HIGH`/`EXAM`/`MEDIUM`/`SPECIAL` never leak | `AiActionConfirmationTest` | PASS (automated) |
+| A3.6 | Dates print as Jalali with the clock time, and no Gregorian remains | `AiActionConfirmationTest` | PASS (automated) |
+| A3.7 | A **malformed** date falls back to the raw text instead of lying | `AiActionConfirmationTest` (2) | PASS (automated) |
+| A3.8 | No Latin digit reaches the dialog, for any tool | `AiActionConfirmationTest` | PASS (automated) |
+| A3.9 | A field the presenter does not understand still shows its value; an absent optional field shows no empty row | `AiActionConfirmationTest` (2) | PASS (automated) |
+| A3.10 | Provenance is shown, truncated at 80 chars, and omitted when blank | `AiActionConfirmationTest` (3) | PASS (automated) |
+| A3.11 | Every registered tool presents without throwing, and **every required field is visible** — the user never confirms blind | `AiActionConfirmationTest` | PASS (automated) |
+| A3.12 | No field label leaks wire-format text, and the date format is documented on the tool instead | `AiActionConfirmationTest` (2) | PASS (automated) |
+| A3.13 | Whole suite | `./gradlew :app:testDebugUnitTest --offline --rerun-tasks` | PASS — **470/470**, 0 failures (was 452; +18) |
+| A3.14 | String audit | `python3 tooling/audit_strings.py` | PASS — exit 0 |
+| A3.15 | AppClock invariant | grep | PASS — 0 violations |
+| A3.16 | R8 release build, and the preview host is absent from the release APK | `assembleRelease`, `strings classes.dex` | PASS — 0 hits |
+| A3.17 | **Rendered on device** in all three variants (create / update / delete) under the real theme and real forced RTL | `AiConfirmPreviewActivity` + `uiautomator dump` + screenshots | PASS — `test-evidence/ai/2026-09-27_confirm_{create,update,delete}.png`, three distinct renders |
+| A3.18 | Install + launch, no crash, including returning to the app afterwards | `adb install -r`, PID-filtered logcat | PASS — 0 `FATAL|AndroidRuntime` |
+| A3.19 | 15-table row-count digest vs session start | `pretest_backup.sh` | PASS — byte-identical |
+
+### Three bugs found, all from actually looking at the render
+
+1. **Every screenshot was the same variant.** `am start` against an activity
+   already on top delivers `onNewIntent` and never calls `onCreate` again, so a
+   plain `intent.getStringExtra` in `onCreate` showed the *first* variant forever.
+   Three near-identical PNGs is what exposed it. The variant is now state read in
+   both `onCreate` and `onNewIntent`.
+2. **A label that contradicted its own value and leaked Latin.** `dueAt`'s label
+   was «مهلت (میلادی، yyyy-MM-ddTHH:mm)» sitting directly above the value
+   «۱۳ مهر ۱۴۰۵، ساعت ۱۴:۰۰» — it claimed Gregorian, printed a wire format in a
+   Persian screen, and its length squeezed the value into three wrapped lines. The
+   label is now «مهلت» and the format lives in the tool description, which the
+   dialog never shows. Two tests pin it: no label may contain a date format, and
+   CREATE/UPDATE must document theirs on the spec.
+3. **Both actions were green.** M3's `TextButton` defaults its label to
+   `colorScheme.primary`, so on a non-destructive dialog the dismiss button was
+   green too and the dialog had no emphasis hierarchy at all — nothing told the
+   user's eye which button was the action. The dismiss label is now explicitly
+   `onSurfaceVariant`; only the confirm carries a semantic colour.
+
+Plus one found by a test rather than by eye: `JalaliDate`'s converter
+**normalises** out-of-range input instead of throwing, so `fromGregorian(2026, 13,
+45)` returned a plausible «۲۵ بهمن ۱۴۰۵» and `jalaliFa` happily displayed it. In
+the one dialog whose job is letting the user check what they agreed to, a
+confidently wrong date is the worst possible output, so the range is now checked
+first and a bad date falls back to raw text. Note the executor's own validation
+already rejected such a date — the presenter was inheriting a safety it did not
+have itself, which is a fragile thing to rely on.
+
+### Noted, not fixed
+
+- The dialog is scrollable but has no explicit max height; a proposal with many
+  fields scrolls within the M3 default, which was correct on the A54 at 100% and
+  was not checked at 130%.
+- `AiActionConfirmPresenter` knows five enum translations (`type`, `priority`,
+  `status`, `kind`). A new enum field would fall through to the raw name until
+  someone adds it — visible, not silent, because the "no Latin digit" test fails.

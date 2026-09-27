@@ -50,6 +50,12 @@
                 <action android:name="com.hamdars.app.AI_SELF_TEST" />
             </intent-filter>
         </receiver>
+        <!-- Host for the agent confirmation dialog, so a new composable can be
+             rendered on a real device in the real theme before it ships. -->
+        <activity
+            android:name="com.hamdars.app.debug.AiConfirmPreviewActivity"
+            android:exported="true"
+            android:label="پیش‌نمایش تایید" />
         <receiver
             android:name="com.hamdars.app.debug.AiSeedReceiver"
             android:exported="true">

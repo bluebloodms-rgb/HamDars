@@ -120,7 +120,8 @@ object ToolRegistry {
         ToolSpec(
             tool = AiTool.CREATE_TASK,
             title = "ساخت کار",
-            description = "یک کار تازه می‌سازد و یادآوری مهلتش را تنظیم می‌کند.",
+            description = "یک کار تازه می‌سازد و یادآوری مهلتش را تنظیم می‌کند. "
+                + "قالب مهلت روی سیم: yyyy-MM-ddTHH:mm (میلادی).",
             fields = listOf(
                 ToolField("title", "عنوان", FieldType.STRING, required = true),
                 ToolField(
@@ -128,7 +129,10 @@ object ToolRegistry {
                     options = listOf("ASSIGNMENT", "LAB_REPORT", "EXAM_PREP", "EXAM", "PROJECT", "OTHER"),
                 ),
                 ToolField("courseId", "شناسهٔ درس", FieldType.LONG, required = false),
-                ToolField("dueAt", "مهلت (میلادی، yyyy-MM-ddTHH:mm)", FieldType.STRING, required = true),
+                // Label stays short: it is rendered next to a Jalali value, and a long
+                // label squeezes the value into three wrapped lines. The wire format
+                // lives in the tool description, which the dialog never shows.
+                ToolField("dueAt", "مهلت", FieldType.STRING, required = true),
                 ToolField(
                     "priority", "اولویت", FieldType.ENUM, required = false,
                     options = listOf("HIGH", "MEDIUM", "LOW"),
@@ -140,7 +144,8 @@ object ToolRegistry {
         ToolSpec(
             tool = AiTool.UPDATE_TASK,
             title = "ویرایش کار",
-            description = "کار موجود را تغییر می‌دهد و یادآوری‌هایش را از نو می‌سازد.",
+            description = "کار موجود را تغییر می‌دهد و یادآوری‌هایش را از نو می‌سازد. "
+                + "قالب مهلت روی سیم: yyyy-MM-ddTHH:mm (میلادی).",
             fields = listOf(
                 ToolField("taskId", "شناسهٔ کار", FieldType.LONG, required = true),
                 ToolField("title", "عنوان تازه", FieldType.STRING, required = false),

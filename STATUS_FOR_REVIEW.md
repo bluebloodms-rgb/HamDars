@@ -4,7 +4,7 @@
      Sections 3, 4 and 6 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-09-27 21:21 +0330 · repo `master` · HEAD `f154402` (feat(chat): the chat screen, built against mockup 18-chat — and the dialog re-walk) · uncommitted files: 1
+Generated: 2026-09-27 23:54 +0330 · repo `master` · HEAD `6534b28` (test(tooling): gen_status.sh --self-check proves it is idempotent and lossless) · uncommitted files: 4
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -28,8 +28,8 @@ Generated: 2026-09-27 21:21 +0330 · repo `master` · HEAD `f154402` (feat(chat)
 |---|---|---|
 | Room schema version | 6 | `app/schemas/` |
 | Backup JSON version | 6 | `BackupService` |
-| JVM unit tests | 537 (failures: 0) | `app/build/test-results/` |
-| Device evidence PNGs | 188 | `test-evidence/` |
+| JVM unit tests | 554 (failures: 0) | `app/build/test-results/` |
+| Device evidence PNGs | 189 | `test-evidence/` |
 | Test device | a54xnsxx (SM-A546E), Android 16 (SDK 36) | `adb` |
 
 Canonical spec: **`REBUILD.md`**. Verification history: **`TEST_REPORT.md`**.
@@ -48,10 +48,24 @@ Open work list: **`docs/TODO.md`**. `HANDOFF.md` is retired (pointer only).
 - **A real 407 proxy round trip (2026-09-27).** The proxy feature's guard rails
   and credential offer are unit-proven, and routing is proven against a loopback
   socket with hit counts, but **no live proxy was available on the test device**,
-  so a real authenticating proxy accepting the credential is unverified.
+  so a real authenticating proxy accepting the credential is unverified. The
+  `ProxyAuthenticator` path is reasoned from the platform API (`android-34` has no
+  `Authenticator.getDefault`) and unit-tested, never observed answering a live
+  challenge. **Scope (owner decision, 2026-09-27): the supported configuration is
+  an UNAUTHENTICATED proxy over a localhost tunnel; authenticated SOCKS5 is
+  explicitly out of scope** and refused at input, because Android offers no
+  per-connection SOCKS authenticator and `java.net.Authenticator` is JVM-global.
+  This narrows scope — it is not a claim that authenticated SOCKS5 works. The
+  in-app connection test probes reachability and is therefore NOT evidence of an
+  authenticated tunnel either. See REBUILD §5.9.
 - **A real OpenAI-compatible `/v1/models` response (2026-09-27).** The owner's
   gateway at `localhost:20128` is still down, so the fetcher is proven against a
-  loopback server and a real gateway's exact response shape is unverified.
+  loopback server and a real gateway's exact response shape is unverified. The
+  parser takes `data[].id` as the only guaranteed field, falls back to
+  `data[].name` for display, and persists the `id`; the narrow untested assumption
+  is that a real gateway's `data[].id` is what its own chat endpoint accepts as
+  `model`. **The owner will test a real gateway when one is available** — this is
+  owner-owned, not blocked on us. See REBUILD §5.10.
 - **The REMOTE chat state was never rendered through the real route (2026-09-27).**
   The chat screen and its bubbles, action card and input were all rendered on
   device and compared against mockup `18-chat.html` — but through a **debug-only

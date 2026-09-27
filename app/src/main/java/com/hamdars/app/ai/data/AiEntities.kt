@@ -33,6 +33,13 @@ data class AiRemoteConfig(
     val timeoutSeconds: Int = 60,
     val maxTokens: Int = 512,
     val temperature: Double = 0.2,
+    // RESERVED — not yet honoured by the request path. Kept deliberately (owner
+    // instruction, 2026-09-27: do not remove): it is the knob 9Router-style
+    // multi-endpoint routing will need, where one provider 429s or times out and
+    // the call has to be replayed against the next endpoint rather than the same
+    // one. Today `retryMax` has no reader, so do not assume a retry loop honours
+    // it — see STATUS §3 for the unverified note. Deleting it now would silently
+    // drop a stored preference and lose the value on the next remote-config sync.
     val retryMax: Int = 2,
     val sendCourseNames: Int = 1,              // privacy toggle (1 = send)
 )

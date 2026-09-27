@@ -654,3 +654,11 @@ proxy routing and persistence are already proven and unchanged.
   would confirm 1 of 4 and lose 3. The multi-intent list is only consumed by the AI/chat path. Owner decision needed:
   either show all drafts stacked, or route multi-clause input to the chat sheet. Deliberately NOT changed here —
   redesigning the quick-add confirmation is not a parser fix and guessing would be wrong.
+
+- [ ] **Owner-owned verification left open, recorded not hidden (2026-09-27).** Two items need a real
+  environment that this device does not have, and both stay in `STATUS_FOR_REVIEW.md` §3 until they are done:
+  (a) a **real 407 proxy round trip** — the supported configuration is an unauthenticated proxy over a
+  localhost tunnel, and authenticated SOCKS5 is explicitly out of scope; (b) a **real OpenAI-compatible
+  `/v1/models` gateway** — proven against loopback only, and the owner has undertaken to test one. Also
+  noted: `AiRemoteConfig.retryMax` is **reserved** (no reader yet) for future 9Router-style multi-endpoint
+  routing and must not be deleted — see the comment on the field.

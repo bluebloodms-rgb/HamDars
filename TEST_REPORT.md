@@ -3249,3 +3249,56 @@ An earlier attempt to inject the §6 regression died with `command not found` an
 via `set -e` inside the broken script, but it did not exercise the sentinel assertion —
 so the regression was re-injected in a syntactically valid form (a title typo) to prove
 the assertion itself fires. Stated rather than presented as a clean first result.
+
+---
+
+## 2026-09-27 — Orders 5, 6, 7: scope and verification gaps written down instead of papered over
+
+No behaviour change in this entry. The point is that three open questions were
+answered *in the documents*, so a future reader cannot mistake a scope decision for a
+guarantee.
+
+### Order 5 — proxy scope (REBUILD §5.9, STATUS §3)
+
+Recorded: the supported configuration is **an unauthenticated proxy over a localhost
+tunnel** — the tunnel owns authentication and transport security, HamDars holds only
+`host`/`port`/`type`. **Authenticated SOCKS5 is explicitly out of scope** and is
+*refused at input*, with both reasons kept: the platform one (no per-connection SOCKS
+authenticator, `java.net.Authenticator` is JVM-global) and the scope one (a tunnel
+removes the need). Labelled a **narrowing of scope, not a bug fix**, so a later reader
+does not read the guard as a claim that authenticated SOCKS5 works.
+
+The **407 round trip stays explicitly unverified**, with the reason sharpened: the
+`ProxyAuthenticator` path is reasoned from the platform API and unit-tested, never
+observed answering a live challenge. Also recorded: the in-app connection test probes
+reachability, so it is **not** evidence of an authenticated tunnel.
+
+### Order 6 — model response shape (REBUILD §5.10, STATUS §3)
+
+Recorded what the parser already does and why: `data[].id` is the only guaranteed
+field, `data[].name` is a display-only fallback for gateways that omit it, a blank id
+is dropped rather than given a placeholder. Verification is **loopback-only**; the
+owner has undertaken to test a real gateway. The untested assumption is named
+narrowly instead of vaguely: that a gateway's `data[].id` is what its own chat endpoint
+accepts as `model` — a gateway whose `/models` and `/chat/completions` disagree about
+id spelling would surface there and nowhere else.
+
+### Order 7 — `retryMax` reserved
+
+The field is kept and now carries a comment saying it has **no reader today**, so no
+one assumes a retry loop honours it, and that deleting it would silently drop a stored
+preference on the next remote-config sync. Reserved for 9Router-style multi-endpoint
+routing (one provider 429s → replay against the next endpoint).
+
+### Cases
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| O5.1 | Proxy scope documented as unauthenticated-over-tunnel, SOCKS5 auth out of scope, 407 unverified | `REBUILD.md` §5.9, `STATUS_FOR_REVIEW.md` §3 | PASS (docs) |
+| O6.2 | Model shape + owner-owned real-gateway verification recorded | `REBUILD.md` §5.10, `STATUS` §3, `docs/TODO.md` | PASS (docs) |
+| O7.3 | `retryMax` retained with a reserved-field comment | `AiEntities.kt:36` | PASS (code+docs) |
+| O67.4 | A **real** `gen_status.sh` write preserves all three hand-edited human sections | `bash tooling/gen_status.sh` then grep | PASS — 407 item, proxy-scope paragraph, model item and the 19-ai-settings item all present afterwards |
+| O67.5 | Generator self-check still green after the edits | `gen_status.sh --self-check` | PASS |
+| O67.6 | Full suite | `testDebugUnitTest assembleDebug --offline` | PASS — 554/554 |
+| O67.7 | String audit | `audit_strings.py` | PASS — exit 0 |
+| O67.8 | `retryMax` default still `2` and the Room/backup versions unchanged | `STATUS` §2 | PASS — schema 6, backup 6 |

@@ -686,6 +686,31 @@ HTTP-proxy auth is a single process-wide `ProxyAuthenticator` installed in
 **PROXY challenges only**, so the origin server can never be handed the proxy
 password. A connect failure through a proxy is `AiError.Proxy`, not `Network`.
 
+#### Scope, stated explicitly (owner decision, 2026-09-27)
+
+The supported configuration is **an unauthenticated proxy reached over a localhost
+tunnel** — the tunnel (a local SOCKS/HTTP client such as a VPN or a
+`localhost:PORT` forwarder) owns authentication and transport security, and HamDars
+only ever holds `host`/`port`/`type`.
+
+- **HTTP proxy with basic auth is supported**, as described above.
+- **SOCKS5 with a username/password is explicitly OUT OF SCOPE** and is *refused at
+  input* (`ProxyProblem.SOCKS_CREDENTIALS_UNSUPPORTED`) rather than ignored. The
+  platform reason is already recorded above: there is no per-connection SOCKS
+  authenticator and `java.net.Authenticator` is JVM-global, so accepting the
+  credential would hand it to every socket in the process. The user-facing reason is
+  the scope decision: a localhost tunnel removes the need for it.
+- This is a **narrowing of scope, not a bug fix**. If authenticated SOCKS5 is ever
+  wanted, it needs a real design (a proxy client that speaks SOCKS itself, not
+  `java.net.Proxy`), not the removal of one guard.
+
+**The 407 round trip is UNVERIFIED.** A live proxy returning
+`407 Proxy Authentication Required` has never been exercised end-to-end on a device;
+the `ProxyAuthenticator` path is reasoned from the platform API and unit-tested, not
+observed. It stays in STATUS §3 until a real authenticated proxy is tried. Related,
+also unverified: the in-app "test connection" affordance cannot be trusted as proof,
+because it probes reachability rather than an authenticated tunnel.
+
 ### 5.10b Chat (`ai/chat/`, `ui/screens/chat/`) — added 2026-09-27
 
 «گفتگو با همیار», built against mockup `18-chat.html`. REMOTE-only (§7b.7).
@@ -724,6 +749,30 @@ is never forwarded to a host the user did not type), one proxy lookup.
 The picker is a `HamSheet` (a `LazyColumn` inside `HamSheet`'s `verticalScroll`
 would throw on infinite height constraints), with `saveLabel = null` so a
 close-only sheet shows one button.
+
+#### Response shape, and what is actually verified
+
+The parser is **lenient by design**, because the app is meant to sit in front of
+whatever gateway the user happens to run:
+
+- `data[].id` is the **primary and only guaranteed** field. Plain OpenAI
+  `/v1/models` returns just `id`, `object` and `created`.
+- `data[].name` is accepted as a **fallback** for `id`, because self-hosted and
+  proxy gateways (llama.cpp, LM Studio, OpenRouter-style relays) sometimes emit
+  `name` instead. A missing/blank `id` entry is dropped, not defaulted to a
+  placeholder — a list of unnamed rows is worse than a shorter list.
+- `name` is used for **display only**; the selected `id` is what is persisted.
+  Sorting is on `display`, case-insensitive, so the list is stable between fetches,
+  and de-duplication is by `id`.
+
+**Verified against a loopback server only** (a local stub returning a plain OpenAI
+`data[]` body, plus malformed and empty bodies). **No real third-party gateway has
+been exercised.** The owner will test one when a gateway is available; until then
+this stays in STATUS §3 as unverified, and the specific untested assumption is
+narrow: that a real gateway's `data[].id` is the value its own chat endpoint
+accepts as `model`. A gateway that lists ids under a different field, or whose
+`/models` and `/chat/completions` disagree about the id spelling, would surface
+there and not anywhere else.
 
 ## 6. WebRemote (M10)
 

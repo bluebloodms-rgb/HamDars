@@ -106,14 +106,23 @@ fun JalaliDatePickerDialog(
         },
         confirmButton = {
             Button(onClick = {
-                // Round-trip validation: catch months with fewer than 31 days.
-                val g = JalaliDate.toGregorian(jy, jm, jd)
-                val back = JalaliDate.fromGregorian(g)
-                if (back.jy != jy || back.jm != jm || back.jd != jd) {
+                // Was a round-trip: convert, convert back, and infer "this day
+                // does not exist in this month" from a mismatch. That was only
+                // needed because `toGregorian` used to NORMALISE 31 Shahrivar
+                // into 1 Mehr — and with the corrected contract the same call
+                // would have THROWN straight through this click handler and
+                // crashed the app on a perfectly ordinary tap.
+                //
+                // Now the direct check: the converter refuses an impossible day
+                // and that refusal IS the error. No inference, no round trip.
+                val g = try {
+                    JalaliDate.toGregorian(jy, jm, jd)
+                } catch (e: IllegalArgumentException) {
                     error = "این روز در این ماه وجود نداره"
-                } else {
-                    onPick(g)
+                    return@Button
                 }
+                error = null
+                onPick(g)
             }) { Text("تایید") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } },

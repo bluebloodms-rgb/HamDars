@@ -3040,3 +3040,98 @@ Resolved **towards the mockup**, and recorded rather than silently picked:
 - The chat fetch is not cancellation-aware: leaving the screen mid-request does not
   cancel it. The previews are debug-only and stateless, so this is not exercised
   by the seeded renders.
+
+---
+
+## 2026-09-27 — Order 1: `JalaliDate` no longer normalises out-of-range input
+
+### The contract change
+
+`fromGregorian(2026, 13, 45)` used to return a plausible «۲۵ بهمن ۱۴۰۵», and
+`toGregorian(1404, 6, 31)` used to return 1 Mehr. A date that is confidently wrong
+and looks right is the worst failure mode a converter can have, and a user reads
+the result back as their own input. Out-of-range input is now **refused**:
+`InvalidJalaliDate` carries the field, the value and the reason, so a call site can
+tell *which* argument was wrong.
+
+Also tightened: `daysInMonth` now rejects month 0 and 99 instead of answering for
+them, and the year is bounded to the range the `BREAKS` table was fitted over
+(1178..1633) — outside it the arithmetic still returns a number, but a wrong one.
+
+### The call-site audit found one live landmine
+
+All 30 `fromGregorian` and 10 `toGregorian` call sites were checked. Almost all are
+safe by construction: they take a `java.time.LocalDate` (already valid), or are
+already wrapped in `try`/`runCatching`, or clamp the day first.
+
+**`JalaliDatePickerDialog`'s confirm button was not.** It validated by *round trip*:
+
+```kotlin
+val g = JalaliDate.toGregorian(jy, jm, jd)
+val back = JalaliDate.fromGregorian(g)
+if (back.jy != jy || back.jm != jm || back.jd != jd) error = "این روز در این ماه وجود نداره"
+```
+
+That whole dance existed **only because the converter normalised** — it converted
+31 Shahrivar to 1 Mehr, noticed the round trip disagreed, and inferred the error.
+Under the corrected contract the same call would have thrown straight through the
+click handler and crashed the app on an ordinary tap. It now uses the direct
+check: the refusal *is* the error. No round trip, no inference.
+
+The calendar's trailing-day loop (`toGregorian(ny, nm, trailing++)`, an unbounded
+counter) was the other candidate. Its margin is 6 trailing cells against a
+29-day minimum month, so it is safe — but "large margin" is a comment, so it is
+now a test swept over 11 years.
+
+### An error in the order, corrected and flagged
+
+The order asked for `1403-12-31 (leap)`. **Esfand has at most 30 days in any Jalali
+year**, so day 31 is impossible in 1403 too — verified against the app's own
+`isLeapJalaliYear`, which reports 1403 leap (30 Esfand days) and 1404 not (29).
+
+The intent — a leap/non-leap boundary test — is implemented with the correct
+dates: **`1403-12-30` accepted, `1404-12-30` rejected**, same day number, one valid
+and one not. Under normalisation *both* silently became the same wrong date and the
+user could not tell which they had picked. A further test pins that Esfand day 31
+is rejected in **every** year, so nobody "fixes" the leap case by allowing 31.
+
+An existing test pinned the removed contract by name —
+`non-leap 1404 - invalid Esfand 30 never crashes the converter`, whose comment read
+*"The converter must not throw; it returns a well-formed (garbage-in/garbage-out)
+date."* It was rewritten to pin the new contract, with the old wording quoted so the
+change is visible in the diff.
+
+### Cases
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| O1.1 | `1404-13-01` rejected, `jm` named in the error | `JalaliDateRangeTest` | PASS (automated) |
+| O1.2 | `1404-06-32` rejected — Shahrivar has 31 days | `JalaliDateRangeTest` | PASS (automated) |
+| O1.3 | `1403-12-30` **accepted** and round-trips — 1403 is leap | `JalaliDateRangeTest` | PASS (automated) |
+| O1.4 | `1404-12-30` **rejected** — the leap boundary, same day number | `JalaliDateRangeTest` | PASS (automated) |
+| O1.5 | Esfand day 31 rejected in every year 1395..1415 | `JalaliDateRangeTest` | PASS (automated) |
+| O1.6 | **Full sweep**: every real day of 1400..1410 round-trips, and every day past the month end is rejected — 500+ cases, not a sample | `JalaliDateRangeTest` | PASS (automated) |
+| O1.7 | Month 0, 13, -1, 99 rejected; day 0 and negatives rejected | `JalaliDateRangeTest` (2) | PASS (automated) |
+| O1.8 | A year outside the fitted range is refused, not approximated; the bounds themselves still work | `JalaliDateRangeTest` | PASS (automated) |
+| O1.9 | The **Gregorian** side had the same hole: `2026-13-45`, month 0, day 0, 32 January and 30 February 2026 all rejected | `JalaliDateRangeTest` | PASS (automated) |
+| O1.10 | A valid Gregorian leap day (2024-02-29) is still **accepted** — rejecting it would be the same bug in the other direction | `JalaliDateRangeTest` | PASS (automated) |
+| O1.11 | The `LocalDate` overloads still convert — asserted on four dates, so the added validation cannot have broken the common path | `JalaliDateRangeTest` | PASS (automated) |
+| O1.12 | The error message names the field, the value and the real month length | `JalaliDateRangeTest` | PASS (automated) |
+| O1.13 | The calendar grid never overruns a month, swept over 11 years; both padded and unpadded months occur | `CalendarMonthTest` | PASS (automated) |
+| O1.14 | The grid's last cell is either the next month or this month's last day | `CalendarMonthTest` | PASS (automated) |
+| O1.15 | Whole suite | `./gradlew :app:testDebugUnitTest --offline` | PASS — **552/552**, 0 failures (was 537; +15) |
+| O1.16 | String audit | `python3 tooling/audit_strings.py` | PASS — exit 0 |
+| O1.17 | R8 release build | `assembleRelease` | PASS |
+| O1.18 | **Calendar paged on device across the Esfand/leap boundary and the year rollover** (Mehr 1405 → Tir 1406, 9 pages) — 0 FATAL, grid renders whole weeks with Persian day numbers | `uiautomator dump` + screenshot | PASS (manual-on-device) — `test-evidence/2026-09-27_calendar_after_jalali_contract.png` |
+| O1.19 | 15-table row-count digest vs session start | `pretest_backup.sh` | PASS — byte-identical, `study_logs` still 1 |
+
+### Noted
+
+- The date picker was **not** reached on device: its `SettingsScreenBody` entry is
+  not on the settings list this build renders, and the other two openings (task
+  form, chelleh wizard) both sit on write paths I did not want to enter during a
+  contract change. The change there is a `try`/`catch` replacing a round trip on
+  the same arguments, and the sweep covers the argument space it is handed.
+- The device showed the pre-existing B17 16 KB-compatibility dialog on launch and
+  had to be dismissed before any UI verification. Unrelated to this change; it is
+  the known AGP 8.2.2 item in STATUS §4.

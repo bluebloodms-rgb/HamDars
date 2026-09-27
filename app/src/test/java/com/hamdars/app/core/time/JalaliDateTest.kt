@@ -52,14 +52,30 @@ class JalaliDateTest {
     }
 
     @Test
-    fun `non-leap 1404 - invalid Esfand 30 never crashes the converter`() {
-        // 1404 is NOT leap, so (1404, 12, 30) is out of range. The converter must not
-        // throw; it returns a well-formed (garbage-in/garbage-out) date. UI pickers
-        // never produce such a day; this pins the "graceful, no crash" contract.
-        val j = JalaliDate.toGregorian(1404, 12, 30)
-        // Round-trip through a REAL date the converter produced is stable:
-        val back = JalaliDate.fromGregorian(j)
-        assertEquals(j, JalaliDate.toGregorian(back.jy, back.jm, back.jd))
+    fun `non-leap 1404 - invalid Esfand 30 is REFUSED not normalised`() {
+        // CONTRACT CHANGED 2026-09-27. This test used to read:
+        //   "The converter must not throw; it returns a well-formed
+        //    (garbage-in/garbage-out) date. UI pickers never produce such a day;
+        //    this pins the 'graceful, no crash' contract."
+        //
+        // That was the bug. A converter that returns a plausible wrong date for
+        // 30 Esfand 1404 is not graceful, it is confidently incorrect, and the
+        // whole point of the range suite is that garbage in must not become a
+        // well-formed answer. Out-of-range is now REFUSED.
+        //
+        // "Must not crash" is still true of the app — it is just enforced at the
+        // CALL SITE (the date picker's confirm button catches
+        // InvalidJalaliDate and shows «این روز در این ماه وجود نداره»), not
+        // hidden inside the converter.
+        org.junit.Assert.assertThrows(
+            JalaliDate.InvalidJalaliDate::class.java,
+        ) { JalaliDate.toGregorian(1404, 12, 30) }
+
+        // The neighbouring leap year still accepts its 30th, and that is the
+        // behaviour worth protecting from an over-eager fix.
+        val leap = JalaliDate.toGregorian(1403, 12, 30)
+        val back = JalaliDate.fromGregorian(leap)
+        assertEquals(JalaliDate.Jalali(1403, 12, 30), back)
     }
 
     @Test

@@ -499,6 +499,14 @@ saved passphrase («اول گذرواژه را ذخیره کن، بعد روشن
   (`إلغاء/حفظ/إضافة/حذف أمن`), and non-ZWNJ spellings (`میخواهم`,
   `میشود`, `نمیباشد`, …). Scans `app/src/main` + `debug` `*.kt/*.xml`.
 
+> **2026-09-27 round:** the agentic-AI round added **no dependency at all** — the
+> table in §2.1 is unchanged and that is the evidence. `okhttp` and
+> `kotlinx-serialization` were specified and rejected: neither is in the Gradle
+> cache (`com.squareup.okhttp3` and `okio` do not exist), so both would break the
+> mandatory `--offline` build, and neither was needed — `java.net.Proxy` is in the
+> JDK and Gson was already a dependency. `androidx.security:security-crypto` was
+> also already present.
+
 ## 5. AI module (`ai/`)
 
 ### 5.1 The ladder (only entry: `AiAssistant`)
@@ -545,10 +553,20 @@ every read; `setMode(REMOTE)` refuses without consent. UI checkbox
 (sentence + today + course names if allowed, key stays encrypted
 on-device, revocable) and only then enables REMOTE.
 
+**The `sendCourseNames` promise is now enforced in code** (fixed 2026-09-27).
+`AiSafetyPolicy.outgoingCourseNames()` / `courseNamesAllowed()` read the *persisted*
+toggle, and both outgoing payloads go through them: `refineWithAi` passes the
+allowlisted names, and `adviseStudy` takes structured snapshots and builds its own
+context with `StudyAdvisor.buildContext(includeCourseNames = …)`. With the toggle
+off the advisor returns `BlockedByPolicy` **without calling the provider** and
+`WeeklyReportScreen` answers with the on-device `fallbackSummary`. Before the fix
+the toggle had zero callers and every prompt carried course names unconditionally.
+
 ### 5.4 Remote provider (`ai/provider/RemoteAiProvider.kt`)
 
-Zero-dep `HttpURLConnection` on IO dispatcher, cancel disconnects the
-socket, no redirects (never leak `Authorization`). `POST
+Zero-dep `HttpURLConnection` on IO dispatcher via the shared `CappedHttp`
+(§5.10, which also serves the models GET), cancel disconnects the socket, no
+redirects (never leak `Authorization`). `POST
 {baseUrl}/chat/completions` (normalize: trim, strip `/`, append path
 unless present), `Authorization: Bearer <key>`, JSON body
 (model, system+user messages, max_tokens, temperature); connect 15s,
@@ -600,10 +618,81 @@ pins `AppClock.now()` for deterministic tests.
 
 Mode chips `خاموش/روی دستگاه/از راه دور`; remote section (endpoint,
 model, course-names toggle, `ذخیره اتصال`, masked key save/delete,
-`تست اتصال` → `اتصال موفق بود ✅` / `ناموفق: …` / `لغو شد`); local
+`تست اتصال` → `اتصال موفق بود ✅` / `ناموفق: …` / `لغو شد`, and
+`انتخاب از فهرست مدل‌های سرویس`); proxy section (§5.9); local
 section (SAF import, space note `~۱٫۵GB`, READY/FAILED states).
 QuickAdd bar: `افزودن سریع: «فردا ساعت ۱۴...»` → instant draft preview
 → `تایید و ویرایش در فرم` / `بی‌خیال` / optional `بهبود با AI`.
+
+### 5.8 Agent layer (`ai/agent/`) — added 2026-09-27
+
+`AiTool` (9 tools), `ToolSpec` (Persian title/description + a `FieldType`/`options`
+parameter schema that doubles as the future model tool-calling contract),
+`ToolArgs` (typed reads over a Gson `JsonObject`, so a wrong-typed field becomes a
+named `ToolArgError` rather than a `ClassCastException` three frames deep).
+
+**Two phases, and that is the whole invariant.** `AiActionExecutor.propose()`
+validates, resolves references, writes ONE `ai_suggestions` row in PENDING and
+returns `RequiresConfirmation`; it performs nothing. `confirm()` is the only path
+that mutates and refuses unless the row is still PENDING, so a double-tap cannot
+create a task twice. This *reuses* the shipped quick-add lifecycle
+(§5.1) rather than adding a second source of truth about whether the user agreed.
+
+Queries (`AiQueryExecutor`: `GET_TODAY`, `LIST_TASKS`, `GET_COURSE_INFO`,
+`GET_WEEKLY_REPORT`, `GET_VOCAB_PROGRESS`) are read-only, bounded at 12 rows, and
+print Persian digits and a Jalali week range. Actions (`CREATE_TASK`,
+`UPDATE_TASK`, `DELETE_TASK`, `ADD_HABIT_CHECK`) go through `TaskWriter` /
+`HabitChecker` — narrow interfaces `TaskService` / `ChellehService` satisfy via
+adapters declared on the AI side, so `service/` never imports `ai/`. DAO access in
+the executors is read-only and exists only to resolve `taskId` → entity. Only
+`DELETE_TASK` is `destructive`.
+
+`AiNavigationEffect` (vocab review, pomodoro, task form) covers what an agent
+cannot do headlessly: `VocabService` has no `startSession`, and `PomodoroController`
+needs a `Context` + `CoroutineScope` + a `schedule` lambda.
+
+`EnhancedPersianParser` (`ai/parse/`) wraps `QuickAddParser` — never replaces it, so
+the two cannot disagree about a date — and adds multi-intent splitting on a
+*standalone* «و»/«،», «آخر هفته»/«هفته بعد», «۳ جلسه» → 3 × `CHUNK_MINUTES`,
+«کار ثانیه»→MEDIUM / «بعداً»→LOW, and fuzzy course matching scored as course
+*coverage*. Pure and JVM-only, so it works with the AI off.
+
+`AiActionConfirmPresenter` + `AiActionConfirmation` are the confirmation surface.
+The presenter is pure (labels read from `ToolRegistry`); the composable holds no
+text. RTL: dismiss is placed before confirm in one hand-built `Row` so the primary
+action lands last in reading order (§4.6), and field labels come first so they sit
+on the right.
+
+### 5.9 Proxy (`ai/proxy/`) — added 2026-09-27
+
+`ProxyConfig` is pure: `(type, host, port, user, password) → java.net.Proxy?`.
+`NONE` yields no `Proxy` object at all, and invalid settings resolve to null so a
+typo cannot take the AI down. **SOCKS5 credentials are refused on purpose**:
+Android has no per-connection SOCKS authenticator and `java.net.Authenticator` is
+JVM-global, so accepting them would leak the password to every socket in the
+process. Settings live in their own `EncryptedSharedPreferences`
+(`hamdars_ai_proxy`) — encrypted because a proxy may carry a password, separate so
+network plumbing stays out of the backup. **No Room table, no migration, no
+`BACKUP_VERSION` bump.**
+
+HTTP-proxy auth is a single process-wide `ProxyAuthenticator` installed in
+`HamdarsApp.onCreate`, because Android's `Authenticator` has **no `getDefault`**
+(verified against `android-34`) so set/restore-per-call is impossible. It answers
+**PROXY challenges only**, so the origin server can never be handed the proxy
+password. A connect failure through a proxy is `AiError.Proxy`, not `Network`.
+
+### 5.10 Model fetch (`ai/model/`, `ai/http/`) — added 2026-09-27
+
+`CappedHttp` is the HTTP plumbing shared by the chat POST and the models GET: one
+1 MB cap, one status→error map, `instanceFollowRedirects = false` (so `Authorization`
+is never forwarded to a host the user did not type), one proxy lookup.
+`ModelFetcher` GETs `{baseUrl}/models`, appends the path on its own — **not** via
+`normalizeUrl`, which appends `chat/completions` — sorts and de-duplicates, caps at
+60, and returns a `ModelFetchResult`. The selected id is written to
+`ai_remote_config.model`; the list itself is session state and is never persisted.
+The picker is a `HamSheet` (a `LazyColumn` inside `HamSheet`'s `verticalScroll`
+would throw on infinite height constraints), with `saveLabel = null` so a
+close-only sheet shows one button.
 
 ## 6. WebRemote (M10)
 
@@ -846,6 +935,18 @@ regeneration.
    because it changes the safety script everyone relies on.
 5. **WebRemote timing defaults.** 30-minute auto-stop and the 5→60s login
    lockout were chosen as conservative defaults with no usage data behind them.
+6. **SOCKS5 proxy credentials (2026-09-27).** Android cannot authenticate a
+   SOCKS5 proxy, so the settings UI refuses a username/password and says to use
+   HTTP instead. A user whose only proxy is a password-protected SOCKS5 is
+   genuinely stuck; supporting it would need a native SOCKS implementation or an
+   OkHttp dependency, and the acceptable trade is the owner's call.
+7. **The chat surface (2026-09-27).** B1/B2 are blocked on a reference mockup the
+   owner agreed to produce, and the decision from that round stands: chat is
+   REMOTE-only, because the proven on-device model measures 43.3 s per turn at
+   2.07 GB resident and the 0.5B alternative produced 0/20 valid JSON, so the
+   brief's "chat < 3s local" is physically unreachable. Voice input was dropped:
+   zero foundation, and `SpeechRecognizer` streams audio to Google servers, which
+   the consent dialog does not cover.
 
 ## 8. Gotcha ledger (fixed — do not regress)
 

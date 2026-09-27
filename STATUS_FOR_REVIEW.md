@@ -4,7 +4,7 @@
      Sections 3, 4 and 6 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-09-27 15:46 +0330 · repo `master` · HEAD `077fa45` (fix(ai): enforce the sendCourseNames privacy toggle (it had no callers)) · uncommitted files: 2
+Generated: 2026-09-27 18:35 +0330 · repo `master` · HEAD `54c536a` (feat(ai): /v1/models fetch + model picker, zero dependency and zero schema change) · uncommitted files: 4
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -28,8 +28,8 @@ Generated: 2026-09-27 15:46 +0330 · repo `master` · HEAD `077fa45` (fix(ai): e
 |---|---|---|
 | Room schema version | 6 | `app/schemas/` |
 | Backup JSON version | 6 | `BackupService` |
-| JVM unit tests | 352 (failures: 0) | `app/build/test-results/` |
-| Device evidence PNGs | 123 | `test-evidence/` |
+| JVM unit tests | 523 (failures: 0) | `app/build/test-results/` |
+| Device evidence PNGs | 183 | `test-evidence/` |
 | Test device | a54xnsxx (SM-A546E), Android 16 (SDK 36) | `adb` |
 
 Canonical spec: **`REBUILD.md`**. Verification history: **`TEST_REPORT.md`**.
@@ -45,6 +45,18 @@ Open work list: **`docs/TODO.md`**. `HANDOFF.md` is retired (pointer only).
   a mock round-trip could be completed. App-reported, not proven. (The
   passphrase store *is* fully verified across force-stop and reboot with a
   live login — TEST_REPORT "P0".)
+- **A real 407 proxy round trip (2026-09-27).** The proxy feature's guard rails
+  and credential offer are unit-proven, and routing is proven against a loopback
+  socket with hit counts, but **no live proxy was available on the test device**,
+  so a real authenticating proxy accepting the credential is unverified.
+- **A real OpenAI-compatible `/v1/models` response (2026-09-27).** The owner's
+  gateway at `localhost:20128` is still down, so the fetcher is proven against a
+  loopback server and a real gateway's exact response shape is unverified.
+- **The agent confirmation dialog has no mockup (2026-09-27).** AGENTS.md wants
+  every screen captured next to its reference mockup; there is no dialog mockup
+  in the design package, so the reference used was the component gallery's
+  field/button sections plus the app's existing M3 dialog shape. Re-walk when the
+  owner's mockup lands.
 - **Remote `adviseStudy` latency < 30s (item 2).** Still unmeasurable: the
   owner's gateway at `localhost:20128` is down (502) and no authenticated
   timing run has been possible. The contract is locked by tests; the tuning
@@ -119,6 +131,56 @@ Sections 1, 2 and 5 are computed. Sections 3, 4 and 6 are preserved verbatim so
 regeneration cannot silently drop a human judgement call or a handover note.
 
 ## 6. Session log
+
+### Agentic AI round 1 — closed (2026-09-27)
+
+**Eight items, all in, and the round added no dependency at all.** That was the
+first decision and it held: `okhttp` and `kotlinx-serialization` were specified
+and rejected because neither is in the Gradle cache (both would break the
+mandatory `--offline` build) and neither was needed — `java.net.Proxy` is in the
+JDK and Gson was already a dependency. `dependencies` confirms none of the three
+is on the classpath.
+
+Shipped: the `sendCourseNames` privacy toggle **enforced in code** (it had a
+function with zero callers, so course names went out on every prompt while the
+consent dialog promised otherwise) · `EnhancedPersianParser` (multi-intent,
+relative dates, session counts, fuzzy course matching; works with the AI off) ·
+a tool registry with **two-phase executors**, so a mutation cannot happen
+without confirmation and a confirmation can only happen once · the confirmation
+surface with its RTL walk · an HTTP/SOCKS5 proxy that is encrypted, out of the
+backup, and involves no migration · `/v1/models` fetch + picker.
+
+**Unit tests 340 → 523, all green. Room schema unchanged at 6, backup format
+unchanged at 6** — which matters, because the owner's gold backup v6 is still
+pending restore and this round was scoped specifically to not disturb it.
+
+**Bugs found and fixed, none of which a code review would have caught:**
+
+1. The question marker `«کی »` matched inside **«الکتریکی بچین»** — so any sentence
+   with a word ending in «ـکی» silently produced *no task at all*.
+2. The agent answered with Gregorian dates while the screen it describes shows
+   Jalali.
+3. A course name was dropped instead of resolved to an id, so confirming would
+   have created the task with no course.
+4. `«برای»` alone produced a **null draft** — the never-null contract was a
+   property of the phrase list, not a fact.
+5. `«گزارش کار را ننوشتم»` produced a task titled `«ننوشتم»` ("I haven't written it").
+6. `JalaliDate` **normalises** out-of-range input, so a malformed date rendered as
+   a confident wrong date.
+7. `modelsUrl` reused the chat helper and sent every request to
+   `/v1/chat/completions/models`.
+8. Three separate silent-data-loss or lying-representation bugs in the tooling
+   and harnesses: `gen_status.sh` destroyed a handover section on every run; its
+   evidence count was non-recursive (123 reported, 183 real); and two debug preview
+   hosts read `getIntent()` where it is always null, so three identical
+   "different" screenshots were produced.
+
+**Deferred on purpose, not forgotten:** B1/B2 chat UI (blocked on the owner's
+mockup; REMOTE-only when it lands — the brief's "chat < 3s local" is physically
+unreachable) · C2 `ai_memory` · D3 9Router routing · voice input · a local
+multi-turn bench. `REBUILD.md` §5.3/§5.4/§5.6 updated and §5.8/§5.9/§5.10 added,
+so the canonical spec matches the code again.
+
 
 **«حاشیه‌نویس» is applied across the app.** Tokens (Phase 1), the shared kit
 (Phase 2) and every screen (Phase 3) are in, and the per-screen loop was build →

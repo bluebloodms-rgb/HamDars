@@ -48,7 +48,10 @@ UNIT_TESTS="$(grep -ho 'tests="[0-9]*"' app/build/test-results/testDebugUnitTest
 [ -n "$UNIT_TESTS" ] || UNIT_TESTS="run the tests first"
 UNIT_FAILS="$(grep -ho 'failures="[0-9]*"' app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | grep -oE '[0-9]+' | paste -sd+ - | bc 2>/dev/null || true)"
 [ -n "$UNIT_FAILS" ] || UNIT_FAILS="n/a"
-EVIDENCE_COUNT="$(ls test-evidence/*.png 2>/dev/null | wc -l | tr -d ' ' || true)"
+# Recursive: the evidence lives in subdirectories (ai/, vocab/, kit_ring_rtl…),
+# and a bare `ls test-evidence/*.png` silently reported 123 while 183 PNGs existed
+# — an undercount of every subdirectory, present since the vocab evidence landed.
+EVIDENCE_COUNT="$(find test-evidence -name '*.png' 2>/dev/null | wc -l | tr -d ' ' || true)"
 HEAD_SHA="$(git rev-parse --short HEAD)"
 HEAD_SUBJ="$(git log -1 --pretty=%s)"
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"

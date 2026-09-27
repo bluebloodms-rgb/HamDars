@@ -569,7 +569,13 @@ checking it against the actual codebase. Decisions, with the evidence that force
       `AlertDialog`. Tests reuse the hand-rolled loopback `ServerSocket` pattern from
       `RemoteRedirectTest.kt:16-27` (MockWebServer unavailable; `com.sun.net.httpserver`
       is not on the unit-test classpath).
-- [ ] **R1** `docs`: close the round, regenerate status.
+- [x] **R1** `docs`: close the round, regenerate status — DONE 2026-09-27. REBUILD.md
+      §5.3/§5.4/§5.6 updated and §5.8 (agent layer) / §5.9 (proxy) / §5.10
+      (models + CappedHttp) added, because the canonical spec otherwise
+      contradicted the code. §7b gained the two new owner decisions (SOCKS5
+      credentials, the chat surface). `gen_status.sh` re-run and confirmed
+      idempotent. `dependencies` confirms okhttp/okio/serialization are absent
+      from the classpath — the proof that this round added nothing.
 
 ### Deferred on purpose (not forgotten)
 

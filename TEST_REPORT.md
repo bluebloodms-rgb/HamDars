@@ -1898,3 +1898,55 @@ The other eleven screens, `JalaliDatePickerDialog` (mapped onto the new
 18/22dp shapes), and the Chelleh detail screen are untouched. `HamChellehRing`
 and `HamJalaliDatePicker` were mapped onto the existing ring and picker rather
 than duplicated, so nothing is left to build for those two names.
+
+## Data cleanup — the two pomodoro rows I wrote (2026-09-27, approved)
+
+The owner's today-total was inflated by two `study_logs` rows that I created
+while using a live pomodoro as screenshot evidence. Removed with the owner
+approving this procedure.
+
+**Before — exported first, and it is the proof of ownership.**
+`recovery/backup/preCleanup_20260927-070400.json` (schema v6, 7659 bytes),
+exported through the app's own `BackupService.exportJson` to
+`Downloads/HamDars/hamdars-backup-2026-09-27 (2).json`:
+
+```json
+"study_logs": [
+  {"id": 1, "date": "2026-09-27", "source": "POMODORO", "minutes": 1},
+  {"id": 2, "date": "2026-09-27", "source": "POMODORO", "minutes": 25}
+]
+```
+
+Those are the table's *only* rows, and the table was verifiably empty before
+this session — so both rows are mine, with no ambiguity about provenance. No
+previous gold was touched: `MediaStore` allocated a new `(2)` file rather than
+overwriting, and all eight earlier exports in `Downloads/HamDars/` and every
+file in `recovery/backup/` are unmodified.
+
+**The delete.** App force-stopped. Database pulled, deleted with a predicate
+narrow enough to be self-documenting —
+`where source='POMODORO' and date='2026-09-27' and minutes in (1,25)` — which
+matched exactly 2 rows. `PRAGMA wal_checkpoint(TRUNCATE)` folded the WAL into
+the main file (0 frames, 0 pages outstanding) so a single self-contained file
+went back; the device's `-wal`/`-shm` were removed rather than left stale, which
+is the step that would have turned a cleanup into a corruption. Every other
+table re-counted *before* the push: courses 6, sessions 9, tasks 2, plan_chunks
+5, vocab_decks 2, vocab_cards 1.
+
+| | study_logs | courses | sessions | tasks | plan_chunks | decks | cards |
+|---|---|---|---|---|---|---|---|
+| before | 2 | 6 | 9 | 2 | 5 | 2 | 1 |
+| after | **0** | 6 | 9 | 2 | 5 | 2 | 1 |
+
+**After — verified three ways.**
+
+1. Re-pulled from the device: `study_logs` empty, all other counts unchanged.
+2. The app opens clean, 0 FATAL, and the weekly report
+   (`گزارش هفتگی` → «دقایق مطالعه به تفکیک درس») shows no study minutes, which
+   is where the 26 phantom minutes would have appeared.
+3. A fresh export, `recovery/backup/postCleanup_20260927-070600.json`, differs
+   from `preDesign_20260927-060147.json` in **exactly one key: `exportedAt`**.
+   Every data section is identical and `study_logs` is `[]` in both. The
+   database is back to the state I found it in — not approximately, exactly.
+
+No code changed, so this commit is documentation only.

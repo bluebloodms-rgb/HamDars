@@ -7,6 +7,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -150,7 +151,10 @@ fun HamdarsTheme(
     // canvas and the margin-rule signature look identical on every device and
     // in every screenshot.
     val colorScheme = if (darkTheme) DarkColors else LightColors
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Rtl,
+        LocalHamDarkTheme provides darkTheme,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = HamdarsTypography,
@@ -159,6 +163,18 @@ fun HamdarsTheme(
         )
     }
 }
+
+/**
+ * Whether the app is currently rendering the dark scheme.
+ *
+ * Needed because several components must pick a *different* colour for the same
+ * concept per theme (the urgency ramp has hand-picked light and dark values —
+ * `HamUrgency` — and greyscale them differently on purpose). Deriving that from
+ * `background` luminance inside a component looks clever and is wrong the first
+ * time a component is drawn on a coloured surface. The theme is the only place
+ * that genuinely knows, so it publishes the answer.
+ */
+val LocalHamDarkTheme = staticCompositionLocalOf { false }
 
 /** The colour schemes, exposed for tests and the debug gallery. */
 object HamPalettes {

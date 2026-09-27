@@ -15,22 +15,32 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import com.hamdars.app.core.format.PersianDigits
+import com.hamdars.app.ui.theme.HamMotion
 
 /**
- * Progress ring (v3): habit rings, session progress, pomodoro dial (D4).
- * Center label uses Persian digits.
+ * Progress ring (DESIGN_SPEC §7): habit rings, session progress, the Chelleh
+ * dial. Center labels use Persian digits.
+ *
+ * **Fills anticlockwise in RTL.** The sweep direction is not a detail here: a
+ * ring that fills the "wrong" way reads as a countdown in a Persian app, and
+ * the mockups mirror it deliberately. Compose's `Canvas` does not inherit
+ * layout direction, so the direction is read explicitly — the same trap that
+ * makes hand-drawn arcs wrong in any RTL surface.
  */
 @Composable
 fun HamProgressRing(
     progress: Float,
     size: Dp,
     modifier: Modifier = Modifier,
-    strokeWidth: Dp = 10.dp,
+    strokeWidth: Dp = HamMotion.RingStroke,
     label: String? = null,
 ) {
     val track = MaterialTheme.colorScheme.surfaceVariant
     val fill = MaterialTheme.colorScheme.primary
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size)) {
             val strokePx = strokeWidth.toPx()
@@ -39,7 +49,16 @@ fun HamProgressRing(
             val arcSize = Size(diameter, diameter)
             val style = Stroke(width = strokePx, cap = StrokeCap.Round)
             drawArc(track, 0f, 360f, false, topLeft, arcSize, style = style)
-            drawArc(fill, -90f, 360f * progress.coerceIn(0f, 1f), false, topLeft, arcSize, style = style)
+            val sweep = 360f * progress.coerceIn(0f, 1f)
+            drawArc(
+                color = fill,
+                startAngle = -90f,
+                sweepAngle = if (rtl) -sweep else sweep,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = style,
+            )
         }
         if (label != null) {
             Text(

@@ -25,6 +25,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
@@ -62,10 +64,10 @@ fun HamEmptyState(
             } else {
                 val infinite = rememberInfiniteTransition(label = "float")
                 val y by infinite.animateFloat(
-                    initialValue = -4.dp.value,
-                    targetValue = 4.dp.value,
+                    initialValue = -3.dp.value,
+                    targetValue = 3.dp.value,
                     animationSpec = infiniteRepeatable(
-                        animation = tween(2000),
+                        animation = tween(2500),
                         repeatMode = RepeatMode.Reverse,
                     ),
                     label = "bob",
@@ -93,61 +95,145 @@ fun HamEmptyState(
 
 @Composable
 private fun EmptyArt(art: HamEmptyArt, modifier: Modifier = Modifier) {
-    val primary = MaterialTheme.colorScheme.primary
-    val secondary = MaterialTheme.colorScheme.secondary
-    val tertiary = MaterialTheme.colorScheme.tertiary
-    val container = MaterialTheme.colorScheme.primaryContainer
+    val scheme = MaterialTheme.colorScheme
     Canvas(modifier = modifier) {
         when (art) {
-            HamEmptyArt.Courses -> drawCourses(container, primary, secondary)
-            HamEmptyArt.Tasks -> drawTasks(container, primary, secondary)
-            HamEmptyArt.Vocab -> drawVocab(container, primary, tertiary)
-            HamEmptyArt.Report -> drawReport(container, primary, secondary)
+            HamEmptyArt.Courses -> drawCourses(scheme.outline, scheme.primary, scheme.secondary)
+            HamEmptyArt.Tasks -> drawTasks(scheme.outline, scheme.primary, scheme.secondary)
+            HamEmptyArt.Vocab -> drawVocab(scheme.outline, scheme.primary, scheme.tertiary)
+            HamEmptyArt.Report -> drawReport(scheme.outline, scheme.primary, scheme.secondary, scheme.tertiary)
         }
     }
 }
 
-// Open book: cover rect + spine line + two page lines + sun dot.
-private fun DrawScope.drawCourses(container: Color, primary: Color, secondary: Color) {
-    val w = size.width
-    val h = size.height
-    drawRoundRect(container, Offset(w * 0.15f, h * 0.25f), Size(w * 0.7f, h * 0.55f), CornerRadius(24f))
-    drawLine(primary, Offset(w * 0.5f, h * 0.25f), Offset(w * 0.5f, h * 0.8f), 6f)
-    drawLine(secondary, Offset(w * 0.24f, h * 0.4f), Offset(w * 0.42f, h * 0.4f), 5f)
-    drawLine(secondary, Offset(w * 0.24f, h * 0.52f), Offset(w * 0.42f, h * 0.52f), 5f)
-    drawLine(secondary, Offset(w * 0.58f, h * 0.4f), Offset(w * 0.76f, h * 0.4f), 5f)
-    drawCircle(primary, 9f, Offset(w * 0.78f, h * 0.18f))
-}
+// The four empty-state marks are a direct port of
+// `HamDars_Hashiynevis_Design_Package/assets/empty-*.svg`, which are drawn on a
+// 180x150 grid. They are Canvas rather than XML vector drawables on purpose:
+// the SVGs colour their strokes with `currentColor` and the accent custom
+// properties `--p/--s/--t`, and Compose's palettes publish no XML theme
+// attributes, so an XML port would have to freeze the colours and go dark-blind.
+// Canvas keeps them bound to the live scheme.
+//
+// `currentColor` in the SVGs maps to `outline` — a quiet line-art mark on paper,
+// with the single accent stroke doing the actual signalling.
 
-// Checkbox card: rounded square + check polyline + two text lines.
-private fun DrawScope.drawTasks(container: Color, primary: Color, secondary: Color) {
-    val w = size.width
-    val h = size.height
-    drawRoundRect(container, Offset(w * 0.2f, h * 0.2f), Size(w * 0.6f, h * 0.6f), CornerRadius(28f))
-    val check = Path().apply {
-        moveTo(w * 0.36f, h * 0.52f); lineTo(w * 0.47f, h * 0.63f); lineTo(w * 0.66f, h * 0.38f)
+private const val ART_W = 180f
+private const val ART_H = 150f
+
+private fun DrawScope.artPoint(x: Float, y: Float) =
+    Offset(x / ART_W * size.width, y / ART_H * size.height)
+
+private fun DrawScope.artLength(v: Float) = v / ART_W * size.width
+
+/** Book cover: hexagon outline, spine, two page lines, one accent rule. */
+private fun DrawScope.drawCourses(outline: Color, primary: Color, secondary: Color) {
+    val cover = Path().apply {
+        moveTo(28f, 112f); lineTo(28f, 42f)
+        lineTo(90f, 24f); lineTo(152f, 42f)
+        lineTo(152f, 112f); lineTo(90f, 130f)
+        close()
     }
-    drawPath(check, primary, style = Stroke(10f))
-    drawLine(secondary, Offset(w * 0.32f, h * 0.74f), Offset(w * 0.68f, h * 0.74f), 5f)
+    drawPath(cover, outline, style = Stroke(artLength(4f)))
+    val folds = Path().apply {
+        moveTo(90f, 24f); lineTo(90f, 130f)
+        moveTo(28f, 42f); lineTo(90f, 62f); lineTo(152f, 42f)
+        moveTo(28f, 82f); lineTo(90f, 102f); lineTo(152f, 82f)
+    }
+    drawPath(folds, outline, style = Stroke(artLength(3f)))
+    drawLine(
+        primary,
+        artPoint(54f, 58f), artPoint(84f, 58f),
+        strokeWidth = artLength(6f), cap = StrokeCap.Round,
+    )
+    drawLine(
+        secondary,
+        artPoint(28f, 112f), artPoint(90f, 130f),
+        strokeWidth = artLength(2f),
+    )
 }
 
-// Flashcard stack: back rect rotated feel via offset + front rect + center dot row.
-private fun DrawScope.drawVocab(container: Color, primary: Color, tertiary: Color) {
-    val w = size.width
-    val h = size.height
-    drawRoundRect(tertiary.copy(alpha = 0.35f), Offset(w * 0.28f, h * 0.16f), Size(w * 0.52f, h * 0.6f), CornerRadius(20f))
-    drawRoundRect(container, Offset(w * 0.2f, h * 0.26f), Size(w * 0.52f, h * 0.6f), CornerRadius(20f))
-    drawLine(primary, Offset(w * 0.32f, h * 0.5f), Offset(w * 0.6f, h * 0.5f), 6f)
-    drawCircle(primary, 7f, Offset(w * 0.4f, h * 0.66f))
-    drawCircle(primary, 7f, Offset(w * 0.52f, h * 0.66f))
+/** A task card: rounded frame, three text lines, one filled accent dot. */
+private fun DrawScope.drawTasks(outline: Color, primary: Color, secondary: Color) {
+    drawRoundRect(
+        color = outline,
+        topLeft = artPoint(28f, 28f),
+        size = androidx.compose.ui.geometry.Size(
+            artLength(124f), 94f / ART_H * size.height,
+        ),
+        cornerRadius = CornerRadius(artLength(14f)),
+        style = Stroke(artLength(4f)),
+    )
+    listOf(62f to 54f, 84f to 76f, 106f to 36f).forEach { (y, len) ->
+        drawLine(
+            outline,
+            artPoint(52f, y), artPoint(52f + len, y),
+            strokeWidth = artLength(6f), cap = StrokeCap.Round,
+        )
+    }
+    drawCircle(primary, artLength(8f), artPoint(130f, 62f))
+    drawLine(
+        secondary,
+        artPoint(52f, 122f), artPoint(104f, 122f),
+        strokeWidth = artLength(2f),
+    )
 }
 
-// Bar chart: baseline + three bars ascending.
-private fun DrawScope.drawReport(container: Color, primary: Color, secondary: Color) {
-    val w = size.width
-    val h = size.height
-    drawLine(secondary, Offset(w * 0.15f, h * 0.82f), Offset(w * 0.85f, h * 0.82f), 6f)
-    drawRoundRect(primary, Offset(w * 0.22f, h * 0.55f), Size(w * 0.14f, h * 0.27f), CornerRadius(8f))
-    drawRoundRect(container, Offset(w * 0.43f, h * 0.38f), Size(w * 0.14f, h * 0.44f), CornerRadius(8f))
-    drawRoundRect(secondary, Offset(w * 0.64f, h * 0.22f), Size(w * 0.14f, h * 0.6f), CornerRadius(8f))
+/** A vocabulary card with a check: frame, three lines, accent check mark. */
+private fun DrawScope.drawVocab(outline: Color, primary: Color, tertiary: Color) {
+    drawRoundRect(
+        color = outline,
+        topLeft = artPoint(34f, 26f),
+        size = androidx.compose.ui.geometry.Size(
+            artLength(88f), 108f / ART_H * size.height,
+        ),
+        cornerRadius = CornerRadius(artLength(10f)),
+        style = Stroke(artLength(4f)),
+    )
+    listOf(48f to 45f, 70f to 34f, 92f to 45f).forEach { (y, len) ->
+        drawLine(
+            outline,
+            artPoint(55f, y), artPoint(55f + len, y),
+            strokeWidth = artLength(6f), cap = StrokeCap.Round,
+        )
+    }
+    val check = Path().apply {
+        moveTo(111f, 102f); lineTo(129f, 120f); lineTo(156f, 85f)
+    }
+    drawPath(
+        check, primary,
+        style = Stroke(
+            width = artLength(6f),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+        ),
+    )
+    drawLine(
+        tertiary,
+        artPoint(34f, 26f), artPoint(122f, 26f),
+        strokeWidth = artLength(2f),
+    )
+}
+
+/** A report: L-shaped axes and three bars in the three brand accents. */
+private fun DrawScope.drawReport(outline: Color, primary: Color, secondary: Color, tertiary: Color) {
+    drawLine(
+        outline, artPoint(30f, 120f), artPoint(30f, 54f),
+        strokeWidth = artLength(5f), cap = StrokeCap.Round,
+    )
+    drawLine(
+        outline, artPoint(30f, 120f), artPoint(150f, 120f),
+        strokeWidth = artLength(5f), cap = StrokeCap.Round,
+    )
+    val barWidth = 16f
+    listOf(
+        Triple(52f, 84f, primary),
+        Triple(88f, 66f, secondary),
+        Triple(124f, 42f, tertiary),
+    ).forEach { (x, top, color) ->
+        drawLine(
+            color,
+            artPoint(x, 104f), artPoint(x, top),
+            strokeWidth = artLength(barWidth), cap = StrokeCap.Round,
+        )
+    }
 }

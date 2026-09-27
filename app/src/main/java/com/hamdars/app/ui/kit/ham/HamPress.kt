@@ -16,11 +16,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import com.hamdars.app.core.format.Motion
+import com.hamdars.app.ui.theme.HamMotion
 
 /**
- * Press modifier (v3 catalog): scale 0.97 + springy return + light haptic.
- * Static when the system remove-animations setting is on. No ripple —
- * the scale IS the feedback.
+ * Press modifier (DESIGN_SPEC §8): scale 0.985 on the `springTactile` curve +
+ * light haptic. Static when the system remove-animations setting is on.
+ *
+ * No ripple — the scale IS the feedback. A ripple on a paper-textured surface
+ * reads as a smudge, and this app is full of small dense targets where a
+ * ripple is more noise than confirmation. 0.985 rather than the v3 0.97: at
+ * 0.97 a 224dp hero visibly shrinks and the number inside it appears to move,
+ * which is the wrong message for "confirm this".
  */
 @Composable
 fun Modifier.hamPress(
@@ -32,12 +38,14 @@ fun Modifier.hamPress(
     val scale = Motion.systemAnimatorScale(context)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val target = if (pressed && scale > 0f) 0.97f else 1f
+    val target = if (pressed && scale > 0f) HamMotion.PressScale else 1f
     val animated by animateFloatAsState(
         targetValue = target,
+        // springTactile (.78, 520), read through the animator-scale guard so
+        // the app still honours the system "remove animations" setting.
         animationSpec = spring(
-            dampingRatio = Motion.SPRING_DAMPING,
-            stiffness = Motion.SPRING_STIFFNESS,
+            dampingRatio = if (scale > 0f) HamMotion.TactileDamping else Motion.SPRING_DAMPING,
+            stiffness = if (scale > 0f) HamMotion.TactileStiffness else Motion.SPRING_STIFFNESS,
         ),
         label = "press",
     )

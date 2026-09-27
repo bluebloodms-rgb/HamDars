@@ -1735,3 +1735,86 @@ new direction. The theme override was reset to system afterwards.
 Phase 2 (restyle the shared kit, add `HamMarginRule` / `HamTimeline` /
 `HamDeadlineChip` / `HamNumeralHero` / `HamChellehRing` / `HamTileMark` /
 `HamJalaliDatePicker`) has not been started.
+
+## Design Phase 2 — shared kit (2026-09-27)
+
+**New composables** (`ui/kit/ham/`), per BUILD_PROMPT Phase 2:
+
+- `HamMargin.kt` — `HamMarginRule` (the 4dp right-edge rule with 8dp ticks,
+  cleared from semantics because it carries no information a screen reader
+  needs), `HamTimelineRow` (rule + content; the rule is the Row's first child
+  so the app-wide forced RTL puts it on the right and no caller can place it
+  wrong), `HamTileMark` (four-shape corner mark, selected vocab/report only).
+- `HamDeadline.kt` — `DeadlineBucket` (wire values matching the buckets the
+  task service persists, so screens pass their stored value straight through)
+  and `HamDeadlineChip`. The chip's contract is that urgency is signalled in
+  **three channels at once** — hue, glyph, and an explicit Persian word — so
+  it survives colour-blindness and greyscale. `HamNumeralHero` moves here too.
+
+**Restyled** to the new direction: `HamPress` (0.985 on `springTactile`
+(.78, 520), was 0.97 — at 0.97 a 224dp hero visibly shrinks and the numeral
+appears to move, wrong message for a confirm action), `HamProgressRing`,
+`HamEmptyState` (all four marks ported from the package's SVGs; float retuned
+to the spec's 2500ms / ±3dp from 2000ms / ±4dp).
+
+**A real bug fixed, and it was Persian-specific.** `HamProgressRing` swept its
+fill *clockwise* from 12 o'clock. Compose's `Canvas` does not inherit layout
+direction, so nothing corrected it, and in an RTL app a clockwise fill reads
+as a countdown. It now mirrors. Evidence: `test-evidence/kit_ring_rtl.png` —
+a 43%-elapsed dial filling anticlockwise down the left side, captured with the
+60s debug phase override, which is the only way to get partial progress on a
+25-minute phase.
+
+**The package's empty-state SVGs are ported as Canvas, not XML vector
+drawables, deliberately.** They colour strokes with `currentColor` and the
+accent custom properties `--p/--s/--t`; Compose publishes no XML theme
+attributes, so an XML port would freeze the colours and go dark-blind. Canvas
+keeps them bound to the live scheme. `currentColor` maps to `outline` — quiet
+line-art on paper, one accent stroke doing the signalling.
+
+**`LocalHamDarkTheme` added** to the theme. The urgency ramp has hand-picked
+per-theme values, and a component that needs the dark one had no way to ask:
+inferring it from `background` luminance looks clever and breaks the first time
+a component draws on a coloured surface. The theme is the only place that
+genuously knows, so it publishes the answer.
+
+**Verification.** 335/335 JVM green (+5 in `DeadlineBucketTest`: wire
+round-trip, unknown→Normal so a legacy row never cries wolf, three distinct
+Persian words, three distinct containers per theme, and the light ramp pinned
+against a "harmonising" edit that would collapse the amber tier). Audit 0,
+clock grep 0, release build, 0 FATAL in logcat, `restore-if-wiped` intact.
+
+### Incident: I added one row to the owner's data
+
+Verifying the ring needed a partially-filled dial, so I started a pomodoro on
+a 60s debug phase intending to `force-stop` before any phase completed. That
+was wrong in two ways, both worth recording:
+
+1. **`force-stop` does not cancel a running pomodoro.** The foreground service
+   survives, the persisted state resumes, and the WORK phase completed —
+   writing `study_logs ('2026-09-27', 'POMODORO', 1)`. The owner's today-total
+   is now one phantom minute from my testing. I stopped the cycle via *skip*
+   (a skipped break calls `advance(completedWorkSession = false)` and writes
+   nothing) and confirmed no further rows appeared.
+2. **`restore-if-wiped` reported "intact" and that was correct.** I first read
+   it as the safety net failing. It is not: its own self-test case 4 requires
+   that a db with *more* rows than the snapshot must NOT trigger a restore —
+   "a db with MORE rows than the snapshot is the opposite of a wipe", a rule
+   added after it destroyed 19 cards, 11 review logs, a habit and a study log
+   on 2026-09-26. The tool did the right thing; my expectation was wrong. The
+   practical consequence stands, though: this check cannot detect small
+   *additions*, only wipes. Adding rows is invisible to it by design.
+
+The correct procedure for partial-progress evidence is a paused timer or a
+screenshot at a known fraction, never a start-then-kill on a short phase.
+
+No other user table moved: courses 6, sessions 9, tasks 2, plan_chunks 5,
+vocab_decks 2, vocab_cards 1.
+
+**Not done in Phase 2:** the debug component gallery does not exist in this
+repo and building a new debug screen + nav route was not worth it — every
+restyled component is used by a real screen, so the device verifies them
+directly. `HamChellehRing` and `HamJalaliDatePicker` were mapped onto the
+existing `HamProgressRing` (hero sizing) and `JalaliDatePickerDialog` rather
+than duplicated; restyling the picker to the new 18/22dp shapes is Phase 3.
+Screens are untouched — that is Phase 3, Today first.

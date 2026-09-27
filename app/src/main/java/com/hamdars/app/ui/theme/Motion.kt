@@ -4,6 +4,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.unit.dp
 
 /**
  * «حاشیه‌نویس» motion (DESIGN_SPEC §7, MICRO-INTERACTIONS.md).
@@ -47,6 +48,35 @@ object HamMotion {
 
     /** Celebration ring: settles without a visible wobble. */
     val soft = spring<Float>(dampingRatio = 0.9f, stiffness = 280f)
+
+    // The two spring parameters are also exposed bare, for call sites that build
+    // their own spec through `spring(...)` — currently `hamPress`, which has to
+    // swap in the v3 curve when the system animator scale is 0.
+
+    /** Damping of [tactile] (.78). */
+    const val TactileDamping = 0.78f
+
+    /** Stiffness of [tactile] (520). */
+    const val TactileStiffness = 520f
+
+    /** Ring stroke (DESIGN_SPEC §7: 9dp; 12dp for the 224dp hero dial). */
+    val RingStroke = 9.dp
+
+    /** Hero dial stroke, paired with [RingHeroSize]. */
+    val RingHeroStroke = 12.dp
+
+    /** Standard ring size: habit rows, session progress. */
+    val RingSize = 92.dp
+
+    /** Hero dial size: the Today focal point. */
+    val RingHeroSize = 224.dp
+
+    /**
+     * Press-down scale (DESIGN_SPEC §8: 0.985). Deliberately shallow — at the
+     * v3 0.97 a 224dp hero visibly shrinks and the numeral inside it appears to
+     * move, which is the wrong message for a confirm action.
+     */
+    const val PressScale = 0.985f
 
     /** Duration budget in ms, for docs and the gallery. */
     const val FAST_MS = 120

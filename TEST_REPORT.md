@@ -1950,3 +1950,62 @@ table re-counted *before* the push: courses 6, sessions 9, tasks 2, plan_chunks
    database is back to the state I found it in — not approximately, exactly.
 
 No code changed, so this commit is documentation only.
+
+## The RESET tool — care is not a strategy (2026-09-27)
+
+Two rows reached the owner's data because a running pomodoro was used as
+screenshot evidence and then "stopped" with `am force-stop` and a *skip*.
+Neither is a cancel. The real defect was not carelessness but a missing tool:
+**there was no correct action available**, so the next best thing was unsafe.
+
+### What was built
+
+`PomodoroDebugReceiver` gains `com.hamdars.app.RESET_POMO`. It stops
+`PomodoroService` first — killing the `CountDownTimer` and the service scope so
+nothing can call `advance()` behind its back — then clears the persisted
+snapshot via `PomodoroState.clear`, then clears it a second time defensively in
+case a tick landed between the two calls and re-published on its way out.
+
+### Why it provably writes nothing
+
+The guarantee is now a *test*, not a comment. The decision that can create
+user-visible study data moved out of the controller into a pure function:
+
+```kotlin
+fun shouldLogCompletedWork(phase: Phase?, completedWorkSession: Boolean): Boolean =
+    phase == Phase.WORK && completedWorkSession
+```
+
+`PomodoroEngine` has no Android dependencies, so `PomodoroEngineTest` pins it
+from a plain JVM test: a null phase never logs whatever the caller believes, a
+WORK phase does, and **a break never logs even when the caller says the session
+completed** — that last one is the skip path, the exact route that produced the
+25-minute row. `advance` also now refuses a null phase itself, so the property
+belongs to `advance` rather than to every caller's discipline.
+
+### On-device proof
+
+Phases shrunk to 45s via the existing debug override, work phase started, and
+RESET broadcast 20s in — mid-work. Checked 75s later, comfortably past the
+deadline:
+
+| | |
+|---|---|
+| `study_logs` rows | **0** (baseline 0, unchanged) |
+| pomodoro UI | `آماده‌ای؟` · `دوره ۰ از ۴` · `شروع تمرکز` |
+| `dumpsys activity services` | 0 `PomodoroService` |
+| persisted prefs | `running=false`, `end_at=0`, `completed_work=0`, **no `phase` key** |
+
+`دوره ۰ از ۴` is the load-bearing detail: the cycle counter never incremented,
+so the phase genuinely did not complete — the log was not merely suppressed at
+the write.
+
+### Standing rule
+
+`AGENTS.md` now carries, under the device-safety backup rule: any verification
+touching pomodoro/timer state ends with an explicit `RESET_POMO` **and** a
+`study_logs` row-count check, and "the app is force-stopped" must never be
+offered as cleanup.
+
+336 unit tests, 0 failures (clean run, +4 in `PomodoroEngineTest`), audit 0,
+release build, 0 FATAL.

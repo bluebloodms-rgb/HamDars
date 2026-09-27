@@ -46,6 +46,21 @@
   **gitignored** — they may be the only copies. Never commit them.
 - Backup-before-destructive: `exportJson` first; import is replace-all inside
   one transaction, never partial.
+- **Timer cleanup rule.** Any verification that touches pomodoro/timer state
+  ends with an explicit
+  `am broadcast -n com.hamdars.app/.debug.PomodoroDebugReceiver -a com.hamdars.app.RESET_POMO`
+  **and** a `study_logs` row-count check, before moving on to anything else.
+  "The app is force-stopped" is **not** cleanup and must never be offered as
+  one. `am force-stop` does not cancel a running pomodoro — the foreground
+  service survives and resumes from the persisted snapshot — and *skipping* a
+  break is not a stop either: it advances into a fresh WORK phase that
+  completes unattended and writes a `study_logs` row. On 2026-09-27 that
+  wrote two rows (1 min and 25 min) into the owner's real data, which then had
+  to be deleted by hand. RESET discards the cycle, stops the service before
+  clearing state, and provably writes nothing: a cleared snapshot has a null
+  phase and `PomodoroEngine.shouldLogCompletedWork` is false for null, pinned
+  by `PomodoroEngineTest`. Verify it if you doubt it — start a work phase,
+  RESET mid-work, wait past the deadline, and check the count.
 - If anything blocks you or contradicts reality: stop and report a specific
   question. Never guess.
 

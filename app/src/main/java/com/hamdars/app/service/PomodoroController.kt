@@ -191,11 +191,17 @@ object PomodoroController {
         schedule: (Long) -> Unit,
         completedWorkSession: Boolean,
     ) {
+        // A reset writes Snapshot(phase = null). Guard here as well as in
+        // finishPhase, so that a tick already in flight when the user (or a
+        // test) discards the cycle still cannot reach the study_logs write.
+        // Cheap, and it makes "reset never logs" a property of advance rather
+        // than of every caller's discipline.
+        if (PomodoroState.value.phase == null) return
         val d = deps(ctx)
         val settings = d.settingsRepo().get()
         val cur = PomodoroState.value
         var completed = cur.completedWork
-        if (cur.phase == PomodoroEngine.Phase.WORK && completedWorkSession) {
+        if (PomodoroEngine.shouldLogCompletedWork(cur.phase, completedWorkSession)) {
             completed += 1
             val taskId = cur.taskId
             val task = taskId?.let { d.taskDao().byId(it) }

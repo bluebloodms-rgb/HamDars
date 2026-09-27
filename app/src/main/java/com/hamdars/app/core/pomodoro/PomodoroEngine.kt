@@ -6,6 +6,24 @@ package com.hamdars.app.core.pomodoro
  */
 object PomodoroEngine {
 
+    /**
+     * Whether finishing the current phase must write a `study_logs` row.
+     *
+     * This is the single decision that can create user-visible study data, so it
+     * lives here as a pure function rather than inline in the controller: the
+     * guarantee that a **reset can never log** is only worth something if it is
+     * testable, and `PomodoroEngine` has no Android dependencies so a plain JVM
+     * test can pin it.
+     *
+     * A reset writes `Snapshot(phase = null)`, and a null phase is never a
+     * completed WORK session — so discarding a cycle cannot invent study time.
+     * That is the property `PomodoroDebugReceiver`'s RESET action relies on,
+     * and the reason a reset is safe to use as test cleanup.
+     */
+    fun shouldLogCompletedWork(phase: Phase?, completedWorkSession: Boolean): Boolean =
+        phase == Phase.WORK && completedWorkSession
+
+
     enum class Phase { WORK, SHORT_BREAK, LONG_BREAK }
 
     data class Config(val workMin: Int, val shortMin: Int, val longMin: Int)

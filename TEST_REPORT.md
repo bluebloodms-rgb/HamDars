@@ -2127,3 +2127,23 @@ the ring is already Phase 2), **Chelleh detail**, **Vocab deck detail**,
 Saturday rightmost, no clipping — but not restyled), the four **empty-state
 screens**, and the remaining **course list/detail** screens. Each needs the same
 loop: mockup alongside, RTL first, then polish, then both themes at 130%.
+
+## End-of-session state (2026-09-27)
+
+Closed out in the order the rules require, with the explicit RESET rather than a
+force-stop:
+
+| | |
+|---|---|
+| `font_scale` | **1.0** (restored from the 1.3 used for verification) |
+| theme override | `system` (the debug scheme override cleared) |
+| pomodoro | `RESET_POMO` broadcast, then `CLEAR_POMO_DEBUG`; 0 `PomodoroService` |
+| fake clock | cleared |
+| `study_logs` | **0 rows** |
+| all 14 user tables | courses 6 · sessions 9 · tasks 2 · plan_chunks 5 · decks 2 · cards 1 · everything else 0 |
+| `restore-if-wiped` | intact — nothing to restore |
+| 0 FATAL | confirmed after a cold start |
+
+Backup taken at the end as well as the start
+(`/tmp/hamdars-pretest/20260927-074659`). The data is exactly as the owner
+handed it over this morning.

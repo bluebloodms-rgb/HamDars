@@ -1,0 +1,9 @@
+# HamDars — EnhancedPersianParser on-device log (2026-09-27)
+# Device SM-A546E / Android 16, debug build, AI mode LOCAL, real owner data.
+# Broadcast: am broadcast -n com.hamdars.app/.debug.AiSelfTestReceiver
+#            -a com.hamdars.app.AI_SELF_TEST --es text <persian>
+
+09-27 16:20:43.669 15984 16004 I HamdarsAi: ENHANCED actions=2 question=null detail=[CREATE_TASK conf=true course=مدار ۱ title=مدار due=2026-09-28T23:59 pri=null est=null type=EXAM] | [CREATE_TASK conf=true course=null title=گزارش کار due=2026-09-27T23:59 pri=null est=null type=LAB_REPORT]
+09-27 16:21:12.181 15984 16054 I HamdarsAi: ENHANCED actions=1 question=null detail=[CREATE_TASK conf=true course=الکترونیک ۱ title=مطالعه الکترونیک due=2026-10-04T23:59 pri=null est=150 type=null]
+09-27 16:21:41.416 15984 16054 I HamdarsAi: ENHANCED actions=1 question=null detail=[SCHEDULE_CHELLEH conf=false course=زبان title=چله بعدی انگلیسی due=2026-09-27T23:59 pri=null est=null type=null]
+09-27 16:22:10.658 15984 16054 I HamdarsAi: ENHANCED actions=1 question=null detail=[CREATE_HABIT conf=false course=null title=عادت مطالعه روزانه due=2026-09-27T23:59 pri=null est=null type=null]

@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.hamdars.app.ai.AiAssistant
+import com.hamdars.app.ai.parse.EnhancedPersianParser
+import com.hamdars.app.core.time.AppClock
+import com.hamdars.app.data.db.CourseDao
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -19,11 +22,16 @@ import kotlinx.coroutines.launch
  *
  * Runs the full rule-based + AI-refine ladder and logs the outcome (never
  * saves anything). Release builds never include this receiver.
+ *
+ * Also logs the complex-sentence parse under the ENHANCED tag, which needs no
+ * provider and so reports even with the AI off.
  */
 @AndroidEntryPoint
 class AiSelfTestReceiver : BroadcastReceiver() {
 
     @Inject lateinit var assistant: AiAssistant
+    @Inject lateinit var courseDao: CourseDao
+    @Inject lateinit var clock: AppClock
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_SELF_TEST) return
@@ -36,6 +44,26 @@ class AiSelfTestReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 val rule = assistant.ruleBasedParse(text)
+                // The complex-sentence parser is pure and needs no provider, so
+                // it is reported even when the AI is off -- that is the whole
+                // point of it. Course names come from the DB so the on-device
+                // output shows real fuzzy matching.
+                val courses = runCatching { courseDao.allOrdered() }
+                    .getOrDefault(emptyList())
+                    .map { it.name }
+                val enhanced = runCatching {
+                    EnhancedPersianParser.parseComplexCommand(text, clock.today(), courses)
+                }.getOrNull()
+                Log.i(
+                    TAG,
+                    "ENHANCED actions=${enhanced?.actions?.size} question=${enhanced?.question} " +
+                        "detail=${enhanced?.actions?.joinToString(" | ") { a ->
+                            "[${a.intent} conf=${a.confident} course=${a.courseName} " +
+                                "title=${a.draft?.title} due=${a.draft?.dueAt} " +
+                                "pri=${a.draft?.priority} est=${a.draft?.estimateMinutes} " +
+                                "type=${a.draft?.type}]"
+                        }}",
+                )
                 val bundle = try {
                     assistant.refineWithAi(text, emptyList())
                 } catch (e: Exception) {

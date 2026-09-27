@@ -2338,3 +2338,97 @@ to what the pre-change code produced.
   `docs/TODO.md` as noted-not-fixed.
 - The on-device DB has no `sqlite3`; verification read a `run-as cat` pull on the
   host instead.
+
+---
+
+## 2026-09-27 — Agentic AI round 1, item A2 (`EnhancedPersianParser`)
+
+Pure Kotlin, JVM-only, and it works with the AI **off** — that was the point of
+doing it before the tool layer: mode NONE must not be a worse product.
+
+It **wraps** `QuickAddParser` rather than replacing it, so the two can never
+disagree about a date: each stage consumes the phrases it understands and hands
+a cleaner string to the next, and QuickAddParser's own title cleanup runs last.
+
+### What it adds over a single clause
+
+- **multi-intent** — one sentence, several items, split on a *standalone* «و» /
+  «،» / ` and `.
+- **relative dates** QuickAddParser lacks: «آخر هفته» (the coming Friday; today on
+  a Friday), «هفته بعد» (+7), «این هفته».
+- **session counts**: «۳ جلسه» → 3 × `AutoPlanner.CHUNK_MINUTES` = 150 min, so the
+  number means the same thing it does everywhere else. Persian words too («سه جلسه»).
+- **priority below HIGH**: «کار ثانیه» → MEDIUM, «بعداً» → LOW.
+- **fuzzy course match** against the user's real course list.
+
+### Cases
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| A2.1 | Splitting never breaks a word: «کار امروز را بنویس» and «جلسه هفته بعد را بچین» stay one clause — «و» inside «امروز»/«روز» is not a conjunction | `EnhancedPersianParserTest` | PASS (automated) |
+| A2.2 | Standalone «و» splits; leading and trailing «و» split; ZWNJ-joined «و» splits; «،» splits with and without a preceding space; ` and ` splits | `EnhancedPersianParserTest` (5) | PASS (automated) |
+| A2.3 | Two and three tasks in one sentence, with the right type and date per clause | `EnhancedPersianParserTest` (2) | PASS (automated) |
+| A2.4 | «آخر هفته» → the coming Friday; on a Friday → today; «هفته بعد» → +7; «این هفته» → today with no phrase left in the title | `EnhancedPersianParserTest` (4) | PASS (automated) |
+| A2.5 | The brief's «۳ جلسه» example: estimate 150, course matched, date +7 | `EnhancedPersianParserTest` | PASS (automated) |
+| A2.6 | Persian number words read; the count is bounded at 20 | `EnhancedPersianParserTest` (2) | PASS (automated) |
+| A2.7 | «کار ثانیه» → MEDIUM and not HIGH; «بعداً» → LOW; «فوری» still wins; neither leaves residue in the title | `EnhancedPersianParserTest` (4) | PASS (automated) |
+| A2.8 | Fuzzy course match: one-word name, ZWNJ difference, a two-word name; below the floor it returns null instead of guessing; empty list disables matching; the matched name is removed from the title | `EnhancedPersianParserTest` (6) | PASS (automated) |
+| A2.9 | Intents: habit and chelleh sentences classify correctly; a question is never turned into a task; `confident` is false for a bare guess and true for an explicit date or type keyword | `EnhancedPersianParserTest` (6) | PASS (automated) |
+| A2.10 | Never-crash contract: blank input, 14 garbage samples (emoji, `؟؟؟`, `&&&`, 500-char runs, `و و و`), and a 200× repeated date — always either actions or a question, and `draft` never null | `EnhancedPersianParserTest` (4) | PASS (automated) |
+| A2.11 | Arabic yeh/kaf folded before matching, so a course typed with Arabic letters still matches | `EnhancedPersianParserTest` | PASS (automated) |
+| A2.12 | Whole suite | `./gradlew :app:testDebugUnitTest --offline --rerun-tasks` | PASS — **393/393**, 0 failures (was 352; +41) |
+| A2.13 | String audit | `python3 tooling/audit_strings.py` | PASS — exit 0 |
+| A2.14 | AppClock invariant | grep | PASS — 0 violations |
+| A2.15 | R8 release build, and the debug receiver is absent from the release APK | `assembleRelease`, `unzip -l` | PASS — 0 receiver classes |
+| A2.16 | **On device, against the owner's real course list** (`آلکترونیک ۱`, `زبان`, `سیستم های تصویرگر`, …) via a new `ENHANCED` line in the existing `AI_SELF_TEST` receiver | broadcast + logcat | PASS — `test-evidence/ai/2026-09-27_enhanced_parser_on_device.log` |
+| A2.17 | Install + launch, no crash | `adb install -r`, PID-filtered logcat | PASS — 0 `FATAL|AndroidRuntime` |
+| A2.18 | The device run wrote nothing to the owner's data | `pretest_backup.sh` before + after, row-count digest diff | PASS — 15-table digest byte-identical to session start |
+
+### Device results, verbatim
+
+```
+فردا آزمون مدار دارم و گزارش کار را ننوشتم
+  → actions=2  [CREATE_TASK conf=true course=مدار ۱ title=مدار due=2026-09-28 type=EXAM]
+             | [CREATE_TASK conf=true course=null  title=گزارش کار type=LAB_REPORT]
+برای هفته بعد ۳ جلسه مطالعه الکترونیک بچین
+  → actions=1  [CREATE_TASK conf=true course=الکترونیک ۱ title=مطالعه الکترونیک
+                due=2026-10-04 est=150]
+چله بعدی رو برای زبان انگلیسی تنظیم کن
+  → actions=1  [SCHEDULE_CHELLEH course=زبان title=چله بعدی انگلیسی]
+عادت مطالعه روزانه رو یادم نره
+  → actions=1  [CREATE_HABIT title=عادت مطالعه روزانه]
+```
+
+### Three bugs the tests and the device found
+
+1. **A null draft, found on device.** `«برای»` alone was stripped to nothing by
+   the request-noise pass, so `buildDraft` returned null — i.e. the "never null"
+   contract was a property of the current phrase list rather than a fact. Two
+   fixes: a clause that is *only* a request word now classifies as a question
+   (`isEmptyAfterConsumption` covers request noise, not just dates), and
+   `buildDraft` falls back to the less-aggressively-stripped text so an
+   unanticipated phrase combination degrades to a worse title, never to a null.
+2. **A verb as a task title, found on device.** `«گزارش کار را ننوشتم»` produced a
+   task titled `«ننوشتم»` — "I haven't written it". QuickAddParser strips the type
+   keyword, which is right for `«گزارش کار فردا»` but wrong when the clause is a
+   *statement about* the item. `resolveTitle` now promotes the type keyword back
+   to the title when only a verb survives.
+3. **Replacement order, found by the tests.** Stripping `«فردا»` before
+   `«پس فردا»` leaves a stray `«پس»`, so `«پس‌فردا»` no longer looked date-only.
+   Both phrase loops now sort longest-first rather than trusting declaration
+   order. The same class of bug hid a stale-variable strip and an
+   unreachable Persian-number branch, both fixed.
+
+### Noted, not fixed
+
+- `TaskTypeSignals`/`QuickAddDateSignals` are duplicated phrase lists rather than
+  read from `QuickAddParser`'s private tables. Sharing them would mean widening
+  `QuickAddParser`'s internals; the duplication is pinned by tests on both sides
+  so a change to one shows up as a failure in the other.
+- The `AI_SELF_TEST` harness needs the whole remote command single-quoted
+  (`adb shell "am broadcast ... --es text '…'"`); without it the device shell
+  passes only the first Persian word. That cost two misleading readings before it
+  was pinned. Recorded so the next session does not re-debug the harness instead
+  of the parser.
+- No UI consumes `EnhancedPersianParser` yet — that is A1/A3's job. Its on-device
+  evidence therefore comes through the debug receiver's log, not a screenshot.

@@ -456,7 +456,13 @@ checking it against the actual codebase. Decisions, with the evidence that force
       and the missing header line on the new block — recovered the handover from
       git, and confirmed **idempotency** (run twice, zero diff). Second time this
       script has silently lost a section.
-- [ ] **A2** `feat(ai)`: `EnhancedPersianParser` — pure Kotlin, JVM-testable, works with
+- [x] **A2** `feat(ai)`: `EnhancedPersianParser` — DONE 2026-09-27. 393/393 unit
+      (+41), audit 0, R8 green, 0 FATAL, verified on device against the owner's
+      real course list through a new `ENHANCED` line in `AI_SELF_TEST`
+      (`test-evidence/ai/2026-09-27_enhanced_parser_on_device.log`); 15-table row
+      digest byte-identical. Three bugs found and fixed: a null draft for
+      request-word-only clauses, a verb surviving as a task title, and
+      replacement order eating `«پس‌فردا»`. `EnhancedPersianParser` — pure Kotlin, JVM-testable, works with
       AI off. Wraps `QuickAddParser`, does not replace it. Multi-intent split on a
       space/ZWNJ-bounded standalone «و» / «،» that must NOT break «امروز»/«روز»/«هفته»;
       relative dates «آخر هفته»/«این هفته»/«هفته بعد»/«N جلسه»/«چله بعدی»; priority

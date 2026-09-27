@@ -42,6 +42,8 @@ internal data class ProxyUiState(
     val user: String = "",
     val passSet: Boolean = false,
     val baseUrl: String = "",
+    /** The saved model, needed by «آزمون اتصال» to build a real request. */
+    val model: String = "",
 )
 
 /**

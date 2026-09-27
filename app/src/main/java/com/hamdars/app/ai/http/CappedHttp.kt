@@ -42,11 +42,16 @@ class CappedHttp(
      * A GET with a bearer token. Returns the body, or an [AiOutcome.Failure]
      * already mapped to a Persian-ready error.
      */
-    fun get(url: String, key: String, readTimeoutMs: Int): AiOutcome {
+    fun get(
+        url: String,
+        key: String,
+        readTimeoutMs: Int,
+        proxyOverride: com.hamdars.app.ai.proxy.ProxySettings? = null,
+    ): AiOutcome {
         val conn = try {
-            open(url, key, readTimeoutMs)
+            open(url, key, readTimeoutMs, proxyOverride = proxyOverride)
         } catch (e: Exception) {
-            return failure(e)
+            return failure(e, proxyOverride)
         }
         return try {
             val code = conn.responseCode
@@ -55,7 +60,7 @@ class CappedHttp(
                 ?: return AiOutcome.Failure(AiError.MalformedResponse)
             AiOutcome.Success(body, 0)
         } catch (e: Exception) {
-            failure(e)
+            failure(e, proxyOverride)
         } finally {
             runCatching { conn.disconnect() }
         }
@@ -64,15 +69,24 @@ class CappedHttp(
     /**
      * Opens a connection. [body] null means GET; non-null means POST with a
      * fixed-length streaming body.
+     *
+     * [proxyOverride] exists for exactly one caller: the settings screen's
+     * «آزمون اتصال», which must test a proxy the user is *typing* and has not
+     * saved yet. Null means "use the stored settings" (the default for every
+     * other caller, so no existing behaviour changes). An *invalid* override
+     * still resolves to a direct connection, matching the store-backed rule —
+     * the same "a typo must not take the AI down" policy.
      */
     fun open(
         url: String,
         key: String,
         readTimeoutMs: Int,
         body: ByteArray? = null,
+        proxyOverride: com.hamdars.app.ai.proxy.ProxySettings? = null,
     ): HttpURLConnection {
         val target = URL(url)
-        val proxy = ProxyConfig.toProxy(proxyStore.get())
+        val settings = proxyOverride ?: proxyStore.get()
+        val proxy = ProxyConfig.toProxy(settings)
         val conn = if (proxy == null) {
             target.openConnection() as HttpURLConnection
         } else {
@@ -119,10 +133,13 @@ class CappedHttp(
         }
     }
 
-    private fun failure(e: Exception): AiOutcome = when (e) {
+    private fun failure(
+        e: Exception,
+        proxyOverride: com.hamdars.app.ai.proxy.ProxySettings? = null,
+    ): AiOutcome = when (e) {
         is SocketTimeoutException -> AiOutcome.Failure(AiError.Timeout)
         is java.net.ConnectException ->
-            if (ProxyConfig.toProxy(proxyStore.get()) != null) {
+            if (ProxyConfig.toProxy(proxyOverride ?: proxyStore.get()) != null) {
                 AiOutcome.Failure(AiError.Proxy)
             } else {
                 AiOutcome.Failure(AiError.Network)

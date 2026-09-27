@@ -15,7 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import com.hamdars.app.ui.screens.ai.ModelPickerSheet
 import com.hamdars.app.ui.screens.ai.ModelPickerState
-import com.hamdars.app.ui.screens.ai.ProxySection
+import com.hamdars.app.ui.screens.ai.ProxySubScreen
 import com.hamdars.app.ui.screens.ai.ProxyUiState
 import com.hamdars.app.ui.theme.HamdarsTheme
 import com.hamdars.app.ui.theme.Spacing
@@ -25,7 +25,7 @@ import com.hamdars.app.ui.theme.Spacing
  * reachable in REMOTE mode.
  *
  *   adb shell am start -n com.hamdars.app/.debug.AiProxyPreviewActivity \
- *     --es type socks|http|none
+ *     --es type socks|http|none [--es show picker] [--es state loading|failed|empty|ok]
  *
  * The proxy section is correctly nested inside the remote block, because
  * `RemoteAiProvider` is its only consumer and LOCAL mode never touches the
@@ -68,6 +68,18 @@ class AiProxyPreviewActivity : ComponentActivity() {
                     description = "مدل عمومی",
                     ownedBy = "openai",
                 ),
+                // Badged: «پیشنهاد همیار». Sits directly under the 32b coder so
+                // the badge is visibly NOT on the biggest model.
+                com.hamdars.app.ai.model.ModelInfo(
+                    id = "gemini-2.5-flash",
+                    name = "Gemini 2.5 Flash",
+                ),
+                // Must NOT be badged: `mini` occurs inside `gemini`, which is the
+                // substring collision the token match exists to prevent.
+                com.hamdars.app.ai.model.ModelInfo(
+                    id = "gemini-2.5-pro",
+                    name = "Gemini 2.5 Pro",
+                ),
                 com.hamdars.app.ai.model.ModelInfo(
                     id = "llama-3.1-8b-instruct",
                     name = "Llama 3.1 8B",
@@ -105,7 +117,11 @@ class AiProxyPreviewActivity : ComponentActivity() {
                             onDismiss = { },
                         )
                     }
-                    ProxySection(
+                    // Two modal sheets cannot both be shown: the second covers the
+                    // first, so `--es show picker` renders the picker ALONE. Both
+                    // surfaces are verified this way rather than by screenshots of
+                    // a stack.
+                    if (!showPicker) ProxySubScreen(
                         state = ProxyUiState(
                             type = when (typeState.value) {
                                 "http" -> com.hamdars.app.ai.proxy.ProxyType.HTTP
@@ -118,8 +134,14 @@ class AiProxyPreviewActivity : ComponentActivity() {
                             user = if (typeState.value == "http") "name" else "",
                             passSet = typeState.value == "http",
                             baseUrl = "http://192.168.1.10:1234/v1",
+                            model = "gpt-4o",
                         ),
+                        onDismiss = { },
                         onSave = { },
+                        // A fake probe so the sheet renders its success state
+                        // without a live endpoint; the real one is proven by
+                        // ConnectionProbeTest against a loopback server.
+                        probe = { _, _, _ -> null },
                     )
                 }
             }

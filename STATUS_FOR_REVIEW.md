@@ -4,7 +4,7 @@
      Sections 3, 4 and 6 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-09-27 23:54 +0330 · repo `master` · HEAD `6534b28` (test(tooling): gen_status.sh --self-check proves it is idempotent and lossless) · uncommitted files: 4
+Generated: 2026-09-28 00:49 +0330 · repo `master` · HEAD `ae12972` (docs: commit the owner-approved plan for phases 1-3 before executing) · uncommitted files: 24
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -28,8 +28,8 @@ Generated: 2026-09-27 23:54 +0330 · repo `master` · HEAD `6534b28` (test(tooli
 |---|---|---|
 | Room schema version | 6 | `app/schemas/` |
 | Backup JSON version | 6 | `BackupService` |
-| JVM unit tests | 554 (failures: 0) | `app/build/test-results/` |
-| Device evidence PNGs | 189 | `test-evidence/` |
+| JVM unit tests | 577 (failures: 0) | `app/build/test-results/` |
+| Device evidence PNGs | 197 | `test-evidence/` |
 | Test device | a54xnsxx (SM-A546E), Android 16 (SDK 36) | `adb` |
 
 Canonical spec: **`REBUILD.md`**. Verification history: **`TEST_REPORT.md`**.

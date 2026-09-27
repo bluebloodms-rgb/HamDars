@@ -704,3 +704,15 @@ Committed **before** execution begins, per the session rule that the repo is the
 - Unit green + audit 0 + both builds green + install + 0 `FATAL|AndroidRuntime`.
 - RTL checked **before** polish, naming the RTL-prone elements in each commit message.
 - Room schema and `BACKUP_VERSION` stay **6** unless a change forces a migration.
+
+- [ ] **The AI endpoint cannot be cleared from the UI (found 2026-09-27 while verifying Phase 1).**
+  `saveEndpoint` rejects a blank model, so a wrong base URL can be *overwritten* but never
+  *removed*. `ai_remote_config` was left holding the throwaway mock address
+  `http://127.0.0.1:20128/v1` / `gemini-2.5-flash` from verification — inert, since AI mode
+  is «روی دستگاه», and the row count is unchanged. Needs a «پاک کردن اتصال» affordance;
+  deliberately not invented here.
+- [ ] **The loopback cleartext fix is verified only at the platform layer (2026-09-27).** The
+  network security config is right, but `adb reverse` carries no traffic on this device
+  (`toybox nc` fails over both `127.0.0.1` and `::1`), so no real request has completed on
+  hardware. Re-verify `http://127.0.0.1:20128/v1` over `adb reverse` when a working tunnel
+  is available.

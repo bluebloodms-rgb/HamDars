@@ -36,6 +36,7 @@ class AiSettingsViewModel @Inject constructor(
     private val proxyStore: com.hamdars.app.ai.proxy.ProxyStore,
     private val modelFetcher: com.hamdars.app.ai.model.ModelFetcher,
     private val modelStore: com.hamdars.app.ai.provider.local.ModelFileStore,
+    private val connectionProbe: com.hamdars.app.ai.provider.ConnectionProbe,
     @dagger.hilt.android.qualifiers.ApplicationContext private val appCtx: android.content.Context,
 ) : ViewModel() {
 
@@ -116,6 +117,38 @@ class AiSettingsViewModel @Inject constructor(
     }
 
     var proxyError: String? by mutableStateOf(null)
+
+    /**
+     * Toggles the course-names privacy switch straight from the settings list.
+     *
+     * Separate from [saveEndpoint] because the switch has to work on its own: the
+     * privacy toggle is the one control in this screen a user may flip without
+     * having set up an endpoint at all, and making it require a "ذخیره اتصال"
+     * round trip first meant the toggle looked dead.
+     */
+    fun setSendCourseNames(enabled: Boolean) {
+        viewModelScope.launch {
+            val current = settings.remoteConfig().toUi()
+            settings.saveRemoteConfig(current.copy(sendCourseNames = enabled).toEntity())
+        }
+    }
+
+    /**
+     * «آزمون اتصال» — the full real path, against the **draft** proxy.
+     *
+     * Deliberately not [testConnection], which routes through `AiRouter` and so
+     * reports on the *saved* mode and the *saved* proxy: it could not answer the
+     * question a settings screen is asked, which is whether what you just typed
+     * works. Returns an [AiError] rather than a Persian string so `errorFa` stays
+     * the single place an AI error is worded — the user sees the same wording the
+     * chat path would show.
+     */
+    suspend fun probeConnection(
+        baseUrl: String,
+        model: String,
+        draftProxy: com.hamdars.app.ai.proxy.ProxySettings?,
+    ): com.hamdars.app.ai.provider.AiError? =
+        connectionProbe.probe(baseUrl, model, draftProxy)
 
     // ---- model picker ----
 

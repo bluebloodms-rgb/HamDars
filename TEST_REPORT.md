@@ -3302,3 +3302,121 @@ routing (one provider 429s → replay against the next endpoint).
 | O67.6 | Full suite | `testDebugUnitTest assembleDebug --offline` | PASS — 554/554 |
 | O67.7 | String audit | `audit_strings.py` | PASS — exit 0 |
 | O67.8 | `retryMax` default still `2` and the Room/backup versions unchanged | `STATUS` §2 | PASS — schema 6, backup 6 |
+
+---
+
+## 2026-09-27 — Phase 1: AI-settings deltas against `19-ai-settings.html`
+
+The user-facing half of D1/D2. Before this, model fetch and proxy existed but were
+two `OutlinedTextField`s and a `FilterChip` row in a long scroll — reachable, invisible.
+
+### The RTL walk (run before polish, as required)
+
+1. **Which side each element aligns to.** Group labels (`مدل`, `پروکسی`, `رفتار`) at the
+   start = the right; row values at the end = the left; the `mini-btn` and every switch
+   at the end = the left. Matches the mockup row-for-row.
+2. **Swipe/gesture direction.** Vertical scroll only; no horizontal gesture on the screen.
+3. **Progress fill / arc direction.** None on this screen.
+4. **Reading order.** اتصال → مدل → پروکسی → رفتار, top to bottom, each label at the right.
+5. **`start`/`end` padding and `TextAlign`.** Every pad from `Spacing`; no absolute
+   `left`/`right`; no `Alignment.CenterEnd`.
+6. **The search field is not forced to LTR** even though model ids are ASCII, because a
+   Persian query («فلش») typed into an LTR-forced field puts the caret and text in the
+   wrong order.
+
+**One real RTL bug, found by comparing to the mockup rather than by looking at the
+screenshot.** The settings rows' chevron used
+`Icons.AutoMirrored.Filled.KeyboardArrowLeft`, which under forced RTL mirrors into a
+**right-pointing** chevron — i.e. pointing *backwards*, when the mockup's `chevron_left`
+points left, which is the direction a sub-screen opens. Replaced with the non-mirrored
+icon and the misleading comment rewritten. A screenshot alone would never have caught
+this: a chevron facing the wrong way still looks exactly like a chevron.
+
+### Two substantive bugs found by writing the tests
+
+- **The recommended badge badged `gemini-2.5-pro`.** The first version matched family
+  names as substrings of a separator-stripped id, and `mini` occurs inside `g-mini`. So
+  the expensive model was labelled the cheap recommended one — the single worst row to
+  get wrong on this screen. Now matched on **whole tokens** after splitting the id.
+  A gateway writing `gemini2.5flash` with no separator is left unbadged, which is the
+  right way round: a missing badge costs nothing, a wrong one sends the user to the
+  expensive model.
+- **`findAll` on a negated character class returns the SEPARATORS**, not the tokens — so
+  the first token-based version matched nothing. Caught by a failing test, fixed with
+  `split`.
+
+### A real contradiction between the spec and the platform, found on device
+
+`targetSdk` is 34, so Android's `usesCleartextTraffic` default is **false** and the app
+could not open a cleartext socket at all. REBUILD §5 documents the owner's own setup as
+`http://localhost:20128/v1` over `adb reverse` — so the documented workflow was
+**silently broken on device**, and «آزمون اتصال» reported «خطای شبکه» for a gateway that
+was up and reachable.
+
+Fixed narrowly with `res/xml/network_security_config.xml`: `base-config
+cleartextTrafficPermitted="false"`, and cleartext permitted **only** for `127.0.0.1`,
+`localhost` and `10.0.2.2` — addresses that by construction never leave the device. The
+API key still cannot be sent unencrypted to a third host, and
+`RemoteAiProvider.isInsecureHttp` keeps warning for a non-loopback `http://`.
+
+### «آزمون اتصال» really is the full real path
+
+`ConnectionProbe` takes the **draft** proxy, the **draft** endpoint and model, the
+**stored** key, and sends `max_tokens = 5`. It returns an `AiError`, never a string, so
+the Persian text comes from the existing `errorFa` table and cannot drift from it.
+
+The old `testConnection` could not do this job: it routes through `AiRouter`, which
+dispatches on the **saved** mode and reads the **saved** proxy — so it could not answer
+"is what I just typed any good", and in LOCAL mode it silently reported on-device model
+state while the screen talked about a remote endpoint.
+
+Two deliberate refinements, both asserted:
+- a draft proxy that is **invalid** is refused with `AiError.Proxy` rather than falling
+  through to a direct connection (which would prove the *endpoint* while the user
+  believes they proved the *proxy*);
+- but `type == NONE` is **not** that case — picking «بدون پروکسی» is a deliberate
+  request for a direct connection, and testing it directly is the point.
+
+### Cases
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| P1.1 | Settings-list layout, group order, label/value sides, `mini-btn` and switch at the end | `test-evidence/2026-09-27_aisettings_rtl_fixed.png` vs `19-ai-settings.html` | PASS (manual-on-device) |
+| P1.2 | **RTL walk (6 elements)** — one real bug found and fixed, see above | side-by-side | PASS |
+| P1.3 | Search box filters by display name, by id, case- and separator-insensitively, preserving order | `ModelHintsTest` | PASS (automated) |
+| P1.4 | A query matching nothing yields an **empty list**, not the full list (a silent fallback would hide the wrong term) | `ModelHintsTest` | PASS (automated) |
+| P1.5 | The two empty states are worded **differently** — "service returned nothing" vs "nothing matched what you typed" | `ModelHintsTest` + on device | PASS |
+| P1.6 | Radio selection is **staged**: tapping a row moves the radio without applying, so «تازه‌سازی فهرست» can no longer silently discard the choice | on device (radio moved from row 1 to row 2, row 1 became unselected) | PASS (manual-on-device) |
+| P1.7 | Badge on Flash, **not** on Pro (the `mini`-inside-`gemini` collision) | `ModelHintsTest` + on device | PASS — **failed before the fix** |
+| P1.8 | Badge never derived from a size, so 8b and 18b agree | `ModelHintsTest` | PASS (automated) |
+| P1.9 | Loading / failed / empty / loaded states all render | on device via the debug host, 4 launches | PASS — `2026-09-27_model_sheet_{loading,failed,empty}.png` |
+| P1.10 | Proxy sub-screen: type chips, host, port, credentials, HTTP warning, «آزمون اتصال» | on device | PASS — `2026-09-27_aisettings_rtl_fixed.png` sibling |
+| P1.11 | The probe sends `max_tokens = 5` and the stored bearer key | `ConnectionProbeTest` against a real socket | PASS (automated) |
+| P1.12 | The **draft** proxy is on the path, not the saved one — store given a dead proxy, draft a live one | `ConnectionProbeTest` | PASS (automated) |
+| P1.13 | Dead draft proxy → `Proxy`; invalid draft proxy → `Proxy` with **nothing sent** | `ConnectionProbeTest` | PASS (automated) |
+| P1.14 | 401/429/5xx → their own `AiError`; 200-with-empty-body → `MalformedResponse` | `ConnectionProbeTest` | PASS (automated) |
+| P1.15 | Bad endpoint / blank model / no key fail **before a socket is opened** | `ConnectionProbeTest` | PASS (automated) |
+| P1.16 | Every `AiError` has Persian text, and no error carries untranslated English | `ConnectionProbeTest` | PASS (automated) |
+| P1.17 | Nothing regressed: endpoint, key management, on-device model import, consent | on device | PASS |
+| P1.18 | Whole suite | `testDebugUnitTest` | PASS — **577/577** (+23) |
+| P1.19 | Audit / debug + release builds | `audit_strings.py`, `assembleRelease` | PASS — exit 0, R8 green |
+| P1.20 | Owner data | `pretest_backup.sh` digest | PASS — 15 tables byte-identical; throwaway key deleted |
+
+### Reported, not changed
+
+- **The on-device end-to-end model fetch could not be completed here.** `adb reverse` is
+  registered on this device but carries no traffic (verified with `toybox nc` over both
+  `127.0.0.1` and `::1`), and routing around it would have meant allowing cleartext to a
+  LAN address — i.e. weakening the loopback-only rule above. So the list, the search, the
+  radio, the badge and all four states were rendered on device through the existing
+  debug-only preview host, exactly as the chat screen's REMOTE state was, while the
+  *network* behaviour is proven by `ConnectionProbeTest` against real loopback sockets.
+  The cleartext fix is therefore **verified only in that the app no longer refuses the
+  socket at the platform layer** — it has not been seen to complete a real request on
+  this device.
+- **`ai_remote_config` was left holding the mock endpoint** (`http://127.0.0.1:20128/v1`,
+  model `gemini-2.5-flash`) from this verification. It is inert — AI mode is
+  «روی دستگاه», so nothing reads it — and the row count is unchanged, but the owner may
+  want to clear it. Worth noting there is **no way to clear the endpoint in the UI**:
+  `saveEndpoint` rejects a blank model, so a wrong address can be corrected but not
+  removed. Recorded in `docs/TODO.md`.

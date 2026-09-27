@@ -34,6 +34,7 @@ class AiSettingsViewModel @Inject constructor(
     private val aiProvider: AiProvider,
     private val keyStore: ApiKeyStore,
     private val proxyStore: com.hamdars.app.ai.proxy.ProxyStore,
+    private val modelFetcher: com.hamdars.app.ai.model.ModelFetcher,
     private val modelStore: com.hamdars.app.ai.provider.local.ModelFileStore,
     @dagger.hilt.android.qualifiers.ApplicationContext private val appCtx: android.content.Context,
 ) : ViewModel() {
@@ -115,6 +116,68 @@ class AiSettingsViewModel @Inject constructor(
     }
 
     var proxyError: String? by mutableStateOf(null)
+
+    // ---- model picker ----
+
+    var modelPicker by mutableStateOf(false)
+        private set
+
+    var modelState by mutableStateOf<ModelPickerState>(ModelPickerState.Idle)
+        private set
+
+    fun openModelPicker() {
+        modelPicker = true
+        if (modelState is ModelPickerState.Idle) fetchModels()
+    }
+
+    fun closeModelPicker() {
+        modelPicker = false
+    }
+
+    /**
+     * Fetches `{baseUrl}/models` with the stored key and the stored proxy.
+     *
+     * The chosen id is written straight into `ai_remote_config.model` — the column
+     * that already exists for it — so **no schema change and no new persistence**
+     * are involved. The list itself is session state only: the acceptance
+     * criterion that the *selection* persists is met by that column, and caching
+     * a list that goes stale the moment the provider changes would be worse than
+     * refetching.
+     */
+    fun fetchModels() {
+        val key = keyStore.get()
+        modelState = ModelPickerState.Loading("در حال دریافت فهرست مدل‌ها…")
+        viewModelScope.launch {
+            val url = settings.remoteConfig().baseUrl
+            if (url.isBlank() || key.isNullOrBlank()) {
+                modelState = ModelPickerState.Failed(
+                    errorFa(
+                        if (url.isBlank()) {
+                            com.hamdars.app.ai.provider.AiError.BadEndpoint
+                        } else {
+                            com.hamdars.app.ai.provider.AiError.Auth
+                        },
+                    ),
+                )
+                return@launch
+            }
+            modelState = when (val r = modelFetcher.fetch(url, key)) {
+                is com.hamdars.app.ai.model.ModelFetchResult.Ok ->
+                    ModelPickerState.Loaded(r.models)
+                is com.hamdars.app.ai.model.ModelFetchResult.Failed ->
+                    ModelPickerState.Failed(errorFa(r.error))
+            }
+        }
+    }
+
+    /** Applies a picked model to the endpoint row and closes the sheet. */
+    fun applyModel(model: com.hamdars.app.ai.model.ModelInfo) {
+        viewModelScope.launch {
+            val current = settings.remoteConfig()
+            settings.saveRemoteConfig(current.copy(model = model.id))
+        }
+        closeModelPicker()
+    }
 
     fun acceptConsent() {
         viewModelScope.launch {

@@ -1,6 +1,10 @@
 package com.hamdars.app.debug
 
+import android.content.Intent
 import android.os.Bundle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
@@ -9,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ui.screens.ai.ModelPickerSheet
+import com.hamdars.app.ui.screens.ai.ModelPickerState
 import com.hamdars.app.ui.screens.ai.ProxySection
 import com.hamdars.app.ui.screens.ai.ProxyUiState
 import com.hamdars.app.ui.theme.HamdarsTheme
@@ -35,9 +41,50 @@ class AiProxyPreviewActivity : ComponentActivity() {
 
     private val typeState = androidx.compose.runtime.mutableStateOf("socks")
 
+    /**
+     * Read in onCreate, not in a field initializer: an Activity's fields run
+     * during construction, which is before `attach()` has put the launching
+     * intent in place, so `getIntent()` there returns null and the flag was
+     * silently always false.
+     */
+    private var showPicker by mutableStateOf(false)
+    private var pickerState by mutableStateOf<ModelPickerState>(ModelPickerState.Idle)
+
+    private fun readState(i: Intent?): Pair<Boolean, ModelPickerState> {
+        if (i?.getStringExtra("show") != "picker") return false to ModelPickerState.Idle
+        val state = when (i.getStringExtra("state")) {
+        "loading" -> ModelPickerState.Loading("در حال دریافت فهرست مدل‌ها…")
+        "failed" -> ModelPickerState.Failed("پروکسی در دسترس نیست")
+        "empty" -> ModelPickerState.Loaded(emptyList())
+        else -> ModelPickerState.Loaded(
+            listOf(
+                com.hamdars.app.ai.model.ModelInfo(
+                    id = "qwen2.5-coder:32b-instruct-q4_k_m",
+                    ownedBy = "local",
+                ),
+                com.hamdars.app.ai.model.ModelInfo(
+                    id = "gpt-4o",
+                    name = "GPT-4o",
+                    description = "مدل عمومی",
+                    ownedBy = "openai",
+                ),
+                com.hamdars.app.ai.model.ModelInfo(
+                    id = "llama-3.1-8b-instruct",
+                    name = "Llama 3.1 8B",
+                    description = "اجرای محلی",
+                ),
+            ),
+        )
+        }
+        return true to state
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         typeState.value = intent?.getStringExtra("type") ?: "socks"
+        val (picker, state) = readState(intent)
+        showPicker = picker
+        pickerState = state
         setContent {
             HamdarsTheme {
                 Column(
@@ -49,6 +96,15 @@ class AiProxyPreviewActivity : ComponentActivity() {
                         .padding(horizontal = Spacing.S4)
                         .verticalScroll(rememberScrollState()),
                 ) {
+                    if (showPicker) {
+                        ModelPickerSheet(
+                            state = pickerState,
+                            currentModel = "qwen2.5-coder:32b-instruct-q4_k_m",
+                            onSelect = { },
+                            onFetch = { },
+                            onDismiss = { },
+                        )
+                    }
                     ProxySection(
                         state = ProxyUiState(
                             type = when (typeState.value) {

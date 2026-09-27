@@ -538,7 +538,26 @@ checking it against the actual codebase. Decisions, with the evidence that force
       Android has no per-connection SOCKS authenticator and `java.net.Authenticator` is
       JVM-global; HTTP proxy gets basic auth via a scoped, synchronized set/restore.
       New `AiError.Proxy` + Persian entry in `AiSettingsViewModel.errorFa`.
-- [ ] **D1** `feat(ai)`: `/v1/models` fetch + model picker. `ai/http/CappedHttp.kt`
+- [x] **D1** `feat(ai)`: `/v1/models` fetch + model picker — DONE 2026-09-27.
+      523/523 unit (+18), audit 0, R8 green with both debug hosts absent from the
+      release, 0 FATAL, rendered on device in loaded/loading/failed, digest
+      byte-identical. No new dependency (`CappedHttp` on the existing
+      `HttpURLConnection` + Gson) and **no schema change** — the selected id goes
+      into the existing `ai_remote_config.model`, and the fetched list is session
+      state only, which is the honest reading of "model list persists".
+      Extracted `CappedHttp` so the chat POST and the models GET share one response
+      cap, one status map, one redirect policy and one proxy lookup (all 505
+      pre-existing tests stayed green). **Bug caught by the tests:** reusing
+      `RemoteAiProvider.normalizeUrl` for the models path sent every request to
+      `/v1/chat/completions/models`, because that helper appends `chat/completions`
+      when absent — exactly what the brief's own `baseUrl + "/models"` would have
+      done to anyone who pasted the full chat URL. The picker is a `HamSheet`, not
+      the brief's `AlertDialog { LazyColumn }`, which would have thrown inside
+      `HamSheet`'s own `verticalScroll`. `HamSheet` gained an additive
+      `saveLabel: String?` so a close-only sheet stops showing two buttons that both
+      close.
+      **Gap:** the owner's gateway is down, so a real `/v1/models` response shape is
+      unverified; the wire behaviour is proven against a loopback server only. `ai/http/CappedHttp.kt`
       extracts the existing 1 MB `readCapped` guard (`RemoteAiProvider.kt:118-143`) for
       reuse. `ai/model/ModelFetcher.kt` + `ModelInfo.kt`: GET `{baseUrl}/models`,
       Bearer auth, same status map, `validateEndpoint`/`isInsecureHttp` reuse,

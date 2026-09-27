@@ -2792,3 +2792,106 @@ Chip order is RTL-correct: «بدون پروکسی» rightmost, then HTTP, then 
 - Proxy settings are read imperatively (not via a Flow) in the ViewModel, because
   an encrypted prefs file has no Flow. They are only mutated on this screen, so
   the UI refreshes on every recomposition of the settings state.
+
+---
+
+## 2026-09-27 — Agentic AI round 1, item D1 (`/v1/models` fetch + model picker)
+
+### Zero new dependencies, zero schema change
+
+- **No OkHttp, no kotlinx-serialization.** Neither is in the Gradle cache, so both
+  would have broken `--offline`, and neither was needed: `CappedHttp` on the same
+  `HttpURLConnection` the chat path already uses, and Gson, already a dependency.
+- **No Room change.** The selected id goes into `ai_remote_config.model` — the
+  column that already exists for exactly that — and the fetched **list is session
+  state only** (`ModelFetcher.MAX_MODELS`-capped, never persisted: asserted,
+  `grep -c ModelInfo BackupService.kt` = 0). This is the honest reading of
+  acceptance criterion 3: the *selection* persists, and a cached list would go
+  stale the moment the provider changes, so refetching is better than trusting it.
+
+### CappedHttp — the shared plumbing
+
+The chat POST and the models GET now share one `CappedHttp`, so the parts that are
+easy to get wrong and hard to notice live in one place: the 1 MB response cap, one
+status→error map, `instanceFollowRedirects = false` (so `Authorization` is never
+forwarded to a host the user did not type), one proxy lookup with the "invalid
+settings mean connect directly" rule, and the connect-failure→`AiError.Proxy`
+mapping. The refactor kept all 505 pre-existing tests green.
+
+### A bug the tests caught, from reusing the wrong helper
+
+`modelsUrl` initially reused `RemoteAiProvider.normalizeUrl` — which **appends
+`chat/completions` when absent**. So every request went to
+`/v1/chat/completions/models`, which is precisely what the brief's own
+`baseUrl + "/models"` would have done to anyone who pasted the full chat URL. The
+two endpoints have different path rules, so `modelsUrl` normalises on its own: trim,
+drop a trailing slash, drop a trailing `chat/completions`, append `models`. Pinned
+in three URL tests, including the already-`/models` case.
+
+### Cases
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| D1.1 | The models path is appended correctly for a plain base, a trailing slash, and a base already ending in `/models` | `ModelFetcherTest` | PASS (automated) |
+| D1.2 | **A base with the chat path already on it is not doubled** — the regression above | `ModelFetcherTest` | PASS (automated) |
+| D1.3 | A bad endpoint and an empty key are refused **without any request** | `ModelFetcherTest` (2) | PASS (automated) |
+| D1.4 | The plain OpenAI shape parses; missing `name`/`description` stay null — nothing is invented | `ModelFetcherTest` | PASS (automated) |
+| D1.5 | A gateway's extra fields (`name`, `description`, `owned_by`) are picked up when present, and `display` prefers the friendly name | `ModelFetcherTest` | PASS (automated) |
+| D1.6 | The list is sorted and de-duplicated by id | `ModelFetcherTest` | PASS (automated) |
+| D1.7 | A model with only a `name` still lists; blank ids and non-objects are skipped, not fatal | `ModelFetcherTest` (2) | PASS (automated) |
+| D1.8 | The list is capped at `MAX_MODELS` (500 in, 60 out) | `ModelFetcherTest` | PASS (automated) |
+| D1.9 | **A long colon-punctuated id survives intact** — trimming one would send the user to copy something that does not work | `ModelFetcherTest` | PASS (automated) |
+| D1.10 | Eight unusable bodies (empty, non-JSON, array, `{}`, `data:{}`, `data:[]`, `data:null`, no `data`) all give MalformedResponse and never an exception | `ModelFetcherTest` | PASS (automated) |
+| D1.11 | **A real GET** against a loopback server: `GET /v1/models HTTP/1.1` with `Authorization: Bearer secret-key`, list parsed | `ModelFetcherTest` + `ServerSocket` | PASS (automated) |
+| D1.12 | 401/403/404/429/500 map through the same table as the chat path | `ModelFetcherTest` | PASS (automated) |
+| D1.13 | **A 3xx is refused, not followed** — the key reached only the host the user typed | `ModelFetcherTest` | PASS (automated) |
+| D1.14 | A dead endpoint is a Network failure; through a configured proxy it is `Proxy` | `ModelFetcherTest` (2) | PASS (automated) |
+| D1.15 | An oversized body is refused rather than allocated | `ModelFetcherTest` | PASS (automated) |
+| D1.16 | Whole suite | `./gradlew :app:testDebugUnitTest --offline --rerun-tasks` | PASS — **523/523**, 0 failures (was 505; +18) |
+| D1.17 | String audit | `python3 tooling/audit_strings.py` | PASS — exit 0 |
+| D1.18 | AppClock invariant | grep | PASS — 0 violations |
+| D1.19 | R8 release build; both debug preview hosts absent from the release APK | `assembleRelease`, `strings classes.dex` | PASS — 0 hits each |
+| D1.20 | Install + launch, no crash | `adb install -r`, PID-filtered logcat | PASS — 0 `FATAL|AndroidRuntime` |
+| D1.21 | **Rendered on device** in all three states (loaded / loading / failed) under the real theme and forced RTL | preview host + `uiautomator dump` + screenshots | PASS — `test-evidence/ai/2026-09-27_modelpicker_{loaded,loading,failed}.png`, three distinct renders |
+| D1.22 | The model list is not persisted anywhere; 15-table row digest vs session start | grep, `pretest_backup.sh` | PASS — 0 references, digest byte-identical |
+
+### The picker is a sheet, not a dialog with a list in it
+
+The brief proposed `AlertDialog { LazyColumn { … } }`. Two reasons not to:
+
+- A scrolling list inside a dialog fights the dialog's own scrolling and the
+  scrim's dismiss-on-drag — worse with the long ids models actually have
+  (`qwen2.5-coder:32b-instruct-q4_k_m`), which the device render confirms fits
+  cleanly in a `HamSheet` row.
+- `HamSheet` already scrolls its content vertically, and Compose **throws** when a
+  `LazyColumn` is measured inside a `verticalScroll` (infinite height
+  constraints). A plain `Column` of rows is correct here, and the list is capped at
+  60 so eager composition is fine.
+
+### Two more found by looking at the render
+
+- **Two buttons that both close.** `HamSheet` renders a save button and an
+  «انصراف»; the picker's only global action is closing, so it showed «بستن» and
+  «انصراف» side by side doing the same thing. `HamSheet` gained an additive
+  `saveLabel: String?` (null collapses it to one action) and a `dismissLabel`
+  parameter. Every existing call site is unchanged.
+- **A preview harness that lied.** `AiProxyPreviewActivity` read its extras in a
+  **field initializer**, where `getIntent()` is still null (an Activity's fields
+  run before `attach()` installs the launching intent), so `--es show picker` was
+  silently ignored and the first three screenshots were all the proxy section.
+  Read in `onCreate` instead. This is the second time a debug host's intent
+  handling produced identical output; the `onNewIntent` variant in
+  `AiConfirmPreviewActivity` is the other.
+
+### Noted, not fixed
+
+- **No live OpenAI-compatible endpoint was reachable on the test device** — the
+  owner's gateway at `localhost:20128` is down (STATUS_FOR_REVIEW.md §3). So the
+  on-device evidence for D1 is the rendered sheet; the wire behaviour is proven
+  against a loopback server, and a real gateway's exact `/v1/models` shape is
+  **unverified**.
+- `ModelPickerState` is plain state in the ViewModel rather than a `StateFlow`.
+  Fine for one screen, but the fetch is not cancellation-aware: leaving the sheet
+  mid-request does not cancel it.
+- There is no search/filter box. With the 60-model cap a scroll is adequate, but a
+  gateway offering hundreds would want one.

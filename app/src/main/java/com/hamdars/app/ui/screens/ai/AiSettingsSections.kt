@@ -197,6 +197,11 @@ internal fun RemoteSection(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewModel) 
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(Spacing.S2))
+    OutlinedButton(
+        onClick = { vm.openModelPicker() },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text("انتخاب از فهرست مدل‌های سرویس") }
+    Spacer(Modifier.height(Spacing.S2))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("ارسال نام درس‌ها", modifier = Modifier.weight(1f))
         Switch(checked = sendNames, onCheckedChange = { sendNames = it })

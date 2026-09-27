@@ -7,6 +7,7 @@ import com.hamdars.app.ai.agent.HabitChecker
 import com.hamdars.app.ai.agent.TaskServiceWriter
 import com.hamdars.app.ai.agent.TaskWriter
 import com.hamdars.app.ai.data.AiDao
+import com.hamdars.app.ai.http.CappedHttp
 import com.hamdars.app.ai.provider.AiMode
 import com.hamdars.app.ai.provider.AiProvider
 import com.hamdars.app.ai.provider.RemoteAiProvider
@@ -68,6 +69,9 @@ object AiModule {
     // so its tests do not need a real DAO graph plus a real ReminderScheduler.
     // `TaskService` and `ChellehService` satisfy these structurally — nothing in
     // `service/` changes or even knows this module exists.
+    @Provides @Singleton
+    fun provideCappedHttp(proxyStore: ProxyStore) = CappedHttp(proxyStore)
+
     @Provides
     fun provideTaskWriter(service: TaskService): TaskWriter = TaskServiceWriter(service)
 

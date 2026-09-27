@@ -86,6 +86,15 @@ fun AiSettingsScreen(
 
         if (ui.mode == AiMode.REMOTE) {
             RemoteSection(ui = ui, vm = vm)
+            if (vm.modelPicker) {
+                ModelPickerSheet(
+                    state = vm.modelState,
+                    currentModel = ui.model,
+                    onSelect = vm::applyModel,
+                    onFetch = vm::fetchModels,
+                    onDismiss = vm::closeModelPicker,
+                )
+            }
             ProxySection(
                 state = ProxyUiState(
                     type = ui.proxyType,

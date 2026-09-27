@@ -34,8 +34,10 @@ fun HamSheet(
     onDismiss: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
-    saveLabel: String = "ذخیره",
+    saveLabel: String? = "ذخیره",
     saveEnabled: Boolean = true,
+    /** Shown on the secondary button; pair with [saveLabel] = null for one action. */
+    dismissLabel: String = "انصراف",
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -61,14 +63,19 @@ fun HamSheet(
             content()
             Spacer(Modifier.height(Spacing.S2))
         }
-        Button(
-            onClick = onSave,
-            enabled = saveEnabled,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.S4),
-        ) {
-            Text(saveLabel)
+        // A sheet whose only action is "close" must not render two buttons that
+        // both close: [saveLabel] = null collapses it to a single action. The
+        // parameter is additive, so every existing call site is unchanged.
+        if (saveLabel != null) {
+            Button(
+                onClick = onSave,
+                enabled = saveEnabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.S4),
+            ) {
+                Text(saveLabel)
+            }
         }
         OutlinedButton(
             onClick = onDismiss,
@@ -76,7 +83,7 @@ fun HamSheet(
                 .fillMaxWidth()
                 .padding(horizontal = Spacing.S4, vertical = Spacing.S2),
         ) {
-            Text("انصراف")
+            Text(dismissLabel)
         }
     }
 }

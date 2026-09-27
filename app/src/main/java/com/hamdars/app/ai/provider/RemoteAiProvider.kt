@@ -3,6 +3,7 @@ package com.hamdars.app.ai.provider
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
+import com.hamdars.app.ai.http.CappedHttp
 import com.hamdars.app.ai.proxy.ProxyConfig
 import com.hamdars.app.ai.proxy.ProxyStore
 import com.hamdars.app.ai.settings.ApiKeyStore
@@ -30,6 +31,12 @@ class RemoteAiProvider @Inject constructor(
     private val keyStore: ApiKeyStore,
     private val proxyStore: ProxyStore,
 ) : AiProvider {
+
+    /**
+     * The shared HTTP plumbing, so the chat POST and the models GET share one
+     * response cap, one status map, one redirect policy and one proxy lookup.
+     */
+    private val http = CappedHttp(proxyStore)
 
     override val mode: AiMode = AiMode.REMOTE
 
@@ -59,7 +66,7 @@ class RemoteAiProvider @Inject constructor(
         val connRef = AtomicReference<java.net.HttpURLConnection?>()
         return try {
             withContext(Dispatchers.IO) {
-                val conn = openConnection(cfg, key, body.size)
+                val conn = openConnection(cfg, key, body)
                 connRef.set(conn)
                 // Cancelling the caller's scope disconnects the socket, which
                 // unblocks a stuck connect/write/read without waiting for timeouts.
@@ -68,7 +75,7 @@ class RemoteAiProvider @Inject constructor(
                     conn.outputStream.use { it.write(body) }
                     when (val code = conn.responseCode) {
                         200 -> {
-                            val text = readCapped(conn)
+                            val text = http.readCapped(conn)
                                 ?: return@withContext AiOutcome.Failure(AiError.MalformedResponse)
                             parseSuccess(text, started)
                         }
@@ -112,33 +119,17 @@ class RemoteAiProvider @Inject constructor(
     private fun openConnection(
         cfg: RemoteEndpoint,
         key: String,
-        bodyBytes: Int,
-    ): java.net.HttpURLConnection {
-        val url = java.net.URL(normalizeUrl(cfg.baseUrl))
-        val settings = proxyStore.get()
-        val proxy = ProxyConfig.toProxy(settings)
-        val conn = if (proxy == null) {
-            url.openConnection() as java.net.HttpURLConnection
-        } else {
-            // Proxy type support comes from the JDK, not from a dependency:
-            // java.net.Proxy covers HTTP and SOCKS5 on both branches of
-            // openConnection. Redirects stay disabled below either way, so the
-            // Authorization header can never be forwarded to a third host.
-            url.openConnection(proxy) as java.net.HttpURLConnection
-        }
-        conn.requestMethod = "POST"
-        conn.connectTimeout = 15_000
-        conn.readTimeout = min(cfg.timeoutSeconds.coerceAtLeast(1), 300) * 1000
-        conn.instanceFollowRedirects = false
-        conn.doOutput = true
-        conn.setFixedLengthStreamingMode(bodyBytes)
-        conn.setRequestProperty("Authorization", "Bearer $key")
-        conn.setRequestProperty("Content-Type", "application/json")
-        return conn
-    }
+        body: ByteArray,
+    ): java.net.HttpURLConnection = http.open(
+        url = normalizeUrl(cfg.baseUrl),
+        key = key,
+        body = body,
+        readTimeoutMs = min(cfg.timeoutSeconds.coerceAtLeast(1), 300) * 1000,
+    )
 
     /**
-     * The configured proxy, or null to connect directly.
+     * The configured proxy, or null to connect directly. Used only for the
+     * error mapping — the connection itself is built by [CappedHttp].
      *
      * Invalid settings resolve to null rather than throwing: a typo in the proxy
      * box must not stop the AI from working when no proxy is actually needed,
@@ -153,34 +144,6 @@ class RemoteAiProvider @Inject constructor(
      * restore, and swapping global state around a blocking socket call would race
      * with any concurrent request anyway.
      */
-
-    /** Reads at most MAX_BODY_BYTES; null when the body is missing or over the cap. */
-    private fun readCapped(conn: java.net.HttpURLConnection): String? {
-        val stream = try {
-            conn.inputStream
-        } catch (e: Exception) {
-            return null
-        } ?: return null
-        return try {
-            stream.use {
-                val out = ByteArrayOutputStream()
-                val buf = ByteArray(8192)
-                var total = 0
-                while (true) {
-                    val n = it.read(buf)
-                    if (n < 0) break
-                    total += n
-                    if (total > MAX_BODY_BYTES) return null
-                    out.write(buf, 0, n)
-                }
-                out.toByteArray().toString(Charsets.UTF_8)
-            }
-        } catch (e: SocketTimeoutException) {
-            throw e
-        } catch (e: Exception) {
-            null
-        }
-    }
 
     companion object {
         const val MAX_BODY_BYTES = 1024 * 1024

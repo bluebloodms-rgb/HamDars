@@ -401,3 +401,119 @@ auto-stop + counters + lockout.
   60 fps. Not started this session: it needs a `connectedAndroidTest` run, which
   uninstalls the app, so it deserves its own backup window and a seed path
   rather than being tacked onto a bug-fix session. This is the phase boundary.
+
+## 2026-09-27 — Agentic AI, round 1 (scope locked by the owner)
+
+The owner's brief was a 5-phase spec (A tool-calling / B chat+voice / C tools+memory /
+D models+proxy+9Router / E integration). It was **re-scoped before any code** after
+checking it against the actual codebase. Decisions, with the evidence that forced them:
+
+- **Zero new dependencies.** `okhttp` and `kotlinx.serialization` are NOT in
+  `~/.gradle/caches` (`com.squareup.okhttp3` and `okio` directories do not exist), so
+  adding either breaks the `--offline` build AGENTS.md mandates; `dl.google.com` is
+  unreachable from this box. They are also unnecessary: `RemoteAiProvider.kt:105`
+  already speaks OpenAI-compatible POST on `HttpURLConnection`, and `java.net.Proxy`
+  is in the JDK. `androidx.security:security-crypto:1.1.0-alpha06` is ALREADY a
+  dependency (`app/build.gradle.kts:112`). The zero-dep choice is a documented project
+  decision (`RemoteAiProvider.kt:18-24`, REBUILD §5.4), not an accident.
+- **No Room migration, no `BACKUP_VERSION` bump.** C2's `ai_memory` table would take
+  Room v6→v7 and the backup format v6→v7, while `STATUS_FOR_REVIEW.md` §4 says the
+  owner's gold backup v6 is importable today and may be the only copy of their data.
+  C2 deferred. D1/D2 were designed to need **no** schema change at all.
+- **Chat is REMOTE-only; local stays single-shot.** The brief's "chat < 3s local"
+  is unreachable: the proven on-device model measures **43.3 s** per turn at 2.07 GB
+  resident (`docs/TODO.md` item 2) and the 0.5B candidate produced **0/20** valid JSON.
+  So no local multi-turn work, and no risk to the 18/20 that the local path rests on.
+- **Voice dropped.** Zero foundation (no `RECORD_AUDIO`, no `SpeechRecognizer`, no
+  `RecognitionService` query anywhere), and Android's `SpeechRecognizer` streams audio
+  to Google servers by default — a remote data path the existing consent dialog does
+  not cover.
+- **Chat UI blocked on a mockup.** AGENTS.md requires every screen captured next to its
+  reference mockup with the RTL walk before polish; the design package has 17 mockups
+  and none for AI/chat/settings. The owner will produce one.
+
+### Work items, in commit order
+
+- [ ] **0.1** Commit this instruction list BEFORE any code (AGENTS.md: the repo is the
+      memory, chat is not).
+- [ ] **0.2** `fix(ai)`: enforce the `sendCourseNames` privacy toggle.
+      `AiSafetyPolicy.allowlistedCourseNames` (`ai/safety/AiSafetyPolicy.kt:30`) has
+      **zero callers**, so course names reach the model unconditionally
+      (`AiAssistant.kt:54`) while the consent dialog promises "course names if
+      allowed" (REBUILD §5.3). Inject `AiSettingsRepository` into `AiAssistant`, route
+      `refineWithAi` + `adviseStudy` through the policy, pin it with a new
+      `AiSafetyPolicyTest` (toggle off ⇒ no course names in the prompt).
+- [ ] **0.3** `docs`: `STATUS_FOR_REVIEW.md` §4's "two lineages" item is **stale** —
+      resolved by `2f67dd3`; `integration` is an ancestor of `master` and
+      `origin/master == master` (0/0). Close it, then regenerate with
+      `bash tooling/gen_status.sh` (never hand-edit §1/§2).
+- [ ] **A2** `feat(ai)`: `EnhancedPersianParser` — pure Kotlin, JVM-testable, works with
+      AI off. Wraps `QuickAddParser`, does not replace it. Multi-intent split on a
+      space/ZWNJ-bounded standalone «و» / «،» that must NOT break «امروز»/«روز»/«هفته»;
+      relative dates «آخر هفته»/«این هفته»/«هفته بعد»/«N جلسه»/«چله بعدی»; priority
+      «کار ثانیه»→MEDIUM and «بعداً»→LOW; fuzzy course match against an injected
+      `List<String>`. `toLatinDigits()` first; never throws, never empty, falls back to
+      the whole sentence (the `QuickAddParser` contract).
+- [ ] **A1** `feat(ai)`: tool registry + executors in `ai/agent/`. `AiTool` enum,
+      `ToolSpec` (Persian title/description + a `JsonObject` schema that is both the
+      future model tool contract and a test-pinned parse contract), `AiQueryExecutor`
+      (read-only; DAO reads are fine, `webremote/WebApi.kt` is the precedent),
+      `AiActionExecutor` (service writes only), `AiNavigationEffect` (sealed, no
+      injection). **No second confirmation system** — reuse the shipped
+      `ai_suggestions` PENDING→ACCEPTED/REJECTED/DISMISSED lifecycle and "nothing is
+      saved until the user confirms the form" (REBUILD §5.1). `START_VOCAB_SESSION` and
+      `SET_POMODORO` are **navigation effects, not tools**: `VocabService.startSession`
+      does not exist, and `PomodoroController` needs `Context` + `CoroutineScope` + a
+      `schedule` lambda (`service/PomodoroController.kt:24,88`) so it cannot be headless.
+      Persian results use «کار», never «تسک» (REBUILD §4.6).
+- [ ] **A3** `feat(ai)`: confirmation surface on `ConfirmDialog` + the `ui/kit/ham` kit —
+      NOT the brief's raw `AlertDialog`/`ListItem`/`IconButton`, which bypass the design
+      system phases 1-3 just shipped. Dialog state in a plain state holder so it is
+      JVM-testable and the composable stays thin (the brief's `ChatScreenTest` is
+      *instrumented*, so it cannot run in the `testDebugUnitTest` gate and would need a
+      backup window). RTL walk vs `17-component-gallery.html` until the owner's mockup
+      exists; the commit must NAME the RTL-prone elements checked.
+- [ ] **D2** `feat(ai)`: HTTP/SOCKS5 proxy, zero dep + zero migration.
+      `ai/proxy/ProxyConfig.kt` is pure (`(type,host,port,user,pass) → java.net.Proxy?`,
+      JVM-testable, no Android); `ai/settings/ProxyStore.kt` is a new
+      `EncryptedSharedPreferences` file `hamdars_ai_proxy` (same AES256_SIV/AES256_GCM
+      scheme as `FileApiKeyStore`), never logged and never in the backup JSON. Wire into
+      `RemoteAiProvider.openConnection` and KEEP `instanceFollowRedirects = false` so
+      `Authorization` cannot leak. **Stated limitation: SOCKS5 is credentials-less** —
+      Android has no per-connection SOCKS authenticator and `java.net.Authenticator` is
+      JVM-global; HTTP proxy gets basic auth via a scoped, synchronized set/restore.
+      New `AiError.Proxy` + Persian entry in `AiSettingsViewModel.errorFa`.
+- [ ] **D1** `feat(ai)`: `/v1/models` fetch + model picker. `ai/http/CappedHttp.kt`
+      extracts the existing 1 MB `readCapped` guard (`RemoteAiProvider.kt:118-143`) for
+      reuse. `ai/model/ModelFetcher.kt` + `ModelInfo.kt`: GET `{baseUrl}/models`,
+      Bearer auth, same status map, `validateEndpoint`/`isInsecureHttp` reuse,
+      proxy-aware. **No schema change** — the selected id already persists in
+      `ai_remote_config.model`; the fetched list is session-memory only. **Stated
+      deviation: acceptance criterion 3's "model list persists in settings" is read as
+      satisfied by the selection persisting**, not by adding a cache table. UI is a
+      picker *sheet* (`HamSheet` + `HamListRow`), not a `LazyColumn` inside an
+      `AlertDialog`. Tests reuse the hand-rolled loopback `ServerSocket` pattern from
+      `RemoteRedirectTest.kt:16-27` (MockWebServer unavailable; `com.sun.net.httpserver`
+      is not on the unit-test classpath).
+- [ ] **R1** `docs`: close the round, regenerate status.
+
+### Deferred on purpose (not forgotten)
+
+- [ ] **B1/B2** chat UI + voice — voice dropped by decision; chat UI blocked on the
+      owner's mockup, and REMOTE-only when it lands.
+- [ ] **C1 remainder** — only the tools A1 actually lands; see A1.
+- [ ] **C2** `ai_memory` — deferred to keep the backup format at v6 for the pending
+      gold restore.
+- [ ] **D3** 9Router routing — `AiRemoteConfig.retryMax` is ALREADY a dead column; real
+      fallback chains need multiple endpoints+keys, which the single-row
+      `ai_remote_config` cannot hold, so this is a schema change, not a code change.
+- [ ] local multi-turn bench — only if the REMOTE-only chat decision is revisited.
+
+### Verification gate (per work item, AGENTS.md done-criteria)
+
+`./gradlew :app:testDebugUnitTest :app:assembleDebug --offline` →
+`python3 tooling/audit_strings.py` exit 0 → AppClock grep →
+`./gradlew :app:assembleRelease --offline` (R8) → `adb install -r` →
+`adb logcat` for `FATAL|AndroidRuntime` = 0 → `uiautomator dump` before every tap →
+`docs/TODO.md` + `TEST_REPORT.md` rows → one commit → push.
+No `connectedAndroidTest`, no `pm clear`, no `uninstall` this round.

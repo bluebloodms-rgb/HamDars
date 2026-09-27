@@ -3420,3 +3420,118 @@ Two deliberate refinements, both asserted:
   want to clear it. Worth noting there is **no way to clear the endpoint in the UI**:
   `saveEndpoint` rejects a blank model, so a wrong address can be corrected but not
   removed. Recorded in `docs/TODO.md`.
+
+---
+
+## 2026-09-27 — Phase 2: multi-clause QuickAdd as stacked drafts
+
+### The finding this fixes
+
+`EnhancedPersianParser` returned **4** `CREATE_TASK` intents for
+`گزارش کار ننوشتم و گزارش کار نرفتم و گزارش کار نخوندم و رفع جلوی مشکل شبکه`, with the
+right titles — but `AiAssistant.ruleBasedParse` returned a **single** draft and
+`DraftPreview` rendered it. Confirming therefore created 1 task out of 4, with no
+indication the other three existed. Found on device in the Order-2 pass; the owner
+chose stacked drafts over routing to chat.
+
+### All-or-the-checked needed three separate guarantees
+
+The owner's rule — "if any single create fails, the whole batch rolls back, never
+partial success silently" — turns out to mean three different things, each with its
+own failure mode:
+
+1. **Validation before any write.** A bad draft at position 3 of 4 must not leave 1-2
+   already in the list. Proven: a blank title in position 2 → 0 rows, 0 transactions
+   opened, 0 alarms.
+2. **Rows in one transaction.** `@Transaction` on `@Insert suspend fun
+   insertAllAtomic(List<Task>): List<Long>` — a loop of `insert` is not atomic, and
+   would commit a prefix.
+3. **Reminders compensated.** `AlarmManager` calls are not rows and cannot join the
+   transaction. If scheduling task 3 throws, the alarms already set for 1-2 are
+   cancelled **and the rows are deleted** — a task whose reminder was cancelled while
+   the row survives is a silently broken deadline, which is the same failure the
+   owner was ruling out.
+
+To make (3) testable at all, `ReminderScheduler` — a concrete class that reaches for a
+real `AlarmManager` through a `Context` — now implements a new two-method
+`TaskReminderSink` seam, bound with `@Binds`. Same shape as the `AuthValidator` seam
+the WebRemote token check already uses.
+
+`createTask` and `createTasks` now share `validateDraft`/`toTask`, so the two paths
+cannot drift on validation or field mapping (asserted).
+
+### A test that was asserting compensation for something the database had already undone
+
+The first version of the mid-batch-failure test demanded a `deleteByIds` call, and it
+failed with "List is empty". The cause was the test double, not the service:
+`insertAllAtomic` in the fake did not roll back, whereas a real Room transaction does
+and therefore never hands ids back to the caller. Modelling the transaction faithfully
+is what makes the two guarantees separable — rows come from the transaction, reminders
+from the compensation. The double now snapshots and restores, and the test asserts
+`deleteCalls.isEmpty()`, which is the truthful claim.
+
+A second test error, worth recording: the idempotency test used a one-shot
+`failOnInsert = 2`, so the *second* call succeeded and proved nothing about retrying a
+failure. The failure is now sticky and both attempts are asserted to end empty.
+
+### The card's rules are pure and unit-tested
+
+`StackedDrafts` holds the cap, the ticks and the selection, outside the composable, so
+the owner's four rules are testable without a device: a row per clause with all ticked;
+unticking greys rather than removes; one confirm applying only the ticked rows; a cap
+of 4 with «بیشتر از ۴ مورد؛ بقیه را جداگانه بگو». Drafts past the cap are neither
+shown nor ticked, so a confirm cannot smuggle them in. `selected` returns render order
+regardless of tap order, because the user reads top to bottom and their tap order is
+not the order they meant.
+
+## RTL elements checked
+
+1. **The checkbox is `leading`** = the physical right, where a tick box belongs in an
+   RTL list. A trailing checkbox would read as a delete button.
+2. **The course dot sits between the checkbox and the title**, so the eye goes
+   tick → colour → text and the title still starts at the row's right edge.
+3. **The due chip is `trailing`** = the physical left, matching every other row in the
+   app where a date chip lives at the row's end.
+4. **Unchecking greys the content, it does not disable the row.** This one is a real
+   trap: greying with `enabled = false` would also kill the row's own click target, so
+   an unticked row could never be brought back. The alpha is applied to the row's
+   content and the clickable stays live — confirmed on device, the unticked row remains
+   tappable.
+5. **«ثبت ۴ مورد» sits at the right, «بی‌خیال» to its left**, preserving the
+   rightmost-primary order the app uses everywhere.
+6. No `Alignment.CenterEnd`, no absolute `left`/`right`.
+
+### Cases
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| P2.1 | A row per clause, all four ticked by default | `StackedDraftsTest` + on device | PASS — «۴ مورد», four rows |
+| P2.2 | **Uncheck one → three selected** (the owner's scenario) | `StackedDraftsTest` + on device | PASS — confirm label went «ثبت ۴ مورد» → «ثبت ۳ مورد» |
+| P2.3 | The unticked row is greyed, still present, still re-tickable | on device | PASS — content dimmed, checkbox live |
+| P2.4 | Toggling is reversible | `StackedDraftsTest` | PASS (automated) |
+| P2.5 | Unticking every row clears the confirm and is reported distinctly | `StackedDraftsTest` | PASS (automated) |
+| P2.6 | **Single clause behaves exactly as before** (the owner's regression requirement) | `StackedDraftsTest` | PASS — one row, ticked, no overflow note, label «یک مورد» |
+| P2.7 | Cap is 4; overflow note is the owner's exact wording; over-cap drafts are not applied | `StackedDraftsTest` | PASS (automated) |
+| P2.8 | Toggling past the cap or out of range is ignored, not a crash | `StackedDraftsTest` | PASS (automated) |
+| P2.9 | `selected` is in render order regardless of tap order | `StackedDraftsTest` | PASS (automated) |
+| P2.10 | Three good drafts → 3 tasks in **one** transaction, not three singles | `TaskBatchTest` | PASS (automated) |
+| P2.11 | EXAM still gets no alarm, same as the single create | `TaskBatchTest` | PASS (automated) |
+| P2.12 | Bad draft → nothing written, no transaction opened, no alarm | `TaskBatchTest` | PASS (automated) |
+| P2.13 | Mid-batch DB failure → rows rolled back, **no** compensating delete needed | `TaskBatchTest` | PASS (automated) |
+| P2.14 | Reminder failure → **rows deleted too**, and the already-set alarm cancelled | `TaskBatchTest` | PASS (automated) |
+| P2.15 | **Rollback is idempotent** — the same failing batch twice leaves nothing both times | `TaskBatchTest` | PASS (automated) |
+| P2.16 | `createTask`/`createTasks` cannot drift on validation or mapping | `TaskBatchTest` | PASS (automated) |
+| P2.17 | An empty batch is refused, not a silent no-op | `TaskBatchTest` | PASS (automated) |
+| P2.18 | Whole suite | `testDebugUnitTest` | PASS — **595/595** (+18) |
+| P2.19 | Audit / debug + release builds | `audit_strings.py`, `assembleRelease` | PASS — exit 0, R8 green |
+| P2.20 | The 4-clause sentence typed on device via ADBKeyboard → 4 rows, uncheck → 3 | on device | PASS (manual-on-device) — `2026-09-27_stacked_drafts{,_unchecked}.png` |
+| P2.21 | Declined with «بی‌خیال» rather than confirming | digest | PASS — 15 tables byte-identical, nothing created |
+| P2.22 | **RTL walk (6 elements)**, one real trap avoided and one confirmed on device | side-by-side | PASS |
+
+### Not verified here
+
+The confirm was **not** pressed on device, so the on-device end-to-end of the batch
+write is unverified; the transaction, the compensation and the idempotent rollback are
+proven by `TaskBatchTest` against fakes, and the card's selection logic by
+`StackedDraftsTest`. Confirming would have written four tasks into the owner's real
+data for the sake of a screenshot.

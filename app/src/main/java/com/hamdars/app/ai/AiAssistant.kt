@@ -40,6 +40,33 @@ class AiAssistant @Inject constructor(
         com.hamdars.app.ai.parse.QuickAddParser.parse(sentence, clock.today())
 
     /**
+     * Every task the sentence describes, in order.
+     *
+     * [ruleBasedParse] returns ONE draft, which silently dropped the rest: a
+     * four-clause sentence produced four intents from the parser and the quick-add
+     * bar showed only the first, so confirming created one task out of four and the
+     * user had no way to see the other three were gone. This is the list the
+     * stacked-drafts card renders.
+     *
+     * Built on the same `EnhancedPersianParser`, so the two paths cannot disagree
+     * about what a sentence means: for a single clause this returns exactly what
+     * [ruleBasedParse] returns, which is the regression the owner asked for.
+     */
+    fun ruleBasedParseAll(
+        sentence: String,
+        courseNames: List<String> = emptyList(),
+    ): List<TaskDraftResult.Parsed> {
+        val all = com.hamdars.app.ai.parse.EnhancedPersianParser
+            .parseComplexCommand(sentence, clock.today(), courseNames)
+            .actions
+            .mapNotNull { it.draft }
+        if (all.isNotEmpty()) return all
+        // The complex parser found nothing usable; fall back to the quick-add
+        // parser so behaviour for a plain sentence is unchanged.
+        return listOfNotNull(ruleBasedParse(sentence))
+    }
+
+    /**
      * Step 2: optional AI refine. Cancellable (caller scope), timeout-bound,
      * logged to ai_history, and the payload is policy-audited before send.
      */

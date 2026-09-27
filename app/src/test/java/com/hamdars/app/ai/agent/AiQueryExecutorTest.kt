@@ -63,6 +63,16 @@ class AiQueryExecutorTest {
         override fun observeOverdueCount(nowIso: String): Flow<Int> = MutableStateFlow(0)
         override suspend fun all(): List<Task> = rows
         override suspend fun insert(task: Task): Long { writes++; return 1 }
+
+        override suspend fun insertAllAtomic(tasks: List<Task>): List<Long> {
+            val out = mutableListOf<Long>()
+            for (t in tasks) out += insert(t)
+            return out
+        }
+
+        override suspend fun deleteByIds(ids: List<Long>) {
+            for (id in ids) delete(id)
+        }
         override suspend fun update(task: Task) { writes++ }
         override suspend fun delete(id: Long) { writes++ }
         override suspend fun setStatus(id: Long, status: String, completedAt: String?) { writes++ }

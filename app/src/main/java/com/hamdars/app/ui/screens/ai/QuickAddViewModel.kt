@@ -58,26 +58,57 @@ class QuickAddViewModel @Inject constructor(
     private val courseDao: CourseDao,
     private val clock: AppClock,
     private val history: com.hamdars.app.ai.history.AiHistoryRepository,
+    private val taskService: com.hamdars.app.service.TaskService,
+    private val courseDaoForLookup: CourseDao = courseDao,
 ) : ViewModel() {
 
     data class Ui(
         val aiOn: Boolean = false,
         val busy: Boolean = false,
+        /** The first draft, kept for the single-clause case and the refine path. */
         val parsed: TaskDraftResult.Parsed? = null,
+        /** Every draft the sentence described, with the user's ticks (Phase 2). */
+        val stack: StackedDrafts = StackedDrafts(),
         val aiError: String? = null,
+        /** Persian message for a failed batch; null when the last one succeeded. */
+        val batchError: String? = null,
+        val creating: Boolean = false,
+        /** Row ids created by the last successful confirm. */
+        val createdIds: List<Long> = emptyList(),
     )
 
     private val _parsed = kotlinx.coroutines.flow.MutableStateFlow<TaskDraftResult.Parsed?>(null)
+    private val _stack = kotlinx.coroutines.flow.MutableStateFlow(StackedDrafts())
+    private val _batchError = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    private val _creating = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val _createdIds = kotlinx.coroutines.flow.MutableStateFlow<List<Long>>(emptyList())
     private val _busy = kotlinx.coroutines.flow.MutableStateFlow(false)
     private val _aiError =
         kotlinx.coroutines.flow.MutableStateFlow<com.hamdars.app.ai.provider.AiError?>(null)
 
     val ui = combine(
-        settings.observeMode(), _parsed, _busy, _aiError,
-    ) { mode, parsed, busy, err ->
-        Ui(aiOn = mode != AiMode.NONE, busy = busy, parsed = parsed, aiError = err?.let {
-            com.hamdars.app.ui.screens.ai.errorFa(it)
-        })
+        settings.observeMode(), _parsed, _busy, _aiError, _stack, _batchError, _creating,
+        _createdIds,
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val a = values[0] as AiMode
+        val parsed = values[1] as TaskDraftResult.Parsed?
+        val busy = values[2] as Boolean
+        val err = values[3] as com.hamdars.app.ai.provider.AiError?
+        val stack = values[4] as StackedDrafts
+        val batchError = values[5] as String?
+        val creating = values[6] as Boolean
+        val created = values[7] as List<Long>
+        Ui(
+            aiOn = a != AiMode.NONE,
+            busy = busy,
+            parsed = parsed,
+            stack = stack,
+            aiError = err?.let { com.hamdars.app.ui.screens.ai.errorFa(it) },
+            batchError = batchError,
+            creating = creating,
+            createdIds = created,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Ui())
 
     private var job: Job? = null
@@ -86,12 +117,35 @@ class QuickAddViewModel @Inject constructor(
     /** The PENDING suggestion backing the visible preview (null once decided). */
     val suggestionId: kotlinx.coroutines.flow.StateFlow<Long?> = _suggestionId
 
-    /** Instant rule-based parse on every keystroke-safe submit. */
+    /**
+     * Instant rule-based parse, filling the whole stack.
+     *
+     * The stack is rebuilt from scratch every time, which is also what re-checks
+     * every row: a fresh parse means a fresh sentence, and carrying ticks across
+     * two different sentences would silently apply an old selection to new text.
+     */
     fun parseNow(sentence: String) {
         _aiError.value = null
-        val parsed = assistant.ruleBasedParse(sentence)
-        _parsed.value = parsed
-        trackSuggestion(parsed, "RULE")
+        _batchError.value = null
+        _createdIds.value = emptyList()
+        val first = assistant.ruleBasedParse(sentence)
+        _parsed.value = first
+        // The course list only refines which draft gets a course dot, so a failed
+        // read must not block the card; the sentence still parses.
+        viewModelScope.launch {
+            val courses = runCatching { courseDao.allOrdered().map { it.name } }
+                .getOrDefault(emptyList())
+            val all = assistant.ruleBasedParseAll(sentence, courses)
+            if (_parsed.value == first) {
+                _stack.value = StackedDrafts.of(all)
+            }
+        }
+        trackSuggestion(first, "RULE")
+    }
+
+    /** Ticking or unticking one stacked row. */
+    fun toggleDraft(index: Int) {
+        _stack.value = _stack.value.toggle(index)
     }
 
     /** Optional AI refine pass (cancellable, timeout-bound in the router). */
@@ -105,6 +159,9 @@ class QuickAddViewModel @Inject constructor(
                 val bundle: TaskDraftResultBundle = assistant.refineWithAi(sentence, courses)
                 val refined = bundle.aiRefined ?: bundle.ruleBased
                 _parsed.value = refined
+                // The AI refine returns a single refined draft, so the stack keeps
+                // one row rather than pretending the other clauses were refined.
+                _stack.value = StackedDrafts.of(listOfNotNull(refined))
                 _aiError.value = bundle.aiError
                 if (bundle.aiRefined != null) trackSuggestion(refined, "AI")
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -127,7 +184,78 @@ class QuickAddViewModel @Inject constructor(
         _busy.value = false
         _parsed.value = null
         _aiError.value = null
+        _stack.value = StackedDrafts()
+        _batchError.value = null
+        _creating.value = false
+        _createdIds.value = emptyList()
         _suggestionId.value = null
+    }
+
+    /**
+     * Applies every **ticked** draft in ONE transaction.
+     *
+     * All-or-the-checked is [TaskService.createTasks]'s job, not this function's:
+     * it either returns the ids of every selected draft or it has written nothing
+     * and thrown. This method's own job is to turn that into something the user can
+     * read — a Persian message and, on success, a log entry per created task so the
+     * `ai_suggestions` trail stays truthful about what happened to the batch.
+     *
+     * Nothing is applied when no row is ticked, and that is reported as its own
+     * case rather than as a silent no-op.
+     */
+    fun confirmStacked() {
+        if (_creating.value) return
+        val stack = _stack.value
+        val selected = stack.selected
+        if (selected.isEmpty()) {
+            _batchError.value = when (stack.checked.isEmpty() && stack.isAllChecked) {
+                true -> "هیچ موردی انتخاب نشده"
+                else -> "همهٔ موارد از انتخاب خارج شدند؛ دست‌کم یکی را انتخاب کن"
+            }
+            return
+        }
+        _creating.value = true
+        _batchError.value = null
+        val pending = _suggestionId.value
+        viewModelScope.launch {
+            try {
+                val courseIds = runCatching { courseDaoForLookup.allOrdered().associateBy { it.name } }
+                    .getOrDefault(emptyMap())
+                val drafts = selected.map { p ->
+                    com.hamdars.app.service.TaskDraft(
+                        title = p.title,
+                        type = p.type ?: com.hamdars.app.core.model.TaskType.OTHER,
+                        courseId = p.courseName?.let { courseIds[it]?.id },
+                        dueAt = p.dueAt ?: clock.now(),
+                        priority = p.priority ?: com.hamdars.app.core.model.TaskPriority.MEDIUM,
+                        estimateMinutes = p.estimateMinutes ?: 60,
+                    )
+                }
+                val ids = taskService.createTasks(drafts)
+                _createdIds.value = ids
+                // The suggestion becomes ACCEPTED with the FIRST created id: the log
+                // column holds one id, and the batch is one user decision.
+                pending?.let { sid ->
+                    if (history.suggestionStatus(sid) == "PENDING") {
+                        history.markAccepted(sid, ids.first())
+                    }
+                }
+                _suggestionId.value = null
+                _parsed.value = null
+                _stack.value = StackedDrafts()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: IllegalArgumentException) {
+                // The service refused the batch and wrote nothing.
+                _batchError.value = e.message ?: "این موارد ذخیره نشد"
+            } catch (e: Exception) {
+                // Already rolled back by createTasks, so the user is told the truth
+                // rather than left with a half-applied batch.
+                _batchError.value = "ذخیره نشد؛ هیچ‌کدام ثبت نشد"
+            } finally {
+                _creating.value = false
+            }
+        }
     }
 
     /**

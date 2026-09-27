@@ -16,6 +16,8 @@ import com.hamdars.app.service.DefaultChellehSettingsStore
 import com.hamdars.app.service.SafetyBackupStore
 import java.io.File
 import dagger.Binds
+import com.hamdars.app.service.ReminderScheduler
+import com.hamdars.app.service.TaskReminderSink
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -70,4 +72,12 @@ abstract class ClockModule {
     abstract fun bindChellehSettingsStore(
         impl: DefaultChellehSettingsStore,
     ): ChellehSettingsStore
+
+    /**
+     * The batch transaction's compensation path is only testable through this seam;
+     * see [TaskReminderSink] for why it exists.
+     */
+    @Binds
+    @Singleton
+    abstract fun bindTaskReminderSink(impl: ReminderScheduler): TaskReminderSink
 }

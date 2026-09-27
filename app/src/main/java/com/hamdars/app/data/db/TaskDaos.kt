@@ -31,6 +31,29 @@ interface TaskDao {
     @Insert
     suspend fun insert(task: Task): Long
 
+    /**
+     * Inserts a batch atomically: either every row lands or none does.
+     *
+     * `@Transaction` on an `@Insert` of a list is what makes the quick-add
+     * multi-clause confirm all-or-nothing at the database level. A plain loop of
+     * [insert] calls is NOT atomic, so a failure on the third draft of four would
+     * leave three tasks in the user's list with no way to tell that the batch was
+     * half-applied.
+     *
+     * The return value is the generated ids, in the order the tasks were given.
+     */
+    @Transaction
+    @Insert
+    suspend fun insertAllAtomic(tasks: List<Task>): List<Long>
+
+    /**
+     * Deletes a set of rows in one statement, so a failed batch is undone in a
+     * single round trip. Ids that are already gone are simply not matched — which
+     * is what makes the rollback safe to run twice.
+     */
+    @Query("DELETE FROM tasks WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
     @Update
     suspend fun update(task: Task)
 

@@ -4,7 +4,7 @@
      Sections 3, 4 and 6 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-09-28 00:49 +0330 · repo `master` · HEAD `ae12972` (docs: commit the owner-approved plan for phases 1-3 before executing) · uncommitted files: 24
+Generated: 2026-09-28 01:09 +0330 · repo `master` · HEAD `da49274` (feat(ai): the AI-settings deltas, and a cleartext bug that made the documented setup impossible) · uncommitted files: 15
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -28,8 +28,8 @@ Generated: 2026-09-28 00:49 +0330 · repo `master` · HEAD `ae12972` (docs: comm
 |---|---|---|
 | Room schema version | 6 | `app/schemas/` |
 | Backup JSON version | 6 | `BackupService` |
-| JVM unit tests | 577 (failures: 0) | `app/build/test-results/` |
-| Device evidence PNGs | 197 | `test-evidence/` |
+| JVM unit tests | 595 (failures: 0) | `app/build/test-results/` |
+| Device evidence PNGs | 199 | `test-evidence/` |
 | Test device | a54xnsxx (SM-A546E), Android 16 (SDK 36) | `adb` |
 
 Canonical spec: **`REBUILD.md`**. Verification history: **`TEST_REPORT.md`**.

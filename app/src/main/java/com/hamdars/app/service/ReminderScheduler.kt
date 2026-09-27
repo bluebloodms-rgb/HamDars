@@ -33,6 +33,28 @@ import javax.inject.Singleton
  *   class:    BASE_CLASS + sessionId
  *   summary:  BASE_SUMMARY (single daily code, self-rescheduling)
  */
+/**
+ * The two reminder operations [TaskService] performs, as a seam.
+ *
+ * `ReminderScheduler` is a concrete class that reaches for a real
+ * `AlarmManager` through a `Context`, so it cannot be constructed in a JVM unit
+ * test. That made the batch transaction's most important behaviour untestable: the
+ * compensation path, where a reminder failure has to cancel the alarms that *were*
+ * set and delete the rows that *were* written. Getting that wrong leaves the user
+ * with tasks that can never remind them and no error to explain it — precisely the
+ * "silent partial success" the owner ruled out.
+ *
+ * Same shape as the `AuthValidator` seam the WebRemote token check already uses:
+ * the production type implements the interface, and DI binds it.
+ */
+interface TaskReminderSink {
+    /** Schedules the configured deadline offsets for [task]. */
+    suspend fun scheduleDeadlineReminders(task: Task)
+
+    /** Cancels every alarm belonging to [taskId]. Must tolerate an unknown id. */
+    fun cancelDeadlineReminders(taskId: Long)
+}
+
 @Singleton
 class ReminderScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -43,7 +65,7 @@ class ReminderScheduler @Inject constructor(
     private val chellehDao: com.hamdars.app.data.db.ChellehDao,
     private val vocabDao: com.hamdars.app.data.db.VocabDao,
     private val clock: AppClock,
-) {
+) : TaskReminderSink {
     companion object {
         const val TAG = "HamdarsSched"
         const val ACTION_FIRE_DEADLINE = "com.hamdars.app.FIRE_DEADLINE"
@@ -130,7 +152,7 @@ class ReminderScheduler @Inject constructor(
             .ifEmpty { listOf(24, 1) }
 
     /** Schedules deadline reminders for one task at each configured offset. */
-    suspend fun scheduleDeadlineReminders(task: Task) {
+    override suspend fun scheduleDeadlineReminders(task: Task) {
         val settings = settingsRepo.get()
         val due = try {
             LocalDateTime.parse(task.dueAt)
@@ -148,7 +170,7 @@ class ReminderScheduler @Inject constructor(
     }
 
     /** Cancels all deadline reminders of a task (used when done/deleted). */
-    fun cancelDeadlineReminders(taskId: Long) {
+    override fun cancelDeadlineReminders(taskId: Long) {
         for (i in 0 until MAX_OFFSETS) {
             cancel(BASE_DEADLINE + (taskId * MAX_OFFSETS).toInt() + i, deadlineIntent(taskId, 0, 0))
         }

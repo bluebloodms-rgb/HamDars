@@ -94,6 +94,16 @@ class AiActionExecutorTest {
             return nextId++
         }
 
+        override suspend fun insertAllAtomic(tasks: List<Task>): List<Long> {
+            val out = mutableListOf<Long>()
+            for (t in tasks) out += insert(t)
+            return out
+        }
+
+        override suspend fun deleteByIds(ids: List<Long>) {
+            for (id in ids) delete(id)
+        }
+
         override suspend fun update(task: Task) {
             val i = rows.indexOfFirst { it.id == task.id }
             if (i >= 0) rows[i] = task

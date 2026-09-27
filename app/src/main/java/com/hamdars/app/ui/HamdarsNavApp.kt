@@ -3,7 +3,9 @@ package com.hamdars.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.DateRange
@@ -12,8 +14,11 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.graphicsLayer
@@ -158,7 +163,26 @@ fun HamdarsNavApp() {
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            // «حاشیه‌نویس» nav (mockup `.nav`): a floating 72dp pill, 12dp in
+            // from each side, 22dp radius, hairline border, paper surface. It
+            // is inset rather than full-bleed so the margin rule has a surface
+            // to sit against instead of being cut by a solid bar.
+            //
+            // Still raw M3 `NavigationBar` rather than the shared `HamNavBar`,
+            // because this one carries the D5 icon-bounce that HamNavBar has no
+            // slot for; the colours below are kept identical to the kit's so the
+            // two cannot drift.
+            NavigationBar(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.18f),
+                        RoundedCornerShape(22.dp),
+                    ),
+                containerColor = MaterialTheme.colorScheme.surface,
+            ) {
                 tabs.forEach { tab ->
                     val selected = currentRoute == tab.route
                     NavigationBarItem(
@@ -188,6 +212,17 @@ fun HamdarsNavApp() {
                             ) { tab.icon() }
                         },
                         label = { Text(tab.label) },
+                        // M3's default selected indicator is secondaryContainer,
+                        // which is terracotta here — the colour the spec reserves
+                        // for urgency. A permanently terracotta tab pill made
+                        // "where am I" compete with "this is late".
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                     )
                 }
             }

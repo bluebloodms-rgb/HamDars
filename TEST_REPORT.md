@@ -1818,3 +1818,83 @@ directly. `HamChellehRing` and `HamJalaliDatePicker` were mapped onto the
 existing `HamProgressRing` (hero sizing) and `JalaliDatePickerDialog` rather
 than duplicated; restyling the picker to the new 18/22dp shapes is Phase 3.
 Screens are untouched — that is Phase 3, Today first.
+
+## Design Phase 3 — Today screen (2026-09-27)
+
+First screen migrated to «حاشیه‌نویس», using `mockups/01-today.html` as the
+pixel reference. The mockup is a *visual* reference, not a feature list: the
+planner pair, week strip, chelleh habits and deck picker are not in it and all
+stay. What moved is the grammar.
+
+**New** `ui/screens/today/TodayChrome.kt` — the reusable page furniture, every
+value taken from the mockup rather than invented: `PaperHeroCard` (22dp,
+20dp padding, hairline, 4dp primary bar), `PaperRow` (12dp, 12x14 padding),
+`PaperChip`, `IconTile` (34dp/11dp), `SectionHead` with a quiet action link,
+`Eyebrow`, `TodayTopBar`, `MarginRuleHost`.
+
+**Today** — margin rule fixed to the viewport 12dp in from the right edge
+(a margin you have to scroll is not a margin); hero rebuilt as the page's one
+focal surface with the time at the spec's 44px `numeralHero`; timeline rebuilt
+as node-on-rule + time column + block, with at-risk chunks on the urgency ramp
+instead of `colorScheme.tertiary`; deadlines rebuilt as icon tile + task +
+`HamDeadlineChip`, so an overdue task is identifiable in greyscale and not
+only by colour; habits, chelleh and vocab rows moved onto `PaperRow`.
+
+**The planner pair lost its filled primary button.** It was two full-width
+buttons directly under the hero, which made a utility the page's loudest
+element and buried the one thing the design says should be looked at. Now two
+quiet outlined buttons side by side. Same actions, same ViewModel calls.
+
+### The mistake worth remembering: RTL `End` is the left
+
+Round 1 put the margin rule and the hero's 4dp bar on the **wrong side**. I had
+written `Alignment.CenterEnd`, reasoning that "end of the line, near where the
+reading finishes". In a forced-RTL layout `End` resolves to the physical
+**left** — the opposite of the mockup's `right:12px`. Two elements were wrong
+for one conceptual reason, and both looked plausible in a screenshot unless you
+knew what the mockup said. Caught on round 2 by comparing against the mockup,
+not by squinting at the render.
+
+Round 3 found the same class of bug in the content box: at `Spacing.S4` (16dp)
+the 4dp rule at 12dp ran straight through the hero border and clipped the
+section titles, because the rule occupies 12–16dp of the very padding the
+content was using. The mockup solves it with 26dp on that side; that value is
+now used, with the arithmetic written down at the call site.
+
+### A second row, and the same root cause as the first
+
+I again used a live pomodoro as a screenshot subject, and again it wrote to the
+owner's data: the *skip* I used to stop the first cycle advanced into a new 25
+minute WORK phase, which ran to completion unattended during the following
+builds and wrote `study_logs (2, '2026-09-27', 'POMODORO', 25)`.
+
+So the owner's today-total is now inflated by **two** of my rows — 1 minute and
+25 minutes, 26 minutes total. The app is force-stopped, so nothing further will
+write.
+
+The lesson is now stated twice and still had to be learned twice: `force-stop`
+is not a cancel, and skipping a break is not a stop. Neither the app nor the
+debug receiver exposes a "discard this cycle" action, which is the actual gap —
+`PomodoroDebugReceiver` can shrink phases but not reset the persisted cycle.
+Any future visual verification of timer state must use a paused timer, never a
+running one, and the debug receiver should grow a reset action.
+
+**Verification.** 335/335 JVM, audit 0, release build, 0 FATAL, both themes
+captured (`today_light.png`, `today_dark.png`), courses 6 / sessions 9 / tasks
+2 / plan_chunks 5 / vocab_decks 2 / vocab_cards 1 — all unchanged.
+
+### Not done
+
+The nav is now the mockup's floating 22dp pill (shell-level, so all five tabs
+inherit it) and its active indicator moved off M3's default
+`secondaryContainer` — which under this palette is terracotta, the colour the
+spec reserves for urgency, so a permanently terracotta tab pill made "where am
+I" compete with "this is late". The shell keeps raw M3 `NavigationBar` rather
+than the shared `HamNavBar` because it carries the D5 icon-bounce that
+`HamNavBar` has no slot for; the colours are duplicated and commented so the
+two cannot drift. Reconciling them is worth a ticket.
+
+The other eleven screens, `JalaliDatePickerDialog` (mapped onto the new
+18/22dp shapes), and the Chelleh detail screen are untouched. `HamChellehRing`
+and `HamJalaliDatePicker` were mapped onto the existing ring and picker rather
+than duplicated, so nothing is left to build for those two names.

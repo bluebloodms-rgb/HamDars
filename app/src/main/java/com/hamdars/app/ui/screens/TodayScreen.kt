@@ -3,10 +3,16 @@ package com.hamdars.app.ui.screens
 import com.hamdars.app.core.format.toLatinDigits
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +37,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +48,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.hamdars.app.ui.kit.ham.DeadlineBucket
+import com.hamdars.app.ui.kit.ham.HamDeadlineChip
+import com.hamdars.app.ui.screens.today.Eyebrow
+import com.hamdars.app.ui.screens.today.IconTile
+import com.hamdars.app.ui.screens.today.MarginRuleHost
+import com.hamdars.app.ui.screens.today.PaperChip
+import com.hamdars.app.ui.screens.today.PaperHeroCard
+import com.hamdars.app.ui.screens.today.PaperRow
+import com.hamdars.app.ui.screens.today.SectionHead
+import com.hamdars.app.ui.screens.today.TodayTopBar
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import com.hamdars.app.ui.theme.ElevationDp
+import com.hamdars.app.ui.theme.HamShapes
 import com.hamdars.app.ui.theme.Radius
 import com.hamdars.app.ui.theme.Spacing
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -473,6 +499,19 @@ class TodayViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 }
 
+/**
+ * One timeline event (mockup §.event): a node on the rule, the time in a
+ * narrow column, then the block.
+ *
+ * The rule is drawn per-row rather than once behind the list, because each row
+ * knows its own height and a `LazyColumn` cannot give a shared line a
+ * continuous extent. Consecutive rows share an edge, so the segments join into
+ * one unbroken line; a row that is scrolled out of view takes its segment with
+ * it, which is the one behaviour worth knowing about.
+ *
+ * Chunk rows keep every v3 affordance: tap for the action sheet, the pin/lab
+ * markers, and the quick "انجام شد".
+ */
 @Composable
 private fun TimelineItemRow(
     item: TodayViewModel.Item,
@@ -480,65 +519,125 @@ private fun TimelineItemRow(
     viewModel: TodayViewModel,
 ) {
     val color = CoursePalette.parse(item.colorHex)
-    // At-risk chunks render terracotta (v3 urgency).
-    val accent = if (item.chunkAtRisk) MaterialTheme.colorScheme.tertiary else color
+    val atRisk = item.chunkAtRisk
+    val trackLine = MaterialTheme.colorScheme.outlineVariant
+    val outlineHairline = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
+    // At-risk keeps terracotta, now via the urgency ramp rather than
+    // colorScheme.tertiary, so an overdue block cannot be confused with the
+    // violet tertiary used for plain study blocks.
+    val ramp = if (atRisk) {
+        com.hamdars.app.ui.theme.HamPalettes.urgency(
+            com.hamdars.app.ui.theme.LocalHamDarkTheme.current, "urgent",
+        )
+    } else {
+        null
+    }
     var showActions by remember { mutableStateOf(false) }
     var showMove by remember { mutableStateOf(false) }
     var showResize by remember { mutableStateOf(false) }
-    androidx.compose.material3.Surface(
-        shape = RoundedCornerShape(Radius.Card),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = ElevationDp.Level1,
-        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.S1).then(
-            if (item.chunkId != null) {
-                Modifier.clickable { showActions = true }
-            } else Modifier
-        ),
+    val isAuto = item.chunkId != null
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 10.dp)
+            .then(if (isAuto) Modifier.clickable { showActions = true } else Modifier),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(Spacing.S3),
+        // Node on the rule. The line is 2dp `--ov`; the node is a 12dp circle
+        // with a surface fill and a 3dp ring, so the line appears to pass
+        // behind it instead of through it.
+        Box(
+            Modifier
+                .width(20.dp)
+                .height(IntrinsicSize.Min)
+                .drawBehind {
+                    val x = size.width / 2f
+                    drawLine(
+                        color = trackLine,
+                        start = Offset(x, 0f),
+                        end = Offset(x, size.height),
+                        strokeWidth = 2.dp.toPx(),
+                    )
+                },
+            contentAlignment = Alignment.TopCenter,
         ) {
-            // Minute gutter (D4): start time + color bar.
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    PersianDigits.time(item.startMinute, persian),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.size(Spacing.S1))
-                Box(
-                    Modifier
-                        .size(width = Spacing.S1, height = Spacing.S6)
-                        .background(accent, CircleShape),
-                )
-            }
-            Spacer(Modifier.size(Spacing.S3))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (item.isLab) {
-                        Icon(
-                            Icons.Default.Science, "آزمایشگاه",
-                            tint = color, modifier = Modifier.size(Spacing.S4),
+            Box(
+                Modifier
+                    .padding(top = 5.dp)
+                    .size(12.dp)
+                    .background(MaterialTheme.colorScheme.surface, CircleShape)
+                    .border(3.dp, ramp?.content ?: color, CircleShape),
+            )
+        }
+        Spacer(Modifier.size(10.dp))
+        // Time column: tabular so a column of times does not shimmer as the
+        // digits change.
+        Text(
+            PersianDigits.time(item.startMinute, persian),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(48.dp),
+        )
+        Spacer(Modifier.size(10.dp))
+        val blockShape = RoundedCornerShape(HamShapes.Row)
+        val blockBg = when {
+            ramp != null -> ramp.container
+            isAuto -> MaterialTheme.colorScheme.primaryContainer
+            else -> MaterialTheme.colorScheme.surface
+        }
+        val blockFg = when {
+            ramp != null -> ramp.content
+            isAuto -> MaterialTheme.colorScheme.onPrimaryContainer
+            else -> MaterialTheme.colorScheme.onSurface
+        }
+        Surface(
+            shape = blockShape,
+            color = blockBg,
+            border = if (ramp == null && !isAuto) {
+                androidx.compose.foundation.BorderStroke(1.dp, outlineHairline)
+            } else {
+                null
+            },
+            modifier = Modifier.weight(1f),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (item.isLab) {
+                            Icon(
+                                Icons.Default.Science, "آزمایشگاه",
+                                tint = if (ramp != null) ramp.content else color,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.size(4.dp))
+                        }
+                        if (item.chunkPinned) {
+                            Icon(
+                                Icons.Default.PushPin, "سنجاق‌شده",
+                                tint = if (ramp != null) ramp.content else color,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.size(4.dp))
+                        }
+                        Text(
+                            item.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = blockFg,
                         )
-                        Spacer(Modifier.size(Spacing.S1))
                     }
-                    if (item.chunkPinned) {
-                        Icon(
-                            Icons.Default.PushPin, "سنجاق‌شده",
-                            tint = accent, modifier = Modifier.size(Spacing.S4),
-                        )
-                        Spacer(Modifier.size(Spacing.S1))
-                    }
-                    Text(item.title, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        item.subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (ramp != null) ramp.content else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                Text(item.subtitle, style = MaterialTheme.typography.bodySmall)
-            }
-            // Quick done/skip for chunk rows (§5: mark done/skipped from timeline).
-            if (item.chunkId != null && !item.chunkDone) {
-                androidx.compose.material3.TextButton(
-                    onClick = { viewModel.chunkDone(item.chunkId) },
-                ) { Text("انجام شد") }
+                if (item.chunkId != null && !item.chunkDone) {
+                    androidx.compose.material3.TextButton(
+                        onClick = { viewModel.chunkDone(item.chunkId) },
+                    ) { Text("انجام شد", style = MaterialTheme.typography.labelSmall) }
+                }
             }
         }
     }
@@ -578,31 +677,52 @@ private fun TimelineItemRow(
     }
 }
 
+/**
+ * One upcoming deadline (mockup §.list .row): an icon tile, the task, and an
+ * urgency chip.
+ *
+ * The v3 version coloured a pill and nothing else. This one uses
+ * `HamDeadlineChip`, which carries the ramp colour **and** a glyph **and** an
+ * explicit Persian word — so an overdue task is still identifiable in greyscale
+ * or with any form of colour blindness, which is exactly the case where
+ * misreading a deadline costs the most.
+ */
 @Composable
 private fun DeadlineRow(d: TodayViewModel.DeadlineUi) {
-    // Countdown ramp (v3): terracotta = overdue, amber container = due today.
-    val bg = when {
-        d.countdown.overdue -> MaterialTheme.colorScheme.tertiary
-        d.countdown.text == "امروز!" -> MaterialTheme.colorScheme.secondaryContainer
-        else -> MaterialTheme.colorScheme.surfaceVariant
+    val bucket = if (d.countdown.overdue) {
+        DeadlineBucket.Urgent
+    } else if (d.countdown.text == "امروز!") {
+        DeadlineBucket.Soon
+    } else {
+        DeadlineBucket.Normal
     }
-    val fg = when {
-        d.countdown.overdue -> MaterialTheme.colorScheme.onTertiary
-        d.countdown.text == "امروز!" -> MaterialTheme.colorScheme.onSecondaryContainer
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.S2),
-    ) {
-        Text(d.task.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Box(
-            Modifier
-                .background(bg, androidx.compose.foundation.shape.CircleShape)
-                .padding(horizontal = Spacing.S3, vertical = Spacing.S1),
-        ) {
-            Text(d.countdown.text, style = MaterialTheme.typography.labelSmall, color = fg)
+    PaperRow {
+        IconTile(
+            icon = if (d.countdown.overdue) Icons.Filled.WarningAmber else Icons.Outlined.TaskAlt,
+            contentDescription = null,
+            tint = if (d.countdown.overdue) {
+                com.hamdars.app.ui.theme.HamPalettes.urgency(
+                    com.hamdars.app.ui.theme.LocalHamDarkTheme.current, "urgent",
+                ).content
+            } else {
+                MaterialTheme.colorScheme.primary
+            },
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                d.task.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Text(
+                d.countdown.text,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        HamDeadlineChip(bucket = bucket, text = d.countdown.text)
     }
 }
 
@@ -733,9 +853,21 @@ fun TodayScreen(
                 onClick = { showTaskForm = true },
                 text = { Text("تسک جدید") },
                 icon = { Icon(Icons.Default.Add, null) },
+                shape = RoundedCornerShape(HamShapes.Fab),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             )
         },
     ) { pad ->
+     Box(Modifier.fillMaxSize()) {
+        // The «حاشیه‌نویس» signature: a 4dp rule 12dp in from the right edge,
+        // fixed to the viewport rather than scrolling with the list — a margin
+        // you have to scroll is not a margin (mockup `.margin-rule`).
+        MarginRuleHost(
+            Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 12.dp),
+        )
         // Loading skeletons (D6): the initial UiState has an empty dateText;
         // first real emission replaces these with content. No timers involved.
         if (state.dateText.isEmpty()) {
@@ -747,87 +879,92 @@ fun TodayScreen(
             modifier = Modifier
                 .padding(pad)
                 .fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(Spacing.S4),
+            // The mockup's own content box: `padding: 24px 24px 112px 26px`.
+            // The start side is 26dp because the 4dp margin rule sits 12dp in
+            // from the right edge and occupies 12-16dp — at the old 16dp
+            // padding the rule ran straight through the hero border and clipped
+            // the section titles.
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                start = 26.dp,
+                top = 24.dp,
+                end = 24.dp,
+                bottom = 112.dp,
+            ),
         ) {
             item(key = "header") {
-                Text(state.greeting, style = MaterialTheme.typography.titleMedium)
-                Text(state.dateText.ifEmpty { "…" }, style = MaterialTheme.typography.headlineSmall)
+                TodayTopBar(
+                    greeting = state.greeting,
+                    dateText = state.dateText.ifEmpty { "\u2026" },
+                )
                 Spacer(Modifier.height(Spacing.S3))
                 WeekStrip(
                     week = state.week,
                     onDayClick = { onOpenTimetable() },
                 )
-                Spacer(Modifier.height(Spacing.S2))
             }
 
-            // Hero "Next" card (D4): next class or nearest deadline; tap = open its tab.
+            // Hero "Next" (mockup §.hero): eyebrow, then the one focal surface
+            // of the page — 22dp radius, hairline, 4dp primary bar on the start
+            // edge. The v3 course colour dot is gone; the bar carries the
+            // emphasis and the course colour rides in the meta chip instead,
+            // so a course is still identifiable without a 40dp circle.
             state.hero?.let { hero ->
                 item(key = "hero") {
-                    com.hamdars.app.ui.kit.ham.HamCard(
+                    Spacer(Modifier.height(Spacing.S4))
+                    Eyebrow("\u0628\u0639\u062f\u06cc")
+                    Spacer(Modifier.height(Spacing.S1))
+                    PaperHeroCard(
                         onClick = { if (hero.toTimetable) onOpenTimetable() else onOpenTasks() },
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
+                        Text(
+                            hero.subtitle.ifEmpty { state.dateText },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            hero.timeText,
+                            style = com.hamdars.app.ui.theme.HamNumeralHero,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            hero.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(Spacing.S4),
+                            Modifier.padding(top = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
                         ) {
-                            Box(
-                                Modifier
-                                    .size(Spacing.S6)
-                                    .background(
-                                        CoursePalette.parse(hero.colorHex),
-                                        androidx.compose.foundation.shape.CircleShape,
-                                    ),
+                            PaperChip(
+                                text = hero.chipText,
+                                emphasized = !hero.overdue,
                             )
-                            Spacer(Modifier.size(Spacing.S3))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    hero.timeText,
-                                    style = MaterialTheme.typography.displayMedium,
-                                )
-                                Text(hero.title, style = MaterialTheme.typography.titleLarge)
-                                Text(
-                                    hero.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            val chipBg = if (hero.overdue) {
-                                MaterialTheme.colorScheme.tertiary
-                            } else {
-                                MaterialTheme.colorScheme.primaryContainer
-                            }
-                            val chipFg = if (hero.overdue) {
-                                MaterialTheme.colorScheme.onTertiary
-                            } else {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            }
-                            Box(
-                                Modifier.background(
-                                    chipBg,
-                                    androidx.compose.foundation.shape.CircleShape,
-                                ).padding(horizontal = Spacing.S3, vertical = Spacing.S1),
-                            ) {
-                                Text(hero.chipText, style = MaterialTheme.typography.labelSmall, color = chipFg)
+                            if (hero.overdue) {
+                                PaperChip(text = "\u062f\u0648\u0631\u06cc", emphasized = false)
                             }
                         }
                     }
-                    Spacer(Modifier.height(Spacing.S2))
                 }
             }
 
             // Auto-planner entries (§5): daily + weekly variants.
             item(key = "planner") {
-                androidx.compose.material3.Button(
-                    onClick = { planning = true; viewModel.generateDailyPlan() },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("برنامه امروز رو بچین")
-                }
-                androidx.compose.material3.OutlinedButton(
-                    onClick = { planning = true; viewModel.generateWeeklyPlan() },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("برنامه هفته رو بچین")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { planning = true; viewModel.generateDailyPlan() },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(HamShapes.Control),
+                    ) {
+                        Text("برنامه امروز", style = MaterialTheme.typography.labelLarge)
+                    }
+                    OutlinedButton(
+                        onClick = { planning = true; viewModel.generateWeeklyPlan() },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(HamShapes.Control),
+                    ) {
+                        Text("برنامه هفتگی", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
                 if (planning) {
                     androidx.compose.runtime.LaunchedEffect(state.planMessage) {
@@ -859,7 +996,16 @@ fun TodayScreen(
                 Spacer(Modifier.height(Spacing.S2))
             }
 
-            // Timeline (merged, §4.1)
+            // Timeline (merged, §4.1) — mockup §.timeline: a 2dp rule in the
+            // start gutter with a node on it per event, the time in a narrow
+            // column, then the block.
+            item(key = "timelineTitle") {
+                SectionHead(
+                    title = "امروز",
+                    actionLabel = "نمای روز",
+                    onAction = onOpenTimetable,
+                )
+            }
             if (state.items.isEmpty()) {
                 item(key = "timelineEmpty") {
                     Text(
@@ -879,9 +1025,11 @@ fun TodayScreen(
             }
 
             item(key = "deadlinesTitle") {
-                Spacer(Modifier.height(Spacing.S4))
-                Text("ددلاین‌ها", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(Spacing.S1))
+                SectionHead(
+                    title = "موعدهای نزدیک",
+                    actionLabel = if (state.deadlines.isNotEmpty()) "همه" else null,
+                    onAction = onOpenTasks,
+                )
             }
             if (state.deadlines.isEmpty()) {
                 item(key = "deadlinesEmpty") {
@@ -898,14 +1046,15 @@ fun TodayScreen(
                     key = { _, d -> "dl_${d.task.id}" },
                 ) { _, d ->
                     DeadlineRow(d)
-                    androidx.compose.material3.HorizontalDivider()
+                    // The mockup separates rows with 8dp of air, not a rule:
+                    // a hairline row already has a border, and a divider on top
+                    // of it draws two lines 1dp apart.
+                    Spacer(Modifier.height(8.dp))
                 }
             }
 
             item(key = "habitsTitle") {
-                Spacer(Modifier.height(Spacing.S4))
-                Text("عادت‌های امروز", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(Spacing.S1))
+                SectionHead(title = "عادت امروز")
             }
             if (state.habits.isEmpty()) {
                 item(key = "habitsEmpty") {
@@ -921,40 +1070,34 @@ fun TodayScreen(
                     state.habits,
                     key = { _, (habit, _) -> "hb_${habit.id}" },
                 ) { _, (habit, checked) ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        // Habit check (v3 catalog): ring fill 300ms + light haptic.
+                    PaperRow {
+                        // Habit check: ring fill + light haptic, unchanged.
                         com.hamdars.app.ui.kit.ham.HamHabitRing(
                             checked = checked,
                             onCheckedChange = { viewModel.toggleHabit(habit, it) },
                             contentDescription = habit.name,
                         )
-                        Text(habit.name, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            habit.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
+                    Spacer(Modifier.height(8.dp))
                 }
             }
 
             // §17.4c — growth (chelleh) habits: tap = check SMALL, button = open detail.
             if (growth.isNotEmpty()) {
                 item(key = "growthTitle") {
-                    Spacer(Modifier.height(Spacing.S4))
-                    Text("عادت‌های چله‌ای", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(Spacing.S1))
+                    SectionHead(title = "عادت\u200cهای چله\u200cای")
                 }
                 itemsIndexed(
                     growth,
                     key = { _, g -> "gh_${g.habit.id}" },
                 ) { _, g ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { viewModel.checkGrowthSmall(g.habit.id) },
-                    ) {
+                    PaperRow(onClick = { viewModel.checkGrowthSmall(g.habit.id) }) {
                         Text(g.habit.emoji, style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.size(Spacing.S2))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 g.habit.name,
@@ -967,12 +1110,18 @@ fun TodayScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TextButton(onClick = { onOpenGrowth(g.habit.id) }) { Text("جزئیات") }
-                        Spacer(Modifier.size(Spacing.S2))
+                        TextButton(onClick = { onOpenGrowth(g.habit.id) }) {
+                            Text("جزئیات", style = MaterialTheme.typography.labelMedium)
+                        }
                         IconButton(onClick = { viewModel.checkGrowthSmall(g.habit.id) }) {
-                            Icon(Icons.Default.Add, "ثبت لقمه")
+                            Icon(
+                                Icons.Default.Add,
+                                "ثبت لقمه",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
                 }
                 growthMsg?.let { msg ->
                     item(key = "growthMsg") {
@@ -994,37 +1143,32 @@ fun TodayScreen(
             if (vocabQueues.isNotEmpty()) {
                 val total = vocabQueues.sumOf { it.dueCount + it.newCount }
                 item(key = "vocabCard") {
-                    Spacer(Modifier.height(Spacing.S4))
-                    com.hamdars.app.ui.kit.ham.HamCard(
-                        onClick = {
-                            if (vocabQueues.size == 1) onOpenVocabDeck(vocabQueues.first().deck.id)
-                            else showVocabPicker = true
-                        },
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(Spacing.S4),
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text("مرور لغت", style = MaterialTheme.typography.titleLarge)
-                                Text(
-                                    "${PersianDigits.num(total)} کارت",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            androidx.compose.material3.Button(onClick = {
-                                if (vocabQueues.size == 1) onOpenVocabDeck(vocabQueues.first().deck.id)
-                                else showVocabPicker = true
-                            }) {
-                                Text("شروع")
-                            }
+                    SectionHead(title = "مرور واژه")
+                    val open = {
+                        if (vocabQueues.size == 1) onOpenVocabDeck(vocabQueues.first().deck.id)
+                        else showVocabPicker = true
+                    }
+                    PaperRow(onClick = open) {
+                        IconTile(Icons.Default.MenuBook, contentDescription = null)
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "مرور لغت",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                "${PersianDigits.num(total)} کارت",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
+                        PaperChip(text = "مرور", emphasized = true)
                     }
                 }
             }
         }
         } // else: content
+     }
     }
 
     // Deck picker when several decks have queues (D4).

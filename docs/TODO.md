@@ -305,8 +305,25 @@ StudyLog(VOCAB) + one-tap habit chip + cards chip.
   (b) an on-device simulation replays it through both algorithms, and (c) the
   owner says a deck feels mistuned — and records the concrete migration shape
   for that day.
-- [ ] V4.5 perf gate: 10k seeded cards queue build < 50ms on device; deck-page
-  scroll 60fps in profile mode
+- [~] V4.5 perf gate: **MEASURED 2026-09-27, NOT MET — needs an owner decision.**
+  `VocabQueuePerf10kTest` seeds 10,000 cards through the real DAO (file-backed
+  DB, not in-memory) and times the real `VocabService.queueFor`: **~93-116ms
+  avg vs a 50ms budget**, so the gate is committed *failing* rather than
+  quietly redefined. Real defect found and fixed on the way: `queueFor`
+  hydrated 10,000 whole card entities (front/back/example) to build a
+  200-capped queue, and used `logsSince(...).size` — an unbounded fetch for a
+  count. Now a 4-column projection, SQL `LIMIT` from the queue caps (build only
+  takes a prefix, so it is equivalent), a `COUNT`, and full rows fetched only
+  for the capped queue. Same-run proof: 58ms → 13ms for the due-query arm.
+  140ms → ~100ms overall. What remains is six sequential Room round-trips at
+  2-13ms each, independent of row count — no hotspot left to remove. Options
+  (accept the hardware's floor / fewer statements + a covering index / short-
+  lived cache) are laid out in TEST_REPORT for the owner.
+  **Deck-page scroll profile at 10k: not done** — it would need 10k cards in
+  the owner's live database, which the instrumented test deliberately avoids.
+  Also fixed a pre-existing blocker: the androidTest source set did not compile
+  (G4 changed `ReminderScheduler`/`VocabService` arities), so
+  `connectedAndroidTest` could not have run at all.
 - [~] G5 golden on-device flow: DONE 2026-09-26 for the vocab loop — bulk paste
   (18/19, bad line reported as «خط ۶»), session «۱۱ کارت • ۲ دقیقه • ۱ دوباره»
   with Again re-queued, DB-verified logs/intervals/StudyLog(courseId NULL),

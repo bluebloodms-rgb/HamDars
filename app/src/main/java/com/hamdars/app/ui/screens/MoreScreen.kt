@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Icon
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -99,18 +100,27 @@ private fun SectionHeader(label: String) {
     )
 }
 
+/**
+ * Mockup §.list .row: a 34dp quiet tile with the glyph in `primary`, then the
+ * label. The v3 version drew a bare `onSurfaceVariant` glyph straight on the
+ * row, which under «حاشیه‌نویس» reads as disabled — this list is entirely
+ * enabled, and a screen of grey icons looks like a screen of nothing-to-do.
+ */
 @Composable
 private fun MoreItem(label: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit = {}) {
-    HamListRow(
-        title = label,
+    com.hamdars.app.ui.screens.today.PaperRow(
         onClick = onClick,
-        leading = {
-            Icon(
-                icon,
-                contentDescription = contentDescription,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-    )
+        modifier = Modifier.padding(bottom = 8.dp),
+    ) {
+        com.hamdars.app.ui.screens.today.IconTile(
+            icon = icon,
+            contentDescription = contentDescription,
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
 }
 

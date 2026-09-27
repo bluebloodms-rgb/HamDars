@@ -2087,3 +2087,43 @@ and course dot on the start side of each row with the countdown chip at the end.
 
 **Verified at fontScale 130%, both themes**: `tasks_130_light.png`,
 `tasks_130_dark.png`, 0 FATAL. 340 unit tests, 0 failures, audit 0.
+
+## Design Phase 3 — More, Weekly report, Vocab decks (2026-09-27)
+
+- **More**: rows moved from a bare `onSurfaceVariant` glyph on `HamListRow` to
+  the mockup's `PaperRow` + `IconTile` (34dp tile, glyph in `primary`). A screen
+  of grey icons read as a screen of nothing-to-do when every row is enabled.
+- **Weekly report**: back affordance kept as a real button — it is a pushed
+  route, not a tab, and the mockup has no back control to copy — with the brand
+  and the week range stacked beside it in the mockup's `.top`, plus the margin
+  rule and a `SectionHead` for the per-course minutes block.
+- **Vocab decks**: margin rule, `.top` with the brand "واژه‌ها", `SectionHead`
+  for "دسته‌ها", deck rows onto `PaperRow` + `IconTile` + the review chip, and
+  the FAB in `primary` at 18dp with its Persian label.
+
+**A layout bug the mockup pass caught immediately.** `PaperRow` wrapped its
+content instead of filling the available width. On Today and Tasks, where rows
+happen to be similar lengths, it looked fine. In More — where every label is a
+different length — the column right-aligned them all to the same start edge and
+the screen became a cascade of ragged left edges. `PaperRow` now fills, because
+the mockup's `.row` is a block-level element. Worth remembering: a shared
+component only really gets tested by the screen with the most varied content.
+
+**RTL checked on each, against the mockup, before polish:** brand and section
+headers right-aligned; icon tiles on the start (right) side of every row;
+back/forward controls at the start side with an `AutoMirrored` arrow; nav active
+pill following the same right-to-left order.
+
+Verified at fontScale 130%: `more_130_light.png`, plus the earlier
+`timetable_130_*` and `tasks_130_*` pairs. 340 unit tests, 0 failures, audit 0,
+clock grep 0, release build, 0 FATAL.
+
+### Still to do in Phase 3
+
+Not yet migrated, and each still on the v3 grammar: **Pomodoro** (chrome only —
+the ring is already Phase 2), **Chelleh detail**, **Vocab deck detail**,
+**Vocab review**, **Vocab bulk add**, **Onboarding**, **Task form dialog**,
+**Jalali date picker** (spot-checked at 130% and rendering correctly in RTL —
+Saturday rightmost, no clipping — but not restyled), the four **empty-state
+screens**, and the remaining **course list/detail** screens. Each needs the same
+loop: mockup alongside, RTL first, then polish, then both themes at 130%.

@@ -1,5 +1,7 @@
 package com.hamdars.app.ui.screens.vocab
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -7,9 +9,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -97,21 +103,48 @@ fun VocabListScreen(
                 onClick = { showCreate = true },
                 text = { Text("دسته جدید") },
                 icon = { Icon(Icons.Default.Add, null) },
+                shape = RoundedCornerShape(com.hamdars.app.ui.theme.HamShapes.Fab),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             )
         },
     ) { pad ->
+       // 4dp rule 12dp in from the RTL start (physical right), fixed to the
+       // viewport. CenterStart, not CenterEnd: in forced RTL, End is the LEFT.
+       Box(Modifier.fillMaxSize()) {
+        com.hamdars.app.ui.screens.today.MarginRuleHost(
+            Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 12.dp),
+        )
         Column(
             Modifier
                 .padding(pad)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(Spacing.S4),
+                .padding(start = 26.dp, end = 24.dp, top = 24.dp),
         ) {
+            // The back control stays: this is a pushed route, not a tab, and the
+            // mockup has no back affordance to copy. The brand and date move
+            // into the mockup's `.top`.
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = onBack) { Text("برگشت") }
-                Text("واژگان", style = MaterialTheme.typography.headlineSmall)
+                TextButton(onClick = onBack) {
+                    Text("برگشت", style = MaterialTheme.typography.labelLarge)
+                }
+                Spacer(Modifier.width(Spacing.S2))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "واژه‌ها",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
-            Spacer(Modifier.height(Spacing.S2))
+            com.hamdars.app.ui.screens.today.SectionHead(
+                title = "دسته‌ها",
+                actionLabel = null,
+                onAction = null,
+            )
             if (decks.isEmpty()) {
                 HamEmptyState(
                     art = HamEmptyArt.Vocab,
@@ -122,12 +155,16 @@ fun VocabListScreen(
                 )
             } else {
                 decks.forEach { q ->
-                    com.hamdars.app.ui.kit.ham.HamCard(onClick = { onOpenDeck(q.deck.id) }) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(Spacing.S4),
-                        ) {
-                            Column(Modifier.weight(1f)) {
+                    // Mockup §.list .row: tile, name, counters, chip.
+                    com.hamdars.app.ui.screens.today.PaperRow(
+                        onClick = { onOpenDeck(q.deck.id) },
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    ) {
+                        com.hamdars.app.ui.screens.today.IconTile(
+                            icon = Icons.Default.MenuBook,
+                            contentDescription = null,
+                        )
+                        Column(Modifier.weight(1f)) {
                                 Text(q.deck.name, style = MaterialTheme.typography.titleLarge)
                                 val counters = deckCountersLine(q)
                                 Text(

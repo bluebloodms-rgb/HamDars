@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -183,12 +185,48 @@ class WeeklyReportViewModel @Inject constructor(
 fun WeeklyReportScreen(onBack: () -> Unit, viewModel: WeeklyReportViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
 
-    Column(Modifier.padding(Spacing.S4).verticalScroll(rememberScrollState())) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") }
-        Text("گزارش هفتگی", style = MaterialTheme.typography.headlineSmall)
-        Text(state.title, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(Spacing.S2))
-        Text("دقایق مطالعه به تفکیک درس", style = MaterialTheme.typography.titleMedium)
+   // 4dp rule 12dp in from the RTL start (physical right), fixed to the
+   // viewport. CenterStart, not CenterEnd: in forced RTL, End is the LEFT.
+   Box(Modifier.fillMaxSize()) {
+    com.hamdars.app.ui.screens.today.MarginRuleHost(
+        Modifier
+            .align(Alignment.CenterStart)
+            .padding(start = 12.dp),
+    )
+    Column(
+        Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(start = 26.dp, end = 24.dp, top = 24.dp, bottom = 24.dp),
+    ) {
+        // The back affordance stays a real button — this is a pushed route, not
+        // a tab, and the mockup has no back control to copy.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    "بازگشت",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(Spacing.S2))
+            Column {
+                Text(
+                    "گزارش هفتگی",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    state.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        com.hamdars.app.ui.screens.today.SectionHead(
+            title = "دقایق مطالعه به تفکیک درس",
+            actionLabel = null,
+            onAction = null,
+        )
         if (state.bars.isEmpty()) {
             Text(
                 "هنوز سابقه مطالعه‌ای برای این هفته نیست",
@@ -245,4 +283,5 @@ fun WeeklyReportScreen(onBack: () -> Unit, viewModel: WeeklyReportViewModel = hi
             }
         }
     }
+    } // Box(fillMaxSize)
 }

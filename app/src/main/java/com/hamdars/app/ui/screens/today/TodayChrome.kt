@@ -204,7 +204,16 @@ fun PaperHeroCard(
     }
 }
 
-/** `.row` — the workhorse list card: hairline, 12dp radius, 12x14 padding. */
+/**
+ * `.row` — the workhorse list card: hairline, 12dp radius, 12x14 padding.
+ *
+ * Always fills the available width. A list row that wrapped its content looked
+ * fine in a two-line list and fell apart in the More screen, where every row
+ * had a different label length and the column right-aligned them all to the
+ * same start edge — a cascade of ragged left edges that read as a layout bug
+ * rather than as a list. The mockup's `.row` is a block-level element; so is
+ * this.
+ */
 @Composable
 fun PaperRow(
     modifier: Modifier = Modifier,
@@ -215,7 +224,7 @@ fun PaperRow(
         shape = RoundedCornerShape(HamShapes.Row),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, hairline()),
-        modifier = modifier.then(
+        modifier = modifier.fillMaxWidth().then(
             if (onClick != null) Modifier.hamPress(onClick = onClick) else Modifier,
         ),
     ) {

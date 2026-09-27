@@ -445,10 +445,17 @@ checking it against the actual codebase. Decisions, with the evidence that force
       allowed" (REBUILD §5.3). Inject `AiSettingsRepository` into `AiAssistant`, route
       `refineWithAi` + `adviseStudy` through the policy, pin it with a new
       `AiSafetyPolicyTest` (toggle off ⇒ no course names in the prompt).
-- [ ] **0.3** `docs`: `STATUS_FOR_REVIEW.md` §4's "two lineages" item is **stale** —
+- [x] **0.3** `docs`: `STATUS_FOR_REVIEW.md` §4's "two lineages" item is **stale** —
       resolved by `2f67dd3`; `integration` is an ancestor of `master` and
-      `origin/master == master` (0/0). Close it, then regenerate with
-      `bash tooling/gen_status.sh` (never hand-edit §1/§2).
+      `origin/master == master` (0/0). Closed. **The regeneration then destroyed the
+      design-phase-3 handover** at the bottom of the file: `render` writes with `>`
+      and only ever emitted through §5, so hand-written content below it was
+      silently overwritten (and it was numbered `## 5.`, colliding with the
+      generated `## 5. Regenerating`). Fixed the script — a preserved
+      `## 6. Session log`, placeholders that no longer double-print their header,
+      and the missing header line on the new block — recovered the handover from
+      git, and confirmed **idempotency** (run twice, zero diff). Second time this
+      script has silently lost a section.
 - [ ] **A2** `feat(ai)`: `EnhancedPersianParser` — pure Kotlin, JVM-testable, works with
       AI off. Wraps `QuickAddParser`, does not replace it. Multi-intent split on a
       space/ZWNJ-bounded standalone «و» / «،» that must NOT break «امروز»/«روز»/«هفته»;

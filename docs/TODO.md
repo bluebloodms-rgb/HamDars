@@ -662,3 +662,45 @@ proxy routing and persistence are already proven and unchanged.
   `/v1/models` gateway** — proven against loopback only, and the owner has undertaken to test one. Also
   noted: `AiRemoteConfig.retryMax` is **reserved** (no reader yet) for future 9Router-style multi-endpoint
   routing and must not be deleted — see the comment on the field.
+
+## Work plan — owner decisions 2026-09-27 (execution order 1 → 2 → 3)
+
+Committed **before** execution begins, per the session rule that the repo is the memory.
+
+- [ ] **Phase 1 — AI-settings deltas against `19-ai-settings.html`.** This is the user-facing
+  half of D1/D2; without it, model fetch and proxy are invisible. Deliver: **search box**
+  in the model sheet, **radio selection**, **refresh action**, **recommended badge**,
+  **proxy sub-screen with «آزمون اتصال»**, and the **settings-list layout** (setting
+  groups of value-rows) instead of stacked cards. Mandatory **RTL walk** and a
+  **side-by-side** against the mockup. «آزمون اتصال» must exercise the **full real path**
+  — proxy **and** auth **and** a `max_tokens=5` request — and surface the Persian string
+  from the existing `AiError` table on failure. **Empty and failed model-list states
+  included.** Must not regress existing functionality (endpoint, key management, on-device
+  model import, consent).
+- [ ] **Phase 2 — multi-clause QuickAdd as STACKED DRAFTS** (owner chose stacked, not chat
+  routing). `DraftPreview` renders **all** parsed intents in one stacked card: a row each
+  with title + course dot + due chip, each with a **checkbox, all checked by default**;
+  unchecking greys the row. **One** confirm applies all checked drafts **in one
+  transaction**; if any create fails the whole batch **rolls back** and shows the Persian
+  error — never a silent partial success. Cap the stack at **4** with the Persian note
+  «بیشتر از ۴ مورد؛ بقیه را جداگانه بگو». Tests: a 4-intent sentence → 4 rows → uncheck one
+  → 3 created; an idempotent rollback test on failure; a single-clause sentence behaving
+  **identically to today** (regression).
+- [ ] **Phase 3 — B17 16 KB page alignment, standalone maintenance.** AGP **8.2.2 → 8.5+**
+  (and `tasks-genai` if required) so `.so` entries are 16 KB-page aligned; **verify every
+  `.so` offset `%16384 == 0`** with `unzip -v`. Then a full regression: unit suite, both
+  builds, on-device golden paths (**today walk, quick-add, vocab session, pomodoro
+  start/RESET**), the scripted **tab-storm**, and a **fresh reinstall showing NO 16 KB
+  dialog**. Bump `targetSdk` 34 → 35 **only if** AGP 8.5 requires it, with an
+  edge-to-edge insets review and before/after screenshots. **One commit per step. If AGP
+  8.5 breaks anything material (Compose compatibility, R8), STOP and report rather than
+  pushing through.**
+
+### Standing rules for all three phases
+- One commit per step; push at session end; `git fetch` first and keep `master == origin/master`.
+- `AppClock` remains the only source of `now()`; run the stray-`now()` grep before every commit.
+- Services own validation, never the ViewModel or UI layer.
+- Audit `python3 tooling/audit_strings.py` must exit 0 (Persian spelling, ZWNJ).
+- Unit green + audit 0 + both builds green + install + 0 `FATAL|AndroidRuntime`.
+- RTL checked **before** polish, naming the RTL-prone elements in each commit message.
+- Room schema and `BACKUP_VERSION` stay **6** unless a change forces a migration.

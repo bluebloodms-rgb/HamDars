@@ -3535,3 +3535,99 @@ write is unverified; the transaction, the compensation and the idempotent rollba
 proven by `TaskBatchTest` against fakes, and the card's selection logic by
 `StackedDraftsTest`. Confirming would have written four tasks into the owner's real
 data for the sake of a screenshot.
+
+---
+
+## 2026-09-27 — Phase 3: B17, 16 KB page alignment (AGP 8.2.2 → 8.5.2)
+
+**B17 is FIXED.** A fresh install shows no 16 KB dialog, and the `.so`'s data offset is
+16 KB aligned in both the debug and release APKs.
+
+### Gradle moved too, and that is not optional
+
+AGP 8.5 requires **Gradle 8.7**, and the wrapper was on 8.5 — so the two are one change
+(`gradle-8.7-bin.zip` + `com.android.application 8.5.2`). Neither `dl.google.com` nor
+`services.gradle.org` is directly reachable from this environment; the configured Aliyun
+and Tencent mirrors do serve AGP 8.5.2, and the Gradle distribution resolves through the
+redirect. This build therefore could not be `--offline`, which is the one deviation from
+the offline-first rule in AGENTS.md, and it is recorded rather than hidden.
+
+### The owner's specified check measures the wrong thing — and would have sent us hunting
+
+The instruction was "verify every `.so` offset `%16384==0` with `unzip -v`". Run
+literally, that still reports `NOT ALIGNED` on the fixed build:
+
+```
+lib/arm64-v8a/libllm_inference_engine_jni.so   header=19468094  %16384 = 10950
+```
+
+`unzip -v` prints the offset of the **local file header**, not of the file's data. AGP
+aligns the data by padding the extra field — here by **12408 bytes** — so:
+
+```
+DATA offset = 19468094 + 30 (header) + 44 (name) + 12408 (extra) = 19480576
+19480576 % 16384 = 0   ALIGNED
+```
+
+`tooling/check_16kb_alignment.py` computes the data offset straight from the zip
+structure, which is the same quantity the platform's own installer check uses. It also
+needs no build-tools that understand `zipalign -P 16` (only 34.0.0 is installed here,
+which predates the flag). **Without comparing the two measurements, this looks exactly
+like "AGP 8.5.2 did nothing".**
+
+`targetSdk` was **not** raised to 35: alignment is achieved by AGP alone, and 35 would
+force edge-to-edge, so the insets review the owner anticipated is not needed. The
+staged read of the instruction ("only if AGP 8.5 requires it") resolves to *not
+required*.
+
+### Owner data was secured, wiped by the required fresh install, and restored
+
+`adb uninstall` is on the never-run list until the owner's data is secured. Secured
+three ways first: a `pretest_backup.sh` backup, a full DB+WAL pull, and a copy of the
+newest JSON export into `recovery/backup/` (all gitignored). The fresh install then
+wiped the database as expected.
+
+The restore took three attempts, each instructive:
+1. `--es path /sdcard/Download/...` → `EACCES`, scoped storage blocks the app.
+2. a *relative* path → `ENOENT` at `/`, because `BackupDebugReceiver` does
+   `File(path)` and the process cwd is `/`, not the app's files dir.
+3. the absolute `/data/user/0/com.hamdars.app/files/restore.json` → worked.
+
+But the JSON export came back **short two tables**: `study_logs` and
+`vocab_review_logs` were 1 before the wipe and 0 after, because the chosen export
+predated those rows. Row counts in a backup file are exactly the kind of quiet
+incompleteness the digest exists to catch. Restored from the pulled DB+WAL pair
+instead, and the 15-table digest is now **byte-identical to pre-wipe**.
+
+### Cases
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| P3.1 | AGP 8.5.2 + Gradle 8.7 build | `assembleDebug` | PASS — no material breakage |
+| P3.2 | **`.so` data offset is 16 KB aligned** — the actual requirement | `tooling/check_16kb_alignment.py` | PASS — 19480576 % 16384 = 0 |
+| P3.3 | The same for the R8 release APK | same | PASS |
+| P3.4 | `unzip -v` header offset still unaligned — **the check that lies** | `unzip -v` | REPORTED, see above |
+| P3.5 | **Fresh reinstall shows NO 16 KB dialog** (the owner's decisive test) | `adb uninstall` + `adb install` + launch | PASS |
+| P3.6 | Golden 1 — Today walk | on device | PASS — `2026-09-28_agp85_today.png` |
+| P3.7 | Golden 2 — quick-add, stacked card | on device | PASS — «۲ مورد» / «ثبت ۲ مورد» |
+| P3.8 | Golden 3 — vocab list + session screen | on device | PASS — `2026-09-28_agp85_vocab{,_session}.png` |
+| P3.9 | Golden 4 — pomodoro start | on device | PASS — counting ۲۴:۵۲, phase «تمرکز» |
+| P3.10 | Golden 4 — pomodoro RESET via the mandated broadcast | `am broadcast … RESET_POMO` | PASS — «۰۰:۰۰» / «آماده‌ای؟», service count 0 |
+| P3.11 | **RESET provably wrote nothing** | `study_logs` + full digest | PASS — byte-identical to pre-wipe |
+| P3.12 | Weekly-plan screen with restored owner data | on device | PASS |
+| P3.13 | **Scripted tab-storm**, 5 tabs × 12 passes = 60 transitions | on device | PASS — 0 FATAL, 0 ANR, 0 StrictMode/leak |
+| P3.14 | Whole suite | `testDebugUnitTest` | PASS — **595/595**, 0 failures |
+| P3.15 | R8 release build | `assembleRelease` | PASS |
+| P3.16 | String audit | `audit_strings.py` | PASS — exit 0 |
+| P3.17 | Owner data restored after the wipe | 15-table digest | PASS — byte-identical |
+
+### Not verified / noted
+
+- **No compose-compatibility or R8 regression appeared**, so the owner's
+  "stop and report rather than push through" condition was not triggered.
+- The **vocab session screen rendered but showed «کارتی برای مرور نیست»** — the owner's
+  single card was already reviewed, so no card was actually flipped. The screen and its
+  stats loaded without error; a real review was not exercised.
+- `~/.gradle` and the wrapper distribution are now populated with Gradle 8.7 and
+  AGP 8.5.2. Later builds should work `--offline` again once the cache is warm; this
+  session's build was online.

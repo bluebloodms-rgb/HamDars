@@ -4,7 +4,7 @@
      Sections 3, 4 and 6 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-09-28 06:18 +0330 · repo `master` · HEAD `60be292` (feat(tasks): multi-clause quick-add as stacked drafts, applied all-or-the-checked) · uncommitted files: 9
+Generated: 2026-09-28 06:19 +0330 · repo `master` · HEAD `4261819` (build: AGP 8.2.2 -> 8.5.2 for 16 KB page alignment, and the check that proves it) · uncommitted files: 2
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -74,15 +74,19 @@ Open work list: **`docs/TODO.md`**. `HANDOFF.md` is retired (pointer only).
   decision. The LOCAL state *was* verified through the real route (More → گفتگو با
   همیار), input correctly absent. So the layout is proven; **a real round trip
   through a live endpoint is not.**
-- **The AI settings screen has a reference that arrived after D1/D2 shipped
-  (2026-09-27).** `19-ai-settings.html` wants a search box and radio selection in
-  the model list, a refresh action, a recommended-model badge, the proxy as a
-  sub-screen with «آزمون اتصال», and settings laid out as a settings *list*
-  rather than stacked cards. D1/D2 shipped the same day against **no** reference,
-  so the behaviour is proven but the treatment diverges. The specific deltas are
-  written out in `docs/TODO.md` under «open deltas from mockup 19-ai-settings»;
-  they are a visual pass, not a rewrite, and were left out of the chat change
-  because they were not the ask.
+- **The AI settings screen: `19-ai-settings.html` deltas are now IMPLEMENTED (2026-09-27).**
+  Closed in Phase 1 — search box, radio selection, refresh, recommended badge, proxy sub-screen
+  with «آزمون اتصال», and the settings-list layout all ship. What remains unverified is only
+  the *network* half: the model list and probe behaviour are proven against loopback sockets in
+  `ConnectionProbeTest`, and the UI states were rendered on device through the debug preview host,
+  because `adb reverse` carries no traffic on this device. See the cleartext note below.
+- **A documented workflow was silently broken and is now fixed (2026-09-27).** REBUILD §5
+  documents the owner's setup as `http://localhost:20128/v1` over `adb reverse`, but `targetSdk`
+  34 makes Android's `usesCleartextTraffic` default false, so the app could not open that socket
+  at all and «آزمون اتصال» reported «خطای شبکه» for a gateway that was up. Fixed with a
+  network security config permitting cleartext for loopback addresses only
+  (`127.0.0.1`, `localhost`, `10.0.2.2`), which never leave the device.
+
 - **Remote `adviseStudy` latency < 30s (item 2).** Still unmeasurable: the
   owner's gateway at `localhost:20128` is down (502) and no authenticated
   timing run has been possible. The contract is locked by tests; the tuning

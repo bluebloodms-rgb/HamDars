@@ -647,7 +647,7 @@ The reference wants:
 Each is a visual-treatment change, not a behaviour change; the underlying fetch,
 proxy routing and persistence are already proven and unchanged.
 
-- [ ] **QuickAdd collapses a multi-clause sentence to one task (found on device 2026-09-27, NOT a parser bug).** Typing
+- [x] **QuickAdd collapses a multi-clause sentence to one task (found on device 2026-09-27, NOT a parser bug).** Typing
   `گزارش کار ننوشتم و گزارش کار نرفتم و گزارش کار نخوندم و رفع جلوی مشکل شبکه` into the quick-add bar parses
   correctly — `EnhancedPersianParser` returns **4** CREATE_TASK intents, one per clause, with the right titles — but
   `QuickAddBar.kt` `DraftPreview` renders a single `TaskDraftResult.Parsed`, so the sheet shows one task and the user
@@ -667,7 +667,7 @@ proxy routing and persistence are already proven and unchanged.
 
 Committed **before** execution begins, per the session rule that the repo is the memory.
 
-- [ ] **Phase 1 — AI-settings deltas against `19-ai-settings.html`.** This is the user-facing
+- [x] **Phase 1 — AI-settings deltas against `19-ai-settings.html`.** This is the user-facing
   half of D1/D2; without it, model fetch and proxy are invisible. Deliver: **search box**
   in the model sheet, **radio selection**, **refresh action**, **recommended badge**,
   **proxy sub-screen with «آزمون اتصال»**, and the **settings-list layout** (setting
@@ -677,7 +677,7 @@ Committed **before** execution begins, per the session rule that the repo is the
   from the existing `AiError` table on failure. **Empty and failed model-list states
   included.** Must not regress existing functionality (endpoint, key management, on-device
   model import, consent).
-- [ ] **Phase 2 — multi-clause QuickAdd as STACKED DRAFTS** (owner chose stacked, not chat
+- [x] **Phase 2 — multi-clause QuickAdd as STACKED DRAFTS** (owner chose stacked, not chat
   routing). `DraftPreview` renders **all** parsed intents in one stacked card: a row each
   with title + course dot + due chip, each with a **checkbox, all checked by default**;
   unchecking greys the row. **One** confirm applies all checked drafts **in one
@@ -686,7 +686,7 @@ Committed **before** execution begins, per the session rule that the repo is the
   «بیشتر از ۴ مورد؛ بقیه را جداگانه بگو». Tests: a 4-intent sentence → 4 rows → uncheck one
   → 3 created; an idempotent rollback test on failure; a single-clause sentence behaving
   **identically to today** (regression).
-- [ ] **Phase 3 — B17 16 KB page alignment, standalone maintenance.** AGP **8.2.2 → 8.5+**
+- [x] **Phase 3 — B17 16 KB page alignment, standalone maintenance.** AGP **8.2.2 → 8.5+**
   (and `tasks-genai` if required) so `.so` entries are 16 KB-page aligned; **verify every
   `.so` offset `%16384 == 0`** with `unzip -v`. Then a full regression: unit suite, both
   builds, on-device golden paths (**today walk, quick-add, vocab session, pomodoro

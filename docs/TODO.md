@@ -756,3 +756,48 @@ Committed **before** execution begins, per the session rule that the repo is the
   `topStart` tail (NOT `TopEnd` — that is the physical left under forced RTL), FAB is
   `BottomEnd` (= physical left), `.margin-rule` is start-side, and progress rings fill
   right-to-left which `Canvas` does not inherit.
+
+## B-phase close-out (2026-09-27/28)
+
+All five work items done and pushed. Full evidence in TEST_REPORT.md.
+
+- [x] **B-brief-1** chat screen vs `18-chat.html`. Two real fixes: the bubble **tail was on the
+  BOTTOM** (mockup: `border-top-*-radius: 6px`, i.e. TOP at the bubble's own side) and the **mode
+  chip wrapped at fontScale 130%** (`روی سرور` broke onto two lines, the pill grew into an oval).
+  The audit's headline trap — user bubble at `Alignment.TopEnd` — was **not** present: the code
+  expresses alignment as `Arrangement.Start`/`Arrangement.End`. Verified on device from the
+  accessibility tree, not by eye.
+- [x] **B-brief-2** GAP-1 badge wording now «پیشنهاد هم‌درس» (matches the reference verbatim,
+  pinned by a literal test) and GAP-2 the selected row carries **both** marks: `check` leading
+  (right) and `check_circle` trailing (left).
+- [x] **B-brief-3** the modal confirmation inherits the chat grid, recorded in DECISIONS §13. Real
+  defect found by building it against the gallery: **both confirmation surfaces were 44dp**, under
+  the package's own 48dp minimum (`17-component-gallery.html` `.btn{height:48px}`, DESIGN_SPEC §9
+  and §11). Now 48dp, measured on device as 126px @ 420dpi = exactly 48dp.
+- [x] **B-brief-4** fontScale 130% sweep across all 5 tab roots (GAP-5), with
+  `tooling/fontscale_sweep.py`. Two real fixes: More-screen rows measured **41.9dp** (now 58.3dp),
+  and weekly class blocks got a 48dp height floor (defensive — recorded as **unproven**, no short
+  class exists in the owner's timetable). The sweep itself produced **6 false positives** across
+  three wrong measurement strategies; all 6 were settled by direct measurement and the tool now
+  reports CANDIDATES rather than claiming a PASS it cannot justify.
+- [x] **B-brief-5** regression: 606/606, both builds, 16 KB alignment, audit 0, all four golden
+  paths, 60-transition tab-storm with 0 FATAL / 0 ANR, STATUS regenerated.
+- [ ] **OPEN — a data incident I caused, cause unexplained.** Two 25-minute `POMODORO` `study_logs`
+  rows and one task were written into the owner's real data during this session. Both study logs
+  are the exact failure AGENTS.md's cleanup rule documents. Every pomodoro start was followed by
+  the mandated `RESET_POMO` broadcast **and** a clean `study_logs` check, so the count was verified
+  unchanged at each step and rose anyway. Cleaned up (`study_logs` 3→1, `tasks` 3→2) after
+  securing the current state first; `sessions` 9→11 is the owner's own course data and was left
+  alone. **The mechanism is not reconstructed and is not guessed at.** Worth understanding before
+  the next timer test, because the AGENTS.md rule is evidently not sufficient on its own.
+
+## Standing notes for whoever continues
+
+- `docs/design/HamDars_Hashiynevis_Design_Package/` is the **only** design package; the root copy
+  was deleted. The audit is `docs/design/DESIGN_PACKAGE_AUDIT.md`, the reference PNGs are
+  `docs/design/reference/` (regenerate with `tooling/render_mockups.py`).
+- B-phase chat references exist and were implemented once (B1, `f154402`); the B-phase brief was a
+  verification pass, and its findings are in TEST_REPORT rather than in new screens.
+- **The mockup is a device, not a screenshot**: two preview activities ignore `am start` extras
+  unless the process is stopped first, and Persian text needs `ADB_INPUT_B64` with
+  `com.android.adbkeyboard` set. Getting either wrong produces a confident wrong result.

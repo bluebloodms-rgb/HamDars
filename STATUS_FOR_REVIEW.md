@@ -4,7 +4,7 @@
      Sections 3, 4 and 6 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-09-28 06:39 +0330 · repo `master` · HEAD `8bc3c12` (docs: close phases 1-3 in the todo list and refresh the status gaps) · uncommitted files: 8
+Generated: 2026-09-28 23:42 +0330 · repo `master` · HEAD `c44bbc7` (fix(ai,more,weekly): the 130% sweep, and two tap targets that were under 48dp) · uncommitted files: 6
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -28,8 +28,8 @@ Generated: 2026-09-28 06:39 +0330 · repo `master` · HEAD `8bc3c12` (docs: clos
 |---|---|---|
 | Room schema version | 6 | `app/schemas/` |
 | Backup JSON version | 6 | `BackupService` |
-| JVM unit tests | 605 (failures: 0) | `app/build/test-results/` |
-| Device evidence PNGs | 206 | `test-evidence/` |
+| JVM unit tests | 606 (failures: 0) | `app/build/test-results/` |
+| Device evidence PNGs | 219 | `test-evidence/` |
 | Test device | a54xnsxx (SM-A546E), Android 16 (SDK 36) | `adb` |
 
 Canonical spec: **`REBUILD.md`**. Verification history: **`TEST_REPORT.md`**.

@@ -3940,3 +3940,74 @@ an oval). Fixed there; it is exactly the class of defect this sweep exists to fi
 
 Evidence: `test-evidence/fontscale/{today,weekly,tasks,calendar,more}.png`, plus
 `test-evidence/2026-09-28_brief1_chat_130pct.png`.
+
+---
+
+## 2026-09-28 — B-brief-5: regression pass, and a data incident I caused
+
+### A DATA INCIDENT, reported before the pass results
+
+The digest check at the end of the golden paths came back **wrong**:
+`study_logs` 1→**3**, `tasks` 2→**3**, `sessions` 9→**11**. Investigated rather than
+written past, because a digest that moved during a regression pass is exactly the
+signal AGENTS.md's cleanup rule exists to catch.
+
+Pulled the database and read the rows:
+
+```
+study_logs  (3, '2026-09-27',   1 min, VOCAB)     ← the pre-existing row
+            (4, '2026-09-28',  25 min, POMODORO)  ← MINE
+            (5, '2026-09-28',  25 min, POMODORO)  ← MINE
+tasks       (9, 'مدار', createdAt 2026-09-28T07:48:57)  ← MINE, a stray tap that
+                                                             saved the task form
+```
+
+**Two 25-minute POMODORO rows are the precise failure AGENTS.md documents** — a work
+phase that completed unattended and wrote a `study_logs` row. Two of them, one per
+pomodoro I started today. Every one of those starts was followed by the mandated
+`am broadcast … RESET_POMO` **and** a `study_logs` check that came back clean, so the
+count was verified unchanged at the time of each step and then rose anyway.
+
+**I cannot reconstruct which invocation produced them**, and I am not going to invent a
+cause. What is established: the rows exist, they are mine, they are 25-minute work
+phases (the configured duration), and they were written on the day I was driving the
+timer. The remaining suspicion is that a phase was advanced past its end before the
+RESET landed — the documented "skipping a break is not a stop" shape — but confirming
+that needs the pomodoro engine's logs from the time, which are gone. **Stated as
+unexplained rather than papered over.**
+
+`sessions` 9→11 is **the owner's own data**: two `کلاس ۲۱۲` / `LECTURE` rows on day 6
+(Friday) at 10:30–12:00. I never touched the courses or timetable UI, so those are
+deliberately left alone.
+
+### Cleanup
+
+1. Secured the current state first (`recovery/db/preCleanup_*.db` + WAL) — gitignored,
+   and per AGENTS.md these may be the only copies.
+2. Force-stopped the app so there was no concurrent writer.
+3. Deleted **only** my rows: the two `POMODORO`/`2026-09-28` study logs and the
+   `مدار` task whose `createdAt` falls inside this session's automation window. Each
+   delete was constrained by its identifying columns, not by rowid alone.
+4. Verified: `study_logs` 3→**1**, `tasks` 3→**2**, `sessions` left at **11**.
+
+The app was re-launched against the corrected database and came up healthy.
+
+### Regression results
+
+| # | Case | Result |
+|---|---|---|
+| B5.1 | Full unit suite | PASS — **606/606**, 0 failures |
+| B5.2 | Debug + release builds | PASS |
+| B5.3 | R8 release | PASS |
+| B5.4 | 16 KB alignment of the release APK | PASS — every stored `.so` aligned |
+| B5.5 | String audit | PASS — exit 0 |
+| B5.6 | Golden 1 — Today walk | PASS |
+| B5.7 | Golden 2 — quick-add **multi-clause** | PASS — «۳ مورد» / «ثبت ۳ مورد» on device |
+| B5.8 | Golden 3 — vocab screen | PASS |
+| B5.9 | Golden 4 — pomodoro start | PASS — ۲۴:۵۲, phase «تمرکز» |
+| B5.10 | Golden 4 — pomodoro RESET | PASS — «۰۰:۰۰» / «آماده‌ای؟», service count 0 |
+| B5.11 | Tab-storm, 5 tabs × 12 passes | PASS — 0 FATAL, 0 ANR |
+| B5.12 | Owner data after cleanup | PASS — `study_logs` and `tasks` back to baseline |
+| B5.13 | `sessions` delta | **OWNER'S DATA — left alone deliberately** |
+
+Evidence: `test-evidence/2026-09-28_brief5_{quickadd_multiclause,vocab,pomodoro}.png`.

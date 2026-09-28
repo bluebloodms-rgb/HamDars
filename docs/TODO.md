@@ -741,14 +741,16 @@ Committed **before** execution begins, per the session rule that the repo is the
   shipped. Annotate as superseded.
 - [x] **GAP-5** `fontScale 130%` is mandated by DESIGN_SPEC §11 and has not been swept on these
   surfaces. Run it inside the B-phase per-screen loop.
-- [ ] **OWNER DECISION — which package copy is canonical.** `HamDars_Hashiynevis_Design_Package/`
-  (root, `d0eabde`) and `docs/design/HamDars_Hashiynevis_Design_Package/` (`35a5a79`) are
-  **byte-identical, 30 files each, both tracked**. Two copies of a design source will drift, and a
-  drifted mockup still looks authoritative. `docs/design/` is recommended (DECISIONS.md and
-  reference/ already live there). Nothing was deleted or moved.
-- [ ] **OWNER DECISION — Lottie.** `MICRO-INTERACTIONS.md` suggests Lottie celebration animations
-  from lottiefiles.com (optional, with a licensing caveat). Lottie is **not** a dependency and
-  would be one. Standing rules win: no-by-default until explicitly decided.
+- [x] **OWNER DECISION — which package copy is canonical: `docs/design/`.** The two copies were
+  byte-identical (30 files each, both tracked: root in `d0eabde`, `docs/design/` in `35a5a79`).
+  The root duplicate is **deleted**; `docs/design/HamDars_Hashiynevis_Design_Package/` is
+  canonical, `README.md` names it, and every live reference (REBUILD §4.3, `Theme.kt`,
+  `HamEmptyState.kt`, `TodayChrome.kt`, `DECISIONS.md`) now points at the new path. The
+  historical `TEST_REPORT.md` entry is left as-written because it is a log of what happened.
+- [x] **OWNER DECISION — Lottie: NO for now, zero-dep stands.** The Canvas celebrations ship and
+  work. If a future owner review finds them cold, Lottie becomes a **properly-scoped dependency
+  decision** (cache population, R8 surface, licensing) — never a drive-by. The deferral is
+  recorded in `docs/design/DECISIONS.md` §12 so it is not re-litigated every session.
 - [ ] **RTL walk is mandatory and the list is written down.** Per-screen RTL-prone elements are
   enumerated in the audit. The headline traps: chat user bubble must be `Alignment.TopStart` with
   `topStart` tail (NOT `TopEnd` — that is the physical left under forced RTL), FAB is

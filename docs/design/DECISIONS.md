@@ -1,6 +1,6 @@
 # Design decisions — «حاشیه‌نویس»
 
-Deviations from `HamDars_Hashiynevis_Design_Package/mockups/*.html` that are
+Deviations from `docs/design/HamDars_Hashiynevis_Design_Package/mockups/*.html` that are
 **deliberate**. A future session reading only the mockups will see these as
 mistakes and "helpfully" revert them. Each line says why, so the reasoning
 survives even when the code does not look obviously right.

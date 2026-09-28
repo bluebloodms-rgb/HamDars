@@ -107,7 +107,7 @@ private fun EmptyArt(art: HamEmptyArt, modifier: Modifier = Modifier) {
 }
 
 // The four empty-state marks are a direct port of
-// `HamDars_Hashiynevis_Design_Package/assets/empty-*.svg`, which are drawn on a
+// `docs/design/HamDars_Hashiynevis_Design_Package/assets/empty-*.svg`, which are drawn on a
 // 180x150 grid. They are Canvas rather than XML vector drawables on purpose:
 // the SVGs colour their strokes with `currentColor` and the accent custom
 // properties `--p/--s/--t`, and Compose's palettes publish no XML theme

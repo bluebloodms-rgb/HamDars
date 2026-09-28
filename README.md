@@ -273,6 +273,8 @@ and the vocabulary terms are still present, and runs in CI-able mode.
       TEST_REPORT), weekly-insight / goal-breakdown capabilities (v2),
       home-screen widget, multi-semester / sync (out of scope by design)
 
+Design package canonical location: `docs/design/HamDars_Hashiynevis_Design_Package/`
+
 ## License & credits
 
 - App code: personal project, all rights reserved by the owner.

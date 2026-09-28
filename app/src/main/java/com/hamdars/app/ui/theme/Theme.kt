@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.LayoutDirection
 /**
  * «حاشیه‌نویس» — the app as a well-kept paper notebook: warm paper, ink
  * hierarchy, green study marks, restrained terracotta for urgency.
- * Source of truth: `HamDars_Hashiynevis_Design_Package/DESIGN_SPEC.md` §2 and
+ * Source of truth: `docs/design/HamDars_Hashiynevis_Design_Package/DESIGN_SPEC.md` §2 and
  * `BUILD_PROMPT.md` (Phase 1 = tokens only). This supersedes the v3 "Blossom"
  * palette that shipped in the D0–D7 pass.
  *

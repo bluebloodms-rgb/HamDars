@@ -413,7 +413,7 @@ Vazirmatn 400/500/600/700 (bundled `R.font`, OFL) — the only family.
 **Direction «حاشیه‌نویس» (2026-09-27) — supersedes the v3 "Blossom" tokens.**
 The app is a well-kept paper notebook: warm paper, ink hierarchy, green study
 marks, restrained terracotta. Source of truth is
-`HamDars_Hashiynevis_Design_Package/` — `DESIGN_SPEC.md` + `BUILD_PROMPT.md`
+`docs/design/HamDars_Hashiynevis_Design_Package/` — `DESIGN_SPEC.md` + `BUILD_PROMPT.md`
 for tokens, `mockups/*.html` as the per-screen pixel reference, and
 `assets/*.svg` for the empty-state language. Files: palette `Theme.kt`, shapes
 `Shape.kt`, motion `Motion.kt`, type `Type.kt`, semantic `DesignTokens.kt`.

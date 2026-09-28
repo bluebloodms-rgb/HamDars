@@ -39,7 +39,7 @@ import com.hamdars.app.ui.theme.HamShapes
 
 /**
  * The «حاشیه‌نویس» page grammar, ported from
- * `HamDars_Hashiynevis_Design_Package/mockups/01-today.html` and reusable by the
+ * `docs/design/HamDars_Hashiynevis_Design_Package/mockups/01-today.html` and reusable by the
  * rest of Phase 3. Every value here is the mockup's, not a guess.
  *
  * The mockup is a *visual* reference, not a feature list: the app has planner

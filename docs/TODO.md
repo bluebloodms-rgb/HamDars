@@ -719,3 +719,38 @@ Committed **before** execution begins, per the session rule that the repo is the
   «آزمون اتصال» themselves, which closes the loop. **Do not widen cleartext to the LAN to
   work around this** — LAN `http://` for a self-hosted Ollama is an explicitly rejected
   security tradeoff, documented in REBUILD §5.
+
+## Design-package audit (2026-09-27)
+
+`docs/design/DESIGN_PACKAGE_AUDIT.md` — full audit of the package before B-phase work.
+**Verdict: implementable after named fixes; no owner round-trip to the design AI needed.**
+
+- [x] **Reference PNG set generated** — `docs/design/reference/`, all 19 screens via the new
+  `tooling/render_mockups.py`. Both themes per file. The AGENTS.md rule required this and the
+  directory had been empty. A first hand-rolled attempt at a fixed window height silently
+  cropped the vertically-stacked mockups (19-ai-settings lost its whole «رفتار» group), which is
+  why the script renders tall and trims to content.
+- [x] **GAP-1** recommended badge reads «پیشنهاد همیار», mockup says «پیشنهاد هم‌درس» — rename
+  in `ModelHints` + its test. One word.
+- [x] **GAP-2** the selected model row in the mockup carries two check marks (leading + trailing);
+  shipped has one. Either add the trailing `check_circle` or record the simplification.
+- [x] **GAP-3** no mockup exists for the **modal** confirmation surface (`AiActionConfirmation`);
+  it inherits the chat action card's grid by assumption. Record a DECISIONS.md entry so the
+  next reader knows it was decided.
+- [x] **GAP-4** `BUILD_PROMPT.md` phase order lists chat #10 / AI settings #11; both already
+  shipped. Annotate as superseded.
+- [x] **GAP-5** `fontScale 130%` is mandated by DESIGN_SPEC §11 and has not been swept on these
+  surfaces. Run it inside the B-phase per-screen loop.
+- [ ] **OWNER DECISION — which package copy is canonical.** `HamDars_Hashiynevis_Design_Package/`
+  (root, `d0eabde`) and `docs/design/HamDars_Hashiynevis_Design_Package/` (`35a5a79`) are
+  **byte-identical, 30 files each, both tracked**. Two copies of a design source will drift, and a
+  drifted mockup still looks authoritative. `docs/design/` is recommended (DECISIONS.md and
+  reference/ already live there). Nothing was deleted or moved.
+- [ ] **OWNER DECISION — Lottie.** `MICRO-INTERACTIONS.md` suggests Lottie celebration animations
+  from lottiefiles.com (optional, with a licensing caveat). Lottie is **not** a dependency and
+  would be one. Standing rules win: no-by-default until explicitly decided.
+- [ ] **RTL walk is mandatory and the list is written down.** Per-screen RTL-prone elements are
+  enumerated in the audit. The headline traps: chat user bubble must be `Alignment.TopStart` with
+  `topStart` tail (NOT `TopEnd` — that is the physical left under forced RTL), FAB is
+  `BottomEnd` (= physical left), `.margin-rule` is start-side, and progress rings fill
+  right-to-left which `Canvas` does not inherit.

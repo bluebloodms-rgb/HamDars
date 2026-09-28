@@ -11,7 +11,7 @@ import com.hamdars.app.ai.model.ModelInfo
 internal object ModelHints {
 
     /**
-     * The «پیشنهاد همیار» badge: null for an ordinary model, or a short Persian
+     * The «پیشنهاد هم‌درس» badge: null for an ordinary model, or a short Persian
      * reason to badge it.
      *
      * The mockup badges **Gemini 2.5 Flash** with «سریع · پیشنهاد هم‌درس». There is
@@ -42,7 +42,7 @@ internal object ModelHints {
         // `split`, not `findAll`: a negated character class in `findAll` yields the
         // SEPARATORS, which is the opposite of what is wanted here.
         val tokens = id.lowercase().split(ID_TOKEN).filter { it.isNotEmpty() }
-        return if (tokens.any { it in FAST }) "پیشنهاد همیار" else null
+        return if (tokens.any { it in FAST }) BADGE else null
     }
 
     /**
@@ -57,6 +57,22 @@ internal object ModelHints {
      * `llama-3.1-8b` and `llama-3.1-18b` differ by a digit run, and any rule that
      * reads the size would badge a 70b model as cheap.
      */
+    /**
+     * The badge text, matching mockup `19-ai-settings.html` verbatim, which reads
+     * «سریع · پیشنهاد هم‌درس» — "a classmate's suggestion". Shipped as
+     * «پیشنهاد همیار» until the design-package audit (GAP-1) flagged the
+     * divergence: a badge that says something the reference does not is a
+     * difference a reviewer has to re-derive on every screen, and the reference
+     * is the spec.
+     *
+     * The mockup's «سریع » prefix is deliberately NOT copied. That half is
+     * per-model flavour text in the mockup, whereas this subtitle is built from
+     * what the gateway actually returned (`description`, `ownedBy`) plus this
+     * badge — hardcoding «سریع» would assert a speed claim the app has no way of
+     * knowing for an arbitrary id.
+     */
+    const val BADGE = "پیشنهاد هم‌درس"
+
     private val FAST = setOf(
         "flash", "mini", "haiku", "small", "turbo", "instant",
     )

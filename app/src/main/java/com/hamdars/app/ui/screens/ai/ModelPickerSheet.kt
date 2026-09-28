@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
@@ -170,10 +171,18 @@ fun ModelPickerSheet(
                                 title = model.display,
                                 subtitle = model.subtitleFor(pending),
                                 onClick = { pending = model.id },
+                                // Two marks on the selected row, because the
+                                // mockup has two: a `check` in the LEADING slot
+                                // (the radio position — start = the right in RTL)
+                                // and a `check_circle` in the TRAILING slot (the
+                                // confirmation, at the row's end). Shipped with a
+                                // single leading `CheckCircle`, which collapsed the
+                                // two ideas into one glyph and lost the row-end
+                                // confirmation the reference draws.
                                 leading = {
                                     Icon(
                                         if (selected) {
-                                            Icons.Default.CheckCircle
+                                            Icons.Default.Check
                                         } else {
                                             Icons.Default.RadioButtonUnchecked
                                         },
@@ -184,6 +193,17 @@ fun ModelPickerSheet(
                                             MaterialTheme.colorScheme.onSurfaceVariant
                                         },
                                     )
+                                },
+                                trailing = if (selected) {
+                                    {
+                                        Icon(
+                                            Icons.Default.CheckCircle,
+                                            contentDescription = "انتخاب این مدل",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                } else {
+                                    null
                                 },
                                 showDivider = true,
                             )

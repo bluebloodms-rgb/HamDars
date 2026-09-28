@@ -25,7 +25,7 @@ class ModelHintsTest {
             "gemini-2.5-flash", "gemini-2.5-flash-latest", "GPT-4.1-mini",
             "claude-3-5-haiku", "gpt-4o-mini", "phi-3-mini-4k-instruct",
         )) {
-            assertEquals("must be badged: $id", "پیشنهاد همیار", ModelHints.recommendationFa(id))
+            assertEquals("must be badged: $id", ModelHints.BADGE, ModelHints.recommendationFa(id))
         }
     }
 
@@ -41,7 +41,7 @@ class ModelHintsTest {
     @Test fun `the badge is case and separator insensitive`() {
         // Two gateways spell one model differently; the badge must not care.
         for (id in listOf("Gemini-2.5-Flash", "GEMINI_2_5_FLASH", "gemini 2.5 flash")) {
-            assertEquals("missed: $id", "پیشنهاد همیار", ModelHints.recommendationFa(id))
+            assertEquals("missed: $id", ModelHints.BADGE, ModelHints.recommendationFa(id))
         }
     }
 
@@ -77,6 +77,16 @@ class ModelHintsTest {
     @Test fun `an empty id is not badged`() {
         assertNull(ModelHints.recommendationFa(""))
         assertNull(ModelHints.recommendationFa("   "))
+    }
+
+    @Test fun `the badge wording matches the reference mockup verbatim`() {
+        // GAP-1, design-package audit 2026-09-27: the shipped badge read
+        // «پیشنهاد همیار» while `19-ai-settings.html` reads «پیشنهاد هم‌درس».
+        // Pinned as a literal here rather than only through the constant, because a
+        // test that asserts a constant against itself proves nothing — the whole
+        // point is that the WORD is the reference's word, so the reference's word
+        // has to appear in this file.
+        assertEquals("پیشنهاد هم‌درس", ModelHints.BADGE)
     }
 
     // ---- search ----

@@ -19,6 +19,17 @@ tooling/*
 # gen_status.sh generates STATUS_FOR_REVIEW.md — the doc is only regenerable
 # if the generator itself is in the repo.
 !tooling/gen_status.sh
+# Same argument for the rest of the deliverable tooling: these scripts are cited
+# by the TEST_REPORT and by commit messages as the PROOF for a decision, so a
+# fresh clone that lacks them has assertions no one can re-run. They were
+# un-ignored only in 2026-09-27, after selfcheck_seed.py,
+# check_16kb_alignment.py and render_mockups.py had been committed as messages
+# while silently absent from the tree.
+!tooling/selfcheck_seed.py
+!tooling/check_16kb_alignment.py
+!tooling/render_mockups.py
+# The index that says which script to run and what failure each one prevents.
+!tooling/README.md
 
 # Local device DB pulls (user data — never commit; see §12.1 run-as workflow)
 *.db

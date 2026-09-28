@@ -319,7 +319,17 @@ private fun Chip(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             icon?.invoke()
-            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                // Mockup `.chip { white-space: nowrap }`. Without this, «روی سرور»
+                // wrapped onto two lines at fontScale 130% and the pill grew into
+                // an oval — a mode chip whose height changes with the system font
+                // size is a layout jump on a control the user reads at a glance.
+                // Found in the 130% sweep, not by eye at the default scale.
+                maxLines = 1,
+                softWrap = false,
+            )
         }
     }
 }
@@ -342,11 +352,19 @@ private fun Bubble(message: ChatMessage.Said) {
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
+            // The 6dp tail is on TOP, at the bubble's own side: the mockup's
+            // `.bubble.user { border-top-right-radius: 6px }` and
+            // `.bubble.ai { border-top-left-radius: 6px }`. The shipped chat had it
+            // on the BOTTOM, which reads as a speech tail pointing at the next
+            // message rather than back at its author. Expressed with
+            // topStart/topEnd so it follows the bubble's own side automatically —
+            // writing the same corner twice for both roles is the bug this shape
+            // of expression prevents.
             shape = RoundedCornerShape(
-                topStart = 16.dp,
-                topEnd = 16.dp,
-                bottomStart = if (message.fromUser) 16.dp else 6.dp,
-                bottomEnd = if (message.fromUser) 6.dp else 16.dp,
+                topStart = if (message.fromUser) 6.dp else 16.dp,
+                topEnd = if (message.fromUser) 16.dp else 6.dp,
+                bottomStart = 16.dp,
+                bottomEnd = 16.dp,
             ),
             modifier = Modifier
                 // Mockup `.bubble { max-width: 82% }`. A percentage rather than a
@@ -357,10 +375,14 @@ private fun Bubble(message: ChatMessage.Said) {
                         Modifier.border(
                             width = 1.dp,
                             color = MaterialTheme.colorScheme.outlineVariant,
+                            // Same shape as the Surface above, so the 1dp border
+                            // traces the tail too. Kept in step with it on purpose:
+                            // two copies of a radius that disagree is a bug that
+                            // only shows on one bubble colour.
                             shape = RoundedCornerShape(
-                                topStart = 16.dp,
-                                topEnd = 16.dp,
-                                bottomStart = 6.dp,
+                                topStart = if (message.fromUser) 6.dp else 16.dp,
+                                topEnd = if (message.fromUser) 16.dp else 6.dp,
+                                bottomStart = 16.dp,
                                 bottomEnd = 16.dp,
                             ),
                         )

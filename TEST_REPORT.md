@@ -3708,3 +3708,90 @@ per-host allowlist, never a blanket LAN exception. Also recorded: `adb reverse` 
 no traffic on the current device, so the fetch stays loopback-verified /
 device-unverified, and widening cleartext to the LAN to work around that is precisely
 the change the section rejects.
+
+---
+
+## 2026-09-28 — B-brief-1: chat screen against `18-chat.html`
+
+B1 shipped in `f154402` against this same mockup, so this was a verification pass with
+two real fixes rather than a construction. The audit's per-screen RTL trap list was the
+checklist.
+
+### The headline trap was NOT present — and it is worth saying why
+
+The audit's top RTL risk was that a user bubble implemented from the mockup's physical
+CSS becomes `Alignment.TopEnd` in Compose, which under forced RTL is the physical
+**left**. The shipped chat does not have it, because `Bubble` expresses alignment
+**semantically**:
+
+```kotlin
+horizontalArrangement = if (message.fromUser) Arrangement.Start else Arrangement.End
+```
+
+Verified on device from the accessibility tree rather than by eye: the user bubble
+«انجام بده.» sits at x≈881 and the AI bubble «متوجه شدم…» at x≈460 on a 1080-wide
+screen. User = start = right, AI = end = left. Correct.
+
+### Two real defects found and fixed
+
+1. **The bubble tail was on the BOTTOM.** The mockup's `.bubble.user` has
+   `border-top-right-radius: 6px` and `.bubble.ai` has `border-top-left-radius: 6px` —
+   a 6dp tail on top, at the bubble's own side. The shipped shape had
+   `bottomStart/bottomEnd = 6.dp`, which reads as a tail pointing at the *next* message
+   rather than back at its author. Now `topStart`/`topEnd` are conditional on
+   `fromUser`, so the tail follows the bubble's own side automatically and the border
+   traces it too. Visible in `2026-09-28_brief1_chat_remote.png`: the green user bubble's
+   tight corner is now top-right.
+2. **The mode chip wrapped at fontScale 130%.** The mockup's `.chip` sets
+   `white-space: nowrap`; «روی سرور» broke onto two lines and the pill grew into an oval.
+   A control the user reads at a glance changing height with the system font size is a
+   layout jump. Fixed with `maxLines = 1, softWrap = false`; both chips now measure 58px
+   and 64px, single-line, at 130%. **Found by the sweep, not by eye at the default
+   scale** — which is the argument for doing the sweep at all.
+
+### Verified present and correct (no change needed)
+
+| Element | Evidence |
+|---|---|
+| Action card «این کار را انجام بدهم؟» + «ساخت کار» + parsed chips | on device |
+| Three actions, primary rightmost | «انجام بده» x=815, «ویرایش» x=540, «بی‌خیال» x=265 |
+| Thinking state | «در حال پاسخ‌گویی…» + three dots |
+| Mode chip | «حالت گفتگو» / «روی سرور» in REMOTE |
+| Composer | «پیامت را برای همیار بنویس…» + 48dp send at the physical left |
+| **LOCAL disabled state** | chip «روی دستگاه», subtitle «در حال استفاده از حالت محلی», notice «چت فقط در حالت اتصال به سرور در دسترسه.» + «تنظیمات هوش مصنوعی» action, and **no input field at all** — the mockup's "do not render a fake disabled text field" |
+| fontScale 130% | chips wrap to rows, three actions stay on one line, composer intact, nothing clipped |
+
+### One observed divergence, NOT changed — it is a product decision
+
+The mockup's LOCAL frame shows a **user message bubble, then an explanatory bubble**
+(«گفتگو با همیار در حالت محلی فعال نیست…»), and only then the `wifi_off` note. The
+shipped LOCAL state shows the note and the settings action, with **no thread**.
+
+That is defensible — in LOCAL mode there is no input, so a thread cannot be created, and
+an empty thread holding one explanation bubble is worse than a clean notice. But the
+mockup's frame is not arbitrary: it depicts *switching* from REMOTE to LOCAL with a
+conversation already in progress, which is the one real case the app can reach.
+
+**The question for the owner:** when a user switches REMOTE → LOCAL mid-conversation,
+should the existing thread stay visible above the notice, or be hidden? The shipped
+behaviour hides it. That is a product decision, not a visual one, so it is reported
+rather than guessed — and the mockup does not settle it, because the mockup is
+describing a state the app cannot produce on its own.
+
+### Cases
+
+| # | Case | Result |
+|---|---|---|
+| B1.1 | User bubble at RTL start (right), AI at RTL end (left) | PASS — x=881 / x=460 on 1080 |
+| B1.2 | Bubble tail on TOP at the bubble's own side | FIXED — was on the bottom |
+| B1.3 | Action card + three actions, primary rightmost | PASS |
+| B1.4 | Thinking state with three dots | PASS |
+| B1.5 | Mode chip «حالت گفتگو» / «روی سرور» | PASS |
+| B1.6 | Composer + 48dp send at the physical left | PASS |
+| B1.7 | LOCAL disabled state, no fake input | PASS |
+| B1.8 | fontScale 130% — chip must not wrap | FIXED — was wrapping |
+| B1.9 | fontScale 130% — nothing clipped | PASS |
+| B1.10 | Whole suite / audit / 0 FATAL | PASS — 605/605, exit 0, 0 |
+| B1.11 | REMOTE→LOCAL thread visibility on mode switch | **REPORTED, owner decision** |
+
+Evidence: `test-evidence/2026-09-28_brief1_chat_{remote,local,130pct}.png`.

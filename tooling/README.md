@@ -89,3 +89,21 @@ so a run that leaves a valid-but-EMPTY database is treated as a wipe.
 ## `webremote/`, `mock_openai.py`, `jdk-17.0.20.1+1/`
 Support assets, a throwaway mock gateway, and the bundled JDK that makes
 `--offline` builds possible without a system JDK.
+
+## `fontscale_sweep.py`
+Walks the app's tab roots at `fontScale 130%` (DESIGN_SPEC §11) and reports any
+interactive control measured under 48dp, with a screenshot per screen.
+
+```bash
+python3 tooling/fontscale_sweep.py                 # 130%
+python3 tooling/fontscale_sweep.py --scale 1.5     # larger
+```
+
+**Read its output as candidates, not verdicts.** `uiautomator dump` reports a node's
+*clipped* bounds when a scroll viewport cuts it, and there is no API for the unclipped
+size, so a clipped control and a genuinely short one are indistinguishable. Four
+signatures were tried to work around this; each produced confident false positives — the
+same More-screen row read 19.4dp, 10.3dp and 34.3dp on three runs and is 58.3dp in view.
+So the tool samples several scroll positions, keeps the tallest height each control ever
+reported, and prints the survivors as CANDIDATES to confirm against the screenshots. It
+does **not** print PASS while any candidate is unresolved.

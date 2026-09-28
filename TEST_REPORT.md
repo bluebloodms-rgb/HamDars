@@ -3861,3 +3861,82 @@ is really a vocabulary gap.
 | B3.9 | 0 FATAL | PASS |
 
 Evidence: `test-evidence/2026-09-28_brief3_a3_modal.png`.
+
+---
+
+## 2026-09-28 — B-brief-4: the fontScale 130% sweep (GAP-5)
+
+DESIGN_SPEC §11 mandates verifying Persian content at 130% font scale with no clipped
+primary controls. The audit recorded that this had **never** been done. Now done, with
+`tooling/fontscale_sweep.py` so it is repeatable rather than a once-off look.
+
+### What the sweep found, and how much of it was real
+
+Walking the five tab roots at 130% produced **six "under 48dp" readings. All six were
+false positives**, and finding that out took four iterations of the tool itself. This is
+the substantive result of the sweep, so it is recorded in full rather than as a clean
+pass:
+
+| Iteration | Signature used | What it got wrong |
+|---|---|---|
+| 1 | (class, width, **own**-text) | A clickable Compose row carries no own-text — the label is a child — so ten More-screen rows collapsed into one signature and a short row could hide behind a tall one. Reported 2 controls on a screen with ten. |
+| 2 | (class, width, **descendant**-text) | A row clipped by a scroll viewport reports **no** descendant text, so the same row hashed differently clipped vs unclipped and the *clipped* 19.4dp entry was reported as a defect. |
+| 3 | (class, width, **document ordinal**) | Compose rebuilds the semantics tree on scroll, so ordinals shift and the key is meaningless for the same reason. |
+| 4 | **candidate, not failure** | Gave up inferring and made the tool say what it can honestly say. |
+
+**The underlying limit is not fixable.** `uiautomator dump` reports a node's **clipped**
+bounds when a scroll viewport cuts it, and exposes no API for the unclipped size. A
+clipped control and a genuinely short control report *identical* geometry.
+
+**Every candidate was therefore settled by direct measurement**, dumping the screen with
+the control actually in view:
+
+| Candidate | Tool said | Direct measurement | Verdict |
+|---|---|---|---|
+| More-screen row | 19.4 / 34.7dp | **58.3dp** when scrolled into view | artefact |
+| Today row | 35.4dp | **48.0dp** minimum across all 16 Today controls (60.6, 210.3, 48.0, 56.0, 89.5, 80.0) | artefact |
+| Weekly class block | 39.6 / 47.2dp | **63.2–84.2dp** unclipped | artefact |
+
+The same More row measured **19.4dp, then 10.3dp, then 34.3dp** on three consecutive runs
+and is 58.3dp in view. That is why the tool now prints CANDIDATES and refuses to claim
+PASS while any are unresolved: a tool whose green light is untrustworthy is worse than no
+tool, because it launders an unmeasured thing into a measured one.
+
+### Two REAL defects found along the way
+
+1. **More-screen rows were ~42dp.** `MoreItem` wraps a `PaperRow` whose 34dp in the
+   source comment describes the **icon tile**, not the row — but the row is the tap
+   target, and «پومودورو» measured **41.9dp** against a 48dp minimum. Now
+   `defaultMinSize(minHeight = Spacing.S7)`; the same control measures **58.3dp** after
+   the fix. Proven, because it is the one candidate measured before *and* after.
+2. **Weekly class blocks had no height floor.** A session's block height is derived from
+   its duration (`HOUR_DP = 56`/hour), so a short class would render under 48dp.
+   Floored with `heightDp.coerceAtLeast(48f)`.
+
+**Honest caveat on the second fix:** every class block measured 63–84dp in practice, and
+the 39.6dp reading that prompted it was an artefact. So the floor is **defensive, not
+proven necessary** — no short class exists in the owner's current timetable. Kept because
+one could be created, and a floor that is never needed costs nothing; recorded as
+unproven rather than presented as a fix for an observed bug.
+
+### Also found by this pass, in B-brief-1
+
+The chat **mode chip wrapped at 130%** («روی سرور» onto two lines, the pill growing into
+an oval). Fixed there; it is exactly the class of defect this sweep exists to find.
+
+### Cases
+
+| # | Case | Result |
+|---|---|---|
+| B4.1 | fontScale 130% across all 5 tab roots | PASS — walked, screenshotted |
+| B4.2 | 0 FATAL / AndroidRuntime at 130% | PASS |
+| B4.3 | No text outside the viewport on any screen | PASS |
+| B4.4 | More rows ≥48dp | FIXED — 41.9 → 58.3dp, proven |
+| B4.5 | Weekly class blocks floored at 48dp | FIXED — defensive, unproven in practice |
+| B4.6 | Every candidate settled by direct measurement | PASS — all 6 artefacts |
+| B4.7 | The tool reports candidates rather than a false PASS | PASS — by design, after 3 wrong signatures |
+| B4.8 | Nav labels wrap to two lines at 130% | PASS — `DECISIONS.md` §8 explicitly allows this |
+| B4.9 | Tasks + calendar screens | PASS — 0 findings, 78 controls measured |
+
+Evidence: `test-evidence/fontscale/{today,weekly,tasks,calendar,more}.png`, plus
+`test-evidence/2026-09-28_brief1_chat_130pct.png`.

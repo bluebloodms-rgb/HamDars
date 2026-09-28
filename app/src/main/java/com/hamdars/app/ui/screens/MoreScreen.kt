@@ -2,6 +2,7 @@ package com.hamdars.app.ui.screens
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -112,7 +113,14 @@ private fun SectionHeader(label: String) {
 private fun MoreItem(label: String, icon: ImageVector, contentDescription: String, onClick: () -> Unit = {}) {
     com.hamdars.app.ui.screens.today.PaperRow(
         onClick = onClick,
-        modifier = Modifier.padding(bottom = 8.dp),
+        // 48dp minimum, not the 34dp the tile alone would want: DESIGN_SPEC §11
+        // and AGENTS.md both require every interactive target to be >= 48dp, and
+        // the fontScale 130% sweep measured this row at 41.9dp — under the minimum
+        // even before the sweep's own tolerance. The 34dp in the comment above
+        // describes the ICON TILE, not the row; the row is the tap target.
+        modifier = Modifier
+            .padding(bottom = 8.dp)
+            .defaultMinSize(minHeight = Spacing.S7),
     ) {
         com.hamdars.app.ui.screens.today.IconTile(
             icon = icon,

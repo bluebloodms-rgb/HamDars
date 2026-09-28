@@ -62,6 +62,9 @@ import javax.inject.Inject
 
 private const val HOUR_DP = 56
 
+/** Floor for a class block's height: the 48dp minimum interactive target (§11). */
+private const val MIN_BLOCK_DP = 48f
+
 @HiltViewModel
 class TimetableViewModel @Inject constructor(
     private val sessionDao: SessionDao,
@@ -352,7 +355,11 @@ private fun SessionBlock(
         Modifier
             .offset(y = topOffsetDp.dp)
             .padding(horizontal = Spacing.S1)
-            .height(heightDp.dp)
+            // A short session (a 40-minute class) scales to under 48dp, and the
+            // block is a tap target. Floor it at the minimum so every class stays
+            // tappable, and let a short block overlap its own end rather than
+            // shrink below the target — the grid has a z-order for overlaps (D4).
+            .height(heightDp.coerceAtLeast(MIN_BLOCK_DP).dp)
             .fillMaxWidth()
             // The mockup's `.class` is 9dp; a 120dp-wide day column does not
             // have room for an 18dp card radius.

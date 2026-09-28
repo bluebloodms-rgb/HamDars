@@ -711,8 +711,11 @@ Committed **before** execution begins, per the session rule that the repo is the
   `http://127.0.0.1:20128/v1` / `gemini-2.5-flash` from verification — inert, since AI mode
   is «روی دستگاه», and the row count is unchanged. Needs a «پاک کردن اتصال» affordance;
   deliberately not invented here.
-- [ ] **The loopback cleartext fix is verified only at the platform layer (2026-09-27).** The
-  network security config is right, but `adb reverse` carries no traffic on this device
-  (`toybox nc` fails over both `127.0.0.1` and `::1`), so no real request has completed on
-  hardware. Re-verify `http://127.0.0.1:20128/v1` over `adb reverse` when a working tunnel
-  is available.
+- [ ] **The loopback cleartext fix is verified only at the platform layer (2026-09-27).**
+  **Accepted as a device limitation** (owner, 2026-09-27): `adb reverse` carries no traffic
+  on this device (`toybox nc` fails over both `127.0.0.1` and `::1`), so the model-fetch path
+  stays *loopback-verified, device-unverified* in the unverified list. When the owner's real
+  gateway is reachable over the phone's own network, they will run one real fetch and one
+  «آزمون اتصال» themselves, which closes the loop. **Do not widen cleartext to the LAN to
+  work around this** — LAN `http://` for a self-hosted Ollama is an explicitly rejected
+  security tradeoff, documented in REBUILD §5.

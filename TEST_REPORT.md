@@ -3631,3 +3631,80 @@ instead, and the 15-table digest is now **byte-identical to pre-wipe**.
 - `~/.gradle` and the wrapper distribution are now populated with Gradle 8.7 and
   AGP 8.5.2. Later builds should work `--offline` again once the cache is warm; this
   session's build was online.
+
+---
+
+## 2026-09-27 — The endpoint is clearable, not just overwritable
+
+Found in Phase 1: `saveEndpoint` rejected a blank model unconditionally, so a wrong
+address could be **overwritten but never removed**. Leaving a dead address in settings
+after pointing the app at a mock is exactly the state nobody should hand a user, and
+the screen is reachable with the AI off, so it was reachable in exactly that state.
+
+### The asymmetry, and why it is the right one
+
+`resolveEndpointSubmit` is a pure function deciding `Save` / `Clear` / `Rejected`:
+
+- **both blank** → `Clear`, legal in **LOCAL** and **NONE**;
+- **both blank** in **REMOTE** → rejected, because blanking the endpoint there would
+  leave the app in a mode it cannot possibly work in;
+- **half-filled** (blank URL with a model, or the reverse) → rejected, never a clear.
+  Blanking the model must not quietly wipe the address, and vice versa — that would be
+  a silent data loss in the name of a convenience;
+- a **bad URL** is rejected in every mode, including LOCAL. Clearing is allowed there;
+  persisting a broken address is not.
+
+The same empty text therefore means "forget it" or "this is broken" depending on
+whether anything actually depends on it, which is the whole point of keying on mode.
+
+`clearEndpoint` and the clear branch of `saveEndpoint` **never write the settings
+row** — the mode lives in `ai_settings` and the endpoint in `ai_remote_config` — so a
+clear cannot quietly switch the AI off. Asserted directly.
+
+The other endpoint fields survive a clear: timeout, max tokens, temperature and the
+course-names privacy toggle are the user's own settings, and blanking an address is
+not a request to reset them.
+
+### The persistence test
+
+The owner asked for set → clear → relaunch. A real Room DB is not available in a JVM
+unit test (only `androidTest` has `room-testing`, and connected tests are forbidden
+here), so the test covers the two halves that together make persistence correct: the
+**decision** (pure) and the **round trip** (blank values survive entity ↔ UI mapping,
+so a cleared row reads back blank). A single-row fake DAO stands in for Room, and
+"relaunch" is modelled as a **fresh repository over the same stored row** — which is
+what happens when the process restarts and Room re-reads the table.
+
+And because a mock address was genuinely sitting in the settings, this was also
+verified against the real thing on device: **set → «پاک‌کردن آدرس» → `am force-stop`
+→ relaunch → both fields blank, mode still «روی دستگاه», 15-table digest identical.**
+
+### Cases
+
+| # | Case | Method | Result |
+|---|---|---|---|
+| P4.1 | Both blank in LOCAL → `Clear`; whitespace counts as blank | `EndpointClearTest` | PASS (automated) |
+| P4.2 | Both blank in NONE → `Clear` | `EndpointClearTest` | PASS (automated) |
+| P4.3 | Both blank in REMOTE → **refused** | `EndpointClearTest` | PASS (automated) |
+| P4.4 | Half-filled is a mistake, never a clear (3 shapes) | `EndpointClearTest` | PASS (automated) |
+| P4.5 | A good submit is a `Save`, trimmed | `EndpointClearTest` | PASS (automated) |
+| P4.6 | A bad URL is rejected in **every** mode, LOCAL included | `EndpointClearTest` | PASS (automated) |
+| P4.7 | **set → clear → relaunch: both blank, mode untouched** | `EndpointClearTest` | PASS (automated) |
+| P4.8 | Clearing never writes the settings row — mode and consent unchanged | `EndpointClearTest` | PASS (automated) |
+| P4.9 | Timeout / maxTokens / temperature / privacy toggle survive a clear | `EndpointClearTest` | PASS (automated) |
+| P4.10 | Clear then save again works — not a dead end | `EndpointClearTest` | PASS (automated) |
+| P4.11 | **On device, against the real leftover mock address** | `uiautomator dump` + force-stop + relaunch | PASS — fields blank, «آدرس و مدل پاک شد», blank after restart, mode still «روی دستگاه» |
+| P4.12 | Owner data | digest | PASS — 15 tables byte-identical; only `ai_remote_config` touched |
+| P4.13 | Whole suite | `testDebugUnitTest` | PASS — **605/605** (+10) |
+| P4.14 | Audit / R8 release | `audit_strings.py`, `assembleRelease` | PASS — exit 0, R8 green |
+
+### REBUILD §5 — loopback-only cleartext is now documented as a decision
+
+Recorded with both reasons it stands (the tunnel is the boundary; everything real stays
+HTTPS-only) and, explicitly, that **LAN `http://` for a self-hosted Ollama is rejected
+and is not a bug to be quietly fixed** — it is a real security tradeoff and therefore an
+explicit owner decision, with the honest shape being a scoped, user-visible switch or a
+per-host allowlist, never a blanket LAN exception. Also recorded: `adb reverse` carries
+no traffic on the current device, so the fetch stays loopback-verified /
+device-unverified, and widening cleartext to the LAN to work around that is precisely
+the change the section rejects.

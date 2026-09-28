@@ -585,6 +585,37 @@ key→Auth; socket timeout→Timeout. Proven against a local OpenAI-
 compatible gateway at `http://localhost:20128/v1` (needs
 `adb reverse tcp:20128 tcp:20128` from the PC side).
 
+#### Loopback-only cleartext is a decision, not an oversight
+
+`res/xml/network_security_config.xml` sets
+`base-config cleartextTrafficPermitted="false"` and then permits cleartext for
+**`127.0.0.1`, `localhost` and `10.0.2.2` only** — addresses that by construction
+never leave the device. This is deliberate on two counts:
+
+1. **The tunnel is the boundary.** The supported AI setup is a local tunnel (a VPN
+   or a `localhost:PORT` forwarder) that owns authentication and transport
+   security; the app only ever holds `host`/`port`/`type` (§5.9). Loopback is where
+   that tunnel terminates, so loopback is the one place cleartext is harmless.
+2. **Everything real stays HTTPS-only.** A real provider, gateway or proxy on a
+   real network still cannot be reached over `http://`, so the API key cannot be
+   sent unencrypted to a third host, and
+   `RemoteAiProvider.isInsecureHttp` keeps warning when a non-loopback `http://`
+   address is typed.
+
+**LAN `http://` for a self-hosted Ollama is explicitly REJECTED for now** (owner
+decision, 2026-09-27) and is **not** a bug to be quietly fixed. Reaching an Ollama
+on the owner's LAN over plain HTTP means the key and every prompt cross a network
+in the clear, and a device that is on coffee-shop Wi-Fi would then be willing to do
+it. Enabling it is a real security tradeoff and therefore an **explicit owner
+decision**, not a default that drifts in through a network-security edit. If it is
+ever wanted, the honest shape is a scoped, user-visible switch (or a per-host
+allowlist with a cleartext warning) — never a blanket LAN exception.
+
+`adb reverse` carries no traffic on the current test device (verified over both
+`127.0.0.1` and `::1`), so the on-device end-to-end fetch is **device-unverified**
+while remaining **loopback-verified** in unit tests. Widening cleartext to the LAN
+to work around that is exactly the change this section rejects.
+
 > Limitation (item 2, 2026-09-22): `adviseStudy` latency has NOT been
 > tuned — the owner's gateway was unreachable (502, no listener) with the
 > D3 key/model items still open, so no authenticated <30s measurement

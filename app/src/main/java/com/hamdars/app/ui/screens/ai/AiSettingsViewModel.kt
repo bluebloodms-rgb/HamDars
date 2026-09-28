@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import com.hamdars.app.ai.data.toEntity
 import com.hamdars.app.ai.data.toUi
 import com.hamdars.app.ai.provider.AiError
+import com.hamdars.app.ai.provider.EndpointSubmit
+import com.hamdars.app.ai.provider.resolveEndpointSubmit
 import com.hamdars.app.ai.provider.AiMode
 import com.hamdars.app.ai.provider.AiProvider
 import com.hamdars.app.ai.settings.AiSettingsRepository
@@ -219,26 +221,78 @@ class AiSettingsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Saves or CLEARS the remote endpoint.
+     *
+     * The clear path exists because a wrong address used to be overwritable but
+     * not removable: [resolveEndpointSubmit] decides which this is, and an empty
+     * form is a legitimate "forget it" request whenever the AI is not relying on a
+     * remote endpoint (LOCAL or NONE). Crucially, **the mode is never touched
+     * here** — clearing the endpoint must not silently switch the app off or on, so
+     * the mode lives in a different row (`ai_settings`) and this only ever writes
+     * `ai_remote_config`.
+     */
     fun saveEndpoint(baseUrl: String, model: String, sendCourseNames: Boolean) {
-        val problem = com.hamdars.app.ai.provider.RemoteAiProvider.validateEndpoint(baseUrl)
-        if (problem != null) {
-            endpointError = endpointFa(problem)
-            return
-        }
-        if (model.isBlank()) {
-            endpointError = "نام مدل خالی است"
-            return
-        }
         endpointError = null
+        // The current mode is a suspend read, so the whole decision happens on the
+        // ViewModel's scope. Nothing here touches the mode row regardless of the
+        // outcome.
         viewModelScope.launch {
-            val uiState = settings.remoteConfig().toUi()
+            when (val decision = resolveEndpointSubmit(baseUrl, model, settings.mode())) {
+                is EndpointSubmit.Rejected -> {
+                    endpointError = endpointFa(decision.problem)
+                    return@launch
+                }
+
+                EndpointSubmit.Clear -> {
+                    clearedEndpoint = true
+                    settings.saveRemoteConfig(
+                        settings.remoteConfig().toUi()
+                            .copy(baseUrl = "", model = "")
+                            .toEntity(),
+                    )
+                }
+
+                is EndpointSubmit.Save -> {
+                    clearedEndpoint = false
+                    val uiState = settings.remoteConfig().toUi()
+                    settings.saveRemoteConfig(
+                        uiState
+                            .copy(
+                                baseUrl = decision.baseUrl,
+                                model = decision.model,
+                                sendCourseNames = sendCourseNames,
+                            ).toEntity(),
+                    )
+                }
+            }
+        }
+    }
+
+    /** True after a successful clear, so the form can show a confirmation. */
+    var clearedEndpoint: Boolean by mutableStateOf(false)
+        private set
+
+    /**
+     * The «پاک‌کردن آدرس» action. Blanks both fields and clears the stored row in
+     * one call, so the on-screen state and the persisted state cannot disagree.
+     *
+     * Refused in REMOTE for the same reason a blank submit is: the app would be in
+     * a mode it cannot work in, and silently doing nothing would be worse than
+     * saying so.
+     */
+    fun clearEndpoint() {
+        viewModelScope.launch {
+            if (settings.mode() == AiMode.REMOTE) {
+                endpointError =
+                    "برای پاک‌کردن آدرس، اول حالت هوش مصنوعی را خاموش یا روی دستگاه بگذار"
+                return@launch
+            }
+            clearedEndpoint = true
             settings.saveRemoteConfig(
-                uiState
-                    .copy(
-                        baseUrl = baseUrl.trim(),
-                        model = model.trim(),
-                        sendCourseNames = sendCourseNames,
-                    ).toEntity(),
+                settings.remoteConfig().toUi()
+                    .copy(baseUrl = "", model = "")
+                    .toEntity(),
             )
         }
     }

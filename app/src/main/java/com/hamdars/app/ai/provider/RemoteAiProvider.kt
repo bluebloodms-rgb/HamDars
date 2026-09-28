@@ -199,6 +199,71 @@ class RemoteAiProvider @Inject constructor(
     }
 }
 
+/** What a submit of the endpoint form means. */
+sealed interface EndpointSubmit {
+    /** Save these values. */
+    data class Save(val baseUrl: String, val model: String) : EndpointSubmit
+
+    /** The user asked to blank the endpoint. */
+    data object Clear : EndpointSubmit
+
+    /** Not allowed; [problem] is the Persian-ready reason. */
+    data class Rejected(val problem: EndpointProblem) : EndpointSubmit
+}
+
+/**
+ * Decides what a submit of the endpoint form means, as a PURE function.
+ *
+ * ## Why an empty endpoint is now legal
+ *
+ * `saveEndpoint` used to reject a blank model unconditionally, which made a wrong
+ * address **overwritable but not removable**: the owner could type a new one, but
+ * there was no way to go back to "not configured". That matters because the screen
+ * is reachable with the AI off, and leaving a dead address sitting in settings after
+ * pointing the app at a mock is exactly the state nobody wants to hand a user.
+ *
+ * So both-blank now means "clear", and it is legal whenever the AI is not actually
+ * relying on a remote endpoint:
+ *
+ *  - **LOCAL** — the on-device model is in use, so the remote endpoint is dead
+ *    configuration and blanking it is the honest state;
+ *  - **NONE** — nothing is configured, so blank is already the state and this is a
+ *    no-op rather than an error.
+ *
+ * Blank is refused in **REMOTE**, where a blank endpoint would leave the app in a
+ * mode it cannot possibly work in. That is the asymmetry the owner asked for, and
+ * it is a deliberate one: the same empty text means "forget it" or "this is broken"
+ * depending on whether anything depends on it.
+ *
+ * A **half-filled** form (blank URL with a model, or vice versa) is never a clear
+ * request — it is a mistake, and it is rejected with the same message as any other
+ * bad endpoint rather than silently blanking the other half.
+ */
+fun resolveEndpointSubmit(
+    baseUrl: String,
+    model: String,
+    mode: AiMode,
+): EndpointSubmit {
+    val urlBlank = baseUrl.isBlank()
+    val modelBlank = model.isBlank()
+    if (urlBlank && modelBlank) {
+        return if (mode == AiMode.REMOTE) {
+            EndpointSubmit.Rejected(EndpointProblem.EMPTY)
+        } else {
+            EndpointSubmit.Clear
+        }
+    }
+    if (urlBlank || modelBlank) {
+        return EndpointSubmit.Rejected(EndpointProblem.EMPTY)
+    }
+    val problem = RemoteAiProvider.validateEndpoint(baseUrl)
+    return if (problem != null) {
+        EndpointSubmit.Rejected(problem)
+    } else {
+        EndpointSubmit.Save(baseUrl.trim(), model.trim())
+    }
+}
+
 /** Why a remote endpoint string was rejected (Persian text lives in the ViewModel). */
 enum class EndpointProblem { EMPTY, BAD_SCHEME, BAD_HOST, EXTRA_PARTS }
 

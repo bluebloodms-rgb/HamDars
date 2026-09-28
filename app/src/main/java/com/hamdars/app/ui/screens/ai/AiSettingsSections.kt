@@ -190,6 +190,30 @@ internal fun RemoteSection(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewModel) 
         Spacer(Modifier.height(Spacing.S1))
         com.hamdars.app.ui.kit.InlineError(it)
     }
+    Spacer(Modifier.height(Spacing.S1))
+    // The clear action, next to the field it clears. It is a small text button
+    // rather than a full-width one because it is a correction, not the main
+    // action on this screen — «ذخیره اتصال» stays the primary.
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        TextButton(
+            onClick = {
+                baseUrl = ""
+                model = ""
+                vm.clearEndpoint()
+            },
+        ) { Text("پاک‌کردن آدرس") }
+        Spacer(Modifier.height(Spacing.S2))
+        if (vm.clearedEndpoint) {
+            Text(
+                "آدرس و مدل پاک شد",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
     Spacer(Modifier.height(Spacing.S2))
     OutlinedTextField(
         value = model,

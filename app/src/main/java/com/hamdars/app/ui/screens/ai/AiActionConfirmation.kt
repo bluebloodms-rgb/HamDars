@@ -132,7 +132,7 @@ fun AiActionConfirmation(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Same shape as the action card's `.btn` (44dp, Radius.Input,
+                // Same shape as the action card's `.btn` (48dp, Radius.Input,
                 // filled) so the two read as one family rather than a filled
                 // button next to a bare label.
                 androidx.compose.material3.Button(
@@ -152,7 +152,14 @@ fun AiActionConfirmation(
                         },
                     ),
                     contentPadding = PaddingValues(horizontal = Spacing.S4, vertical = 0.dp),
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.height(48.dp),
+// 48dp, not 44dp: DESIGN_SPEC §9 sets "Default: 48dp min height" and §11 requires
+// every interactive target to be >= 48dp, and the component gallery's `.btn` is
+// `height:48px`. 44dp was below all three by 4dp — small enough that nobody
+// notices by eye and large enough that the target is genuinely undersized for a
+// confirmation, which is the one button a user must not miss. Found in the
+// design-package audit's gallery comparison (B-brief-3).
+
                 ) {
                     Text(model.confirmLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 }

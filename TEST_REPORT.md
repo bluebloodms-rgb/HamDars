@@ -3795,3 +3795,69 @@ describing a state the app cannot produce on its own.
 | B1.11 | REMOTE→LOCAL thread visibility on mode switch | **REPORTED, owner decision** |
 
 Evidence: `test-evidence/2026-09-28_brief1_chat_{remote,local,130pct}.png`.
+
+---
+
+## 2026-09-28 — B-brief-3: the modal confirmation, built against the gallery
+
+There is no mockup for a modal confirmation anywhere in the package — `grep` for
+`dialog` across all 19 returns nothing, because DESIGN_SPEC §10 says confirmation is
+"an in-chat `Card`, never a dialog/modal". The app nevertheless has a real modal one
+(`AiActionConfirmation`, used by the agent executors). `DECISIONS.md` §13 now records
+that it **inherits** the chat action card's grid and takes surface/type/spacing from
+`17-component-gallery.html`, so the inheritance is a decision rather than an assumption.
+
+### One real defect, found by comparing to the gallery
+
+`17-component-gallery.html`'s `.btn` is `height:48px`. DESIGN_SPEC §9 says "Default:
+48dp min height" and §11 requires every interactive target to be **>= 48dp**.
+
+Both confirmation surfaces were **44dp** — the A3 modal's confirm button and all three
+of the chat action card's buttons. That is 4dp under the spec minimum and under
+`HamButton`'s own documented 48dp target, on the one control a user must not miss.
+Small enough that nobody notices by eye; large enough that the target is genuinely
+undersized. Both now 48dp.
+
+Measured on device rather than assumed: both A3 buttons report 126px from the
+accessibility tree, and the device is 420dpi (2.625×), so 126 / 2.625 = **48dp
+exactly**.
+
+### RTL verified on the modal
+
+| Element | Side | Verdict |
+|---|---|---|
+| Dialog title «تایید عملیات» | right (x=765) | start ✓ |
+| Field labels (عنوان، نوع، شناسهٔ درس، مهلت، اولویت، زمان تخمینی، یادداشت) | right | start ✓ |
+| Field values (the values themselves) | left (x=397–490) | end ✓ — a settings-list row, label start / value end |
+| «بله، انجام بده» (confirm) | x=528 | **rightmost of the two** ✓ |
+| «نه، بی‌خیال» (dismiss) | x=289 | leftmost ✓ |
+
+Confirm-leads-on-the-right is `DECISIONS.md` §9, so the modal and the chat card now
+share one rule and one visual family rather than each having reasoned about it
+separately. The dismiss button also stays the quiet one (M3's `TextButton` defaults to
+`colorScheme.primary`, which once made both actions equally green and left the dialog
+with no emphasis hierarchy).
+
+### Also observed, not changed
+
+The quick-add fallback for an unparsed sentence («چیزی فهمیده نشد — فرم دستی باز می‌شود»)
+is correct and non-misleading, but a plausible sentence like «فردا آزمون مدار را بگذار»
+does not parse — «بگذار» is not in the parser's vocabulary. Not a defect in this pass and
+not recorded as one; noted because it is the kind of thing that reads as a parser bug and
+is really a vocabulary gap.
+
+### Cases
+
+| # | Case | Result |
+|---|---|---|
+| B3.1 | Modal inherits the chat grid, recorded not assumed | PASS — DECISIONS §13 |
+| B3.2 | Confirm button 48dp, matching the gallery and the spec minimum | FIXED — was 44dp |
+| B3.3 | All three chat action-card buttons 48dp | FIXED — were 44dp |
+| B3.4 | 48dp measured on device (126px @ 420dpi) | PASS |
+| B3.5 | Both A3 buttons equal height | PASS — 126px each |
+| B3.6 | Field labels start-side, values end-side | PASS |
+| B3.7 | Confirm rightmost, dismiss leftmost | PASS — x=528 vs x=289 |
+| B3.8 | Dismiss stays visually quiet | PASS |
+| B3.9 | 0 FATAL | PASS |
+
+Evidence: `test-evidence/2026-09-28_brief3_a3_modal.png`.

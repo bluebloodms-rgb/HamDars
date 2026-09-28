@@ -499,7 +499,13 @@ private fun ActionButton(
         ),
         border = null,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-        modifier = modifier.height(44.dp),
+        modifier = modifier.height(48.dp),
+    // 48dp, not 44dp: DESIGN_SPEC §9 sets "Default: 48dp min height" and §11 requires
+    // every interactive target to be >= 48dp, and the component gallery's `.btn` is
+    // `height:48px`. 44dp was below all three by 4dp — small enough that nobody
+    // notices by eye and large enough that the target is genuinely undersized for a
+    // confirmation, which is the one button a user must not miss. Found in the
+    // design-package audit's gallery comparison (B-brief-3).
     ) {
         Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }

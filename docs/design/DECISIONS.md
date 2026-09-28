@@ -155,3 +155,52 @@ so the line-height is followed exactly (25/14 ≈ 1.8) while the size stays on t
 shared token. A chat-only 13px type step would be a second scale for one screen,
 and 1px buys nothing next to a 1.6→1.8 line-height difference that the eye
 actually reads in Persian.
+
+## 12. Lottie celebration animations: deferred, not adopted
+
+**Owner decision, 2026-09-27: NO for now. Zero-dependency stands.**
+
+`MICRO-INTERACTIONS.md` §"Celebration Lottie guidance (optional)" suggests
+lightweight monochrome animations from lottiefiles.com, with a licensing caveat.
+It is genuinely optional, and nothing in the package depends on it.
+
+**Why this is recorded rather than just declined.** The file is still a live
+reference, and the section is still there reading like a recommendation. Without
+a recorded decision it gets re-litigated every session by someone who has not read
+this — the "optional" label makes it look cheaper than it is.
+
+**What Lottie would actually cost**, which is why "optional" is misleading:
+
+- a new dependency (the app is at **zero** new dependencies by policy);
+- **cache population** — an animation library needs a local asset cache, and on
+  this device class that is a real storage and lifecycle surface, not a
+  one-line `remember` of an asset;
+- **R8 surface** — keep-rules for the parser, verified against the release build
+  with the APK-alignment discipline used for B17;
+- **licensing** — per-asset, per-use, re-checked on every swap, because an
+  animation pulled from a community site is the exact thing that quietly
+  becomes a legal problem later.
+
+The Canvas celebrations (`HamChellehRing`, `HamHabitRing`) already ship and work.
+
+**If a future owner review finds them cold**, Lottie re-enters as a
+**properly-scoped dependency decision** covering all four bullets above, with the
+scope written down *before* any code — not as a drive-by that picks a library and
+discovers the cache problem afterwards.
+
+## 13. The modal confirmation inherits the chat action card's grid
+
+**Audit GAP-3, owner decision 2026-09-27: build the modal confirmation against the
+component gallery plus the existing A3 dialog semantics, on the chat grid.**
+
+There is no mockup for a *modal* confirmation anywhere in the package — `grep` for
+`dialog` across all 19 mockups returns nothing — because DESIGN_SPEC §10 says
+confirmation is "an in-chat `Card`, never a dialog/modal". That is correct for chat,
+but the app also has a real modal confirmation (`AiActionConfirmation`, used by
+quick-add and the agent executors), and the package is silent about it.
+
+So the modal **inherits** the chat action card's three-column action row
+(«انجام بده» · «ویرایش» · «بی‌خیال», primary first in DOM = rightmost in RTL,
+per §9 above) and takes its surface, type and spacing from
+`17-component-gallery.html`. Recorded because an inheritance that was *decided*
+is fine, and an inheritance that was *assumed* gets re-litigated.

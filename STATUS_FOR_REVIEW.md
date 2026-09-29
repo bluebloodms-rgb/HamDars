@@ -4,7 +4,7 @@
      Sections 3, 4 and 6 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-09-29 21:15 +0330 · repo `master` · HEAD `f5bce60` (AI: fix the main-thread socket and the model cap that hid every free model) · uncommitted files: 3
+Generated: 2026-09-29 21:30 +0330 · repo `master` · HEAD `95fe19a` (chore: machine-switch sweep — track mock_openai.py, fix stale REBUILD versions) · uncommitted files: 2
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -29,7 +29,7 @@ Generated: 2026-09-29 21:15 +0330 · repo `master` · HEAD `f5bce60` (AI: fix th
 | Room schema version | 6 | `app/schemas/` |
 | Backup JSON version | 6 | `BackupService` |
 | JVM unit tests | 629 (failures: 0) | `app/build/test-results/` |
-| Device evidence PNGs | 219 | `test-evidence/` |
+| Device evidence PNGs | 221 | `test-evidence/` |
 | Test device |  (), Android  (SDK ) | `adb` |
 
 Canonical spec: **`REBUILD.md`**. Verification history: **`TEST_REPORT.md`**.

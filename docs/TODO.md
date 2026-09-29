@@ -842,4 +842,6 @@ All five work items done and pushed. Full evidence in TEST_REPORT.md.
 - [x] Secrets sweep over full history: no `oc_sk_`, `sk-*`, `ghp_`, `github_pat`, or private keys. The 3 regex hits are the Kotlin signature `apiKey: String`; 1 `Authorization: Bearer` hit is the literal `secret-key` in a REBUILD table row describing a loopback test
 - [x] `recovery/backup/`, `recovery/db/` still gitignored and contain no key patterns
 - [x] Two device screenshots of this session committed; the 401 screen was not retained and TEST_REPORT says so
+- [x] **`gradle.properties` hard-coded `org.gradle.java.home` to an absolute path on this machine, pointing at a git-ignored JDK.** A non-existent value is a HARD build failure, not a fallback — so a fresh clone on any other machine could not build. Commented out; **JDK 17 via `JAVA_HOME` is now the requirement** (AGP 8.5.2 will not build on 11)
+- [ ] **NEW MACHINE: export `JAVA_HOME` to a JDK 17 before the first `./gradlew`** (Android Studio's bundled JBR 17 works)
 - [ ] **Test device disconnected mid-sweep** — on-device re-verification must be redone on the new machine

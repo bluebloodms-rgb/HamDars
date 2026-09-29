@@ -48,8 +48,14 @@ class RemoteAiProvider @Inject constructor(
     override suspend fun complete(request: AiRequest): AiOutcome {
         val started = nowMs()
         val cfg = configProvider()
-        if (validateEndpoint(cfg.baseUrl) != null || cfg.model.isBlank()) {
-            return AiOutcome.Failure(AiError.Network)
+        // A blank endpoint is an UNCONFIGURED AI, not a network fault. Reporting it
+        // as `Network` is what made the owner's live connection test fail in 9ms with
+        // «خطای شبکه» and point them at their Wi-Fi; see ConnectionProbe.
+        if (cfg.baseUrl.isBlank() || cfg.model.isBlank()) {
+            return AiOutcome.Failure(AiError.NotConfigured)
+        }
+        if (validateEndpoint(cfg.baseUrl) != null) {
+            return AiOutcome.Failure(AiError.BadEndpoint)
         }
         val key = keyStore.get() ?: return AiOutcome.Failure(AiError.Auth)
         val body = GSON.toJson(

@@ -272,7 +272,16 @@ internal fun RemoteSection(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewModel) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Button(
-            onClick = { vm.testConnection({ vm.testResult = it }, { vm.testing = it }) },
+            onClick = {
+                // The TYPED endpoint and model, not the saved ones: the question
+                // under the user's finger is "is what I just typed any good".
+                vm.testConnection(
+                    ui.baseUrl,
+                    ui.model,
+                    { vm.testResult = it },
+                    { vm.testing = it },
+                )
+            },
             enabled = !vm.testing,
         ) { Text("تست اتصال") }
         if (vm.testing) {

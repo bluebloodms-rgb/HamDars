@@ -33,8 +33,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import kotlinx.coroutines.launch
-import com.hamdars.app.ai.provider.AiError
 import com.hamdars.app.ai.provider.AiMode
+import com.hamdars.app.ai.provider.ProbeOutcome
+import com.hamdars.app.ai.provider.probeMessageFa
 import com.hamdars.app.ai.proxy.ProxyConfig
 import com.hamdars.app.ai.proxy.ProxyProblem
 import com.hamdars.app.ai.proxy.ProxySettings
@@ -147,16 +148,23 @@ internal fun TextButtonish(label: String, onClick: () -> Unit) {
  * sits directly on top of — the same reasoning as the model picker, and the same
  * reason a `LazyColumn` inside it would throw.
  *
- * The probe runs against the **draft** settings, not the saved ones: a test that
- * only works after saving cannot answer the question the user is asking, which is
- * "is what I just typed any good".
+ * The probe runs against the **draft** proxy, not the saved one: a test that only
+ * works after saving cannot answer the question the user is asking, which is "is
+ * what I just typed any good".
+ *
+ * The **endpoint** here is the saved one, because this screen has no endpoint field
+ * to draft from. The 2026-09-29 incident was that the difference was invisible: a
+ * blank saved endpoint was reported as «خطای شبکه» in 9ms, so the owner read it as
+ * "my network is broken" instead of "you have no address saved". Now
+ * [ProbeOutcome.EndpointBlank] names the field. The field on the main screen does
+ * pass the typed value — see [testConnection].
  */
 @Composable
 internal fun ProxySubScreen(
     state: ProxyUiState,
     onDismiss: () -> Unit,
     onSave: (ProxySettings) -> Unit,
-    probe: suspend (baseUrl: String, model: String, draft: ProxySettings?) -> AiError?,
+    probe: suspend (baseUrl: String, model: String, draft: ProxySettings?) -> ProbeOutcome,
 ) {
     var type by remember(state.type) { mutableStateOf(state.type) }
     var host by remember(state.host) { mutableStateOf(state.host) }
@@ -164,7 +172,7 @@ internal fun ProxySubScreen(
     var user by remember(state.user) { mutableStateOf(state.user) }
     var pass by remember { mutableStateOf("") }
     var probing by remember { mutableStateOf(false) }
-    var probeError by remember { mutableStateOf<AiError?>(null) }
+    var probeError by remember { mutableStateOf<String?>(null) }
     var probeOk by remember { mutableStateOf(false) }
 
     val draft = ProxySettings(
@@ -284,15 +292,16 @@ internal fun ProxySubScreen(
                 probing = true
                 probeOk = false
                 probeError = null
-                val url = state.baseUrl
-                val mdl = state.model
                 val snapshot = draft
                 scope.launch {
-                    // The DRAFT goes in, not the saved settings: the whole point is
+                    // The DRAFT proxy goes in, not the saved one: the whole point is
                     // to answer "is what I just typed any good" before saving.
-                    val e = probe(url, mdl, snapshot)
+                    val outcome = probe(state.baseUrl, state.model, snapshot)
                     probing = false
-                    if (e == null) probeOk = true else probeError = e
+                    when (outcome) {
+                        ProbeOutcome.Ok -> { probeOk = true; probeError = null }
+                        else -> { probeOk = false; probeError = probeMessageFa(outcome) }
+                    }
                 }
             },
             enabled = testable && !probing,
@@ -310,7 +319,10 @@ internal fun ProxySubScreen(
         }
         probeError?.let {
             Spacer(Modifier.height(Spacing.S2))
-            InlineError(errorFa(it))
+            // Already Persian prose from [probeMessageFa] — re-wording it through
+            // `errorFa` here is what would strip the specific reason ("آدرس را
+            // ذخیره کن") back down to a generic one.
+            InlineError(it)
         }
         if (probeOk) {
             Spacer(Modifier.height(Spacing.S2))

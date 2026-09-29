@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.hamdars.app.ai.data.toEntity
 import com.hamdars.app.ai.data.toUi
 import com.hamdars.app.ai.provider.AiError
+import com.hamdars.app.ai.provider.probeMessageFa
 import com.hamdars.app.ai.provider.EndpointSubmit
 import com.hamdars.app.ai.provider.resolveEndpointSubmit
 import com.hamdars.app.ai.provider.AiMode
@@ -149,7 +150,7 @@ class AiSettingsViewModel @Inject constructor(
         baseUrl: String,
         model: String,
         draftProxy: com.hamdars.app.ai.proxy.ProxySettings?,
-    ): com.hamdars.app.ai.provider.AiError? =
+    ): com.hamdars.app.ai.provider.ProbeOutcome =
         connectionProbe.probe(baseUrl, model, draftProxy)
 
     // ---- model picker ----
@@ -320,28 +321,44 @@ class AiSettingsViewModel @Inject constructor(
     }
 
     /** Test-connection (§6.3): tiny probe with the saved key, cancellable. */
-    fun testConnection(result: (String) -> Unit, busy: (Boolean) -> Unit) {
+    /**
+     * «تست اتصال» on the main settings screen.
+     *
+     * ## Why this no longer routes through `aiProvider`
+     *
+     * On 2026-09-29 the owner typed an endpoint into the field next to this button
+     * and tapped it, and got an instant «خطای شبکه». `ai_history` logged the attempt
+     * as `errorKind='Network'` in **`elapsedMs=9`**. The cause was two bugs stacked:
+     *
+     *  1. this called `aiProvider.complete()`, which reads the **SAVED** config from
+     *     the database, so the address in the field the user was looking at was
+     *     never tested at all; and
+     *  2. a blank saved endpoint came back from that path as `AiError.Network`,
+     *     so an unconfigured app blamed the network.
+     *
+     * So the typed [baseUrl] and [model] are passed in and probed directly. A test
+     * button that ignores the box above it is worse than no test button.
+     */
+    fun testConnection(
+        baseUrl: String,
+        model: String,
+        result: (String) -> Unit,
+        busy: (Boolean) -> Unit,
+    ) {
         testJob?.cancel()
         busy(true)
         testJob = viewModelScope.launch {
             result(
                 try {
-                    val probe = com.hamdars.app.ai.provider.AiRequest(
-                        capability = com.hamdars.app.ai.provider.AiCapability.NL_TASK_PARSE,
-                        systemPrompt = "Reply with exactly: ok",
-                        userPrompt = "ok",
-                        maxTokens = 8,
-                        timeoutMs = 20_000,
+                    // The probe owns the failure wording, so the settings screen and
+                    // the proxy sub-screen cannot disagree about what went wrong.
+                    probeMessageFa(
+                        connectionProbe.probe(baseUrl, model, proxyStore.get()),
                     )
-                    when (val out = aiProvider.complete(probe)) {
-                        is com.hamdars.app.ai.provider.AiOutcome.Success -> "اتصال موفق بود ✅"
-                        is com.hamdars.app.ai.provider.AiOutcome.Failure ->
-                            "ناموفق: ${errorFa(out.error)}"
-                    }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     "لغو شد"
                 } catch (e: Exception) {
-                    "ناموفق: خطای شبکه"
+                    "ناموفق: خطای نامشخص"
                 },
             )
             busy(false)
@@ -456,19 +473,5 @@ internal fun endpointFa(p: com.hamdars.app.ai.provider.EndpointProblem): String 
 }
 
 /** Persian mapping for every AiError (§5.3) — no raw English in the UI. */
-internal fun errorFa(e: AiError): String = when (e) {
-    AiError.NotConfigured -> "تنظیم نشده"
-    AiError.ModelNotLoaded -> "مدل بارگذاری نشده"
-    AiError.Oom -> "حافظه کافی نیست"
-    AiError.Timeout -> "مهلت تمام شد"
-    AiError.Network -> "خطای شبکه"
-    AiError.Proxy -> "پروکسی در دسترس نیست"
-    AiError.BadEndpoint -> "آدرس یا نام مدل درست نیست (۴۰۴)"
-    AiError.Redirected -> "این آدرس منتقل می‌شود؛ آدرس نهایی را وارد کن"
-    AiError.Auth -> "کلید نامعتبر است (۴۰۱/۴۰۳)"
-    AiError.RateLimited -> "محدودیت نرخ (۴۲۹) — کمی بعد تلاش کن"
-    AiError.Server -> "خطای سرور (۵xx)"
-    AiError.MalformedResponse -> "پاسخ نامعتبر بود"
-    AiError.BlockedByPolicy -> "توسط سیاست امنیتی رد شد"
-    AiError.Cancelled -> "لغو شد"
-}
+/** The canonical Persian text lives with [AiError] so the probe and the UI agree. */
+internal fun errorFa(e: AiError): String = com.hamdars.app.ai.provider.aiErrorFa(e)

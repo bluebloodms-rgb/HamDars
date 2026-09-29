@@ -808,3 +808,13 @@ All five work items done and pushed. Full evidence in TEST_REPORT.md.
 - **The mockup is a device, not a screenshot**: two preview activities ignore `am start` extras
   unless the process is stopped first, and Persian text needs `ADB_INPUT_B64` with
   `com.android.adbkeyboard` set. Getting either wrong produces a confident wrong result.
+
+## Live API connection test (2026-09-29)
+- [x] Read the live device config (endpoint/model/mode/proxy) — key never read or printed
+- [x] Classify: **3B+3C** (app tested the SAVED endpoint, blank endpoint reported as `Network`)
+- [x] Fix: `ProbeOutcome` names the failing step; blank → `NotConfigured`; new `AiError.Tls`
+- [x] Both affordances probe the **typed** endpoint and model
+- [x] Verified on device: blank endpoint now says «نشانی سرویس وارد نشده…» not «خطای شبکه»
+- [x] Unit 617/617, audit 0, release build, 16 KB aligned, 0 FATAL, owner data unchanged
+- [ ] **OWNER: type your endpoint + model in «نشانی پایه» / «نام مدل» and tap «ذخیره اتصال»** — the endpoint is not in the database, so no real call is possible until then
+- [ ] Then: real «آزمون اتصال» success, «دریافت فهرست مدل‌ها», and one real chat reply

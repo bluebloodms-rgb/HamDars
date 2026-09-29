@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import com.hamdars.app.ui.screens.ai.ModelPickerSheet
 import com.hamdars.app.ui.screens.ai.ModelPickerState
+import com.hamdars.app.ai.provider.ProbeOutcome
 import com.hamdars.app.ui.screens.ai.ProxySubScreen
 import com.hamdars.app.ui.screens.ai.ProxyUiState
 import com.hamdars.app.ui.theme.HamdarsTheme
@@ -141,7 +142,7 @@ class AiProxyPreviewActivity : ComponentActivity() {
                         // A fake probe so the sheet renders its success state
                         // without a live endpoint; the real one is proven by
                         // ConnectionProbeTest against a loopback server.
-                        probe = { _, _, _ -> null },
+                        probe = { _, _, _ -> ProbeOutcome.Ok },
                     )
                 }
             }

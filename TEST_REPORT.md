@@ -4116,3 +4116,69 @@ The timer rule is **replaced**, not appended. The old text told a future session
 count rows at the wrong moments; the new one states that a DEBUG build will not write
 the row at all, gives the `STUDYLOG_COUNT` baseline/after commands, and keeps the
 secured-export-first cleanup for the case where a row *was* written.
+
+## 2026-09-29 — Live connection test against the owner's configured API
+
+### What the owner reported
+«آزمون اتصال» failed "still seemingly instantly" against their real endpoint.
+
+### Measured on the live device (no key read, no key printed)
+| Probe | Result |
+|---|---|
+| `ai_remote_config` on device | `baseUrl=''`, `model=''`, `timeout=60`, `maxTokens=512`, `temp=0.2` |
+| `ai_settings` on device | `mode='REMOTE'`, `consentVersion=2`, `consentAt` set — **mode is NOT the cause** |
+| `hamdars_ai_keys.xml` | key present (124 chars of ciphertext; value never read or printed) |
+| `hamdars_ai_proxy.xml` | present, encrypted; no proxy value read |
+| `ai_history` row 28 | `providerMode=REMOTE`, `success=0`, **`errorKind='Network'`, `elapsedMs=9`** |
+| device DNS + internet | **working** — `ping api.openai.com` → 162.159.140.245, 83.6 ms |
+
+`elapsedMs=9` is the fingerprint: a refusal before any socket was opened, not a
+transport failure. So the reported «خطای شبکه» was never a network error.
+
+### Root cause — two stacked bugs
+1. **The test read the SAVED endpoint, never the typed one.** Both affordances passed
+   `ui.baseUrl`, which came from the database. With the stored endpoint blank, typing
+   an address changed nothing about what was dialled.
+2. **A blank endpoint was reported as `AiError.Network`.** `RemoteAiProvider.complete`
+   collapsed `validateEndpoint("")` into the network error, and `testConnection`
+   produced the generic «ناموفق: خطای شبکه» — pointing the owner at their Wi-Fi for a
+   settings problem.
+
+A misleading comment at `AiSettingsList.kt` ("The DRAFT goes in, not the saved
+settings") is why this survived review: the *proxy* was drafted, the *endpoint* was
+not, and the comment claimed both.
+
+### Classification
+**3B + 3C** — the device reaches the internet and the app's request path is proven by
+unit tests, but the UI both tested the wrong value and reported the wrong reason.
+Not 3A: nothing is unreachable. Not a security-policy case.
+
+### Fixes
+- `ConnectionProbe` returns a sealed `ProbeOutcome` (Ok / EndpointBlank /
+  EndpointInvalid / ModelBlank / KeyMissing / ProxyUnusable / Failed) so **each failing
+  step is nameable**, and the endpoint is validated before a socket is opened.
+- `RemoteAiProvider.complete`: blank → `NotConfigured`, malformed → `BadEndpoint`.
+  An unconfigured AI is no longer reported as a network fault.
+- New `AiError.Tls`, so a certificate failure is not collapsed into `Network`.
+- `errorFa` moved next to `AiError` as `aiErrorFa`; the ViewModel delegates. One
+  wording table, so the settings screen and the proxy sub-screen cannot disagree.
+- Both affordances now pass the **typed** endpoint and model.
+- Four regression tests named after the incident, incl.
+  `a BLANK endpoint is not a network error` and
+  `the probe tests the TYPED endpoint, not a saved one`.
+
+### Verified on device (this fix)
+| Case | Before | After |
+|---|---|---|
+| blank endpoint + «تست اتصال» | «ناموفق: خطای شبکه» (9 ms) | «نشانی سرویس وارد نشده. آدرس را در کادر «نشانی پایه» بنویس و «ذخیره اتصال» را بزن.» |
+
+Unit 617/617 · audit 0 · debug+release build green · 16 KB aligned · 0 FATAL ·
+owner data unchanged (`study_logs=1, tasks=2, sessions=11`).
+
+### Still open — needs the owner
+A **real** `/v1/models` + chat success cannot be produced yet: **the endpoint is not
+in the database.** The key is saved, but `baseUrl`/`model` are empty, so there is
+nothing to call. The owner's key was deliberately **not** sent to any third-party host
+to manufacture a success — the app can test the real gateway using the stored key as
+soon as the owner types their endpoint. No weakening of the cleartext/TLS policy was
+needed or made: `adb reverse` remains dead, cleartext remains loopback-only.

@@ -34,6 +34,13 @@ sealed class AiError {
     object Oom : AiError()
     object Timeout : AiError()
     object Network : AiError()
+    /**
+     * A TLS/certificate failure. Split from [Network] on 2026-09-29: "the
+     * certificate did not check out" and "your network is down" send the user to
+     * completely different places, and collapsing them costs an hour of debugging a
+     * router that was never the problem.
+     */
+    object Tls : AiError()
     object BadEndpoint : AiError()
 
     /**

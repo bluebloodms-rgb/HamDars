@@ -138,12 +138,20 @@ class CappedHttp(
         proxyOverride: com.hamdars.app.ai.proxy.ProxySettings? = null,
     ): AiOutcome = when (e) {
         is SocketTimeoutException -> AiOutcome.Failure(AiError.Timeout)
+        // Split from [AiError.Network] for the same reason as in ConnectionProbe:
+        // a bad certificate and a dead router are different problems, and one
+        // message for both costs an hour of debugging the wrong one.
+        is javax.net.ssl.SSLException -> AiOutcome.Failure(AiError.Tls)
+        is java.net.UnknownHostException -> AiOutcome.Failure(AiError.BadEndpoint)
         is java.net.ConnectException ->
             if (ProxyConfig.toProxy(proxyOverride ?: proxyStore.get()) != null) {
                 AiOutcome.Failure(AiError.Proxy)
             } else {
                 AiOutcome.Failure(AiError.Network)
             }
+        // Anything else is still "some other fault", but it is no longer silently
+        // dressed as a network problem. `NetworkOnMainThreadException` reached this
+        // line in production and became «خطای شبکه».
         else -> AiOutcome.Failure(AiError.Network)
     }
 }

@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.hamdars.app.ai.model.ModelFetcher
 import com.hamdars.app.ai.model.ModelInfo
 import com.hamdars.app.core.format.PersianDigits
 import com.hamdars.app.ui.kit.ham.HamListRow
@@ -143,7 +144,11 @@ fun ModelPickerSheet(
             }
 
             is ModelPickerState.Loaded -> {
-                val visible = ModelSearch.filter(state.models, query)
+                // The render cap applies only to the unfiltered list. Searching must
+                // reach every model the gateway advertised — see ModelFetcher.
+                val all = ModelSearch.filter(state.models, query)
+                val truncated = query.isBlank() && all.size > ModelFetcher.MAX_MODELS
+                val visible = if (query.isBlank()) all.take(ModelFetcher.MAX_MODELS) else all
 
                 OutlinedTextField(
                     value = query,
@@ -159,8 +164,16 @@ fun ModelPickerSheet(
                     state.models.isEmpty() -> Text(ModelSearch.noMatchFa(""))
                     visible.isEmpty() -> Text(ModelSearch.noMatchFa(query))
                     else -> {
+                        // Honest about the cap: say how many are shown out of how
+                        // many exist, so a partial list never reads as a complete one.
                         Text(
-                            PersianDigits.num(visible.size) + " مدل",
+                            PersianDigits.num(visible.size) + " مدل" +
+                                if (truncated) {
+                                    " از " + PersianDigits.num(state.models.size) +
+                                        " — برای دیدن بقیه جست‌وجو کن"
+                                } else {
+                                    ""
+                                },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

@@ -4,7 +4,7 @@
      Sections 3, 4 and 6 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-09-29 07:07 +0330 · repo `master` · HEAD `f634da3` (fix(pomodoro): a DEBUG build now refuses to log an unattended work phase) · uncommitted files: 10
+Generated: 2026-09-29 16:18 +0330 · repo `master` · HEAD `14989e7` (AI: probe the TYPED endpoint, and stop blaming the network for a blank one) · uncommitted files: 13
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -28,7 +28,7 @@ Generated: 2026-09-29 07:07 +0330 · repo `master` · HEAD `f634da3` (fix(pomodo
 |---|---|---|
 | Room schema version | 6 | `app/schemas/` |
 | Backup JSON version | 6 | `BackupService` |
-| JVM unit tests | 617 (failures: 0) | `app/build/test-results/` |
+| JVM unit tests | 629 (failures: 0) | `app/build/test-results/` |
 | Device evidence PNGs | 219 | `test-evidence/` |
 | Test device | a54xnsxx (SM-A546E), Android 16 (SDK 36) | `adb` |
 

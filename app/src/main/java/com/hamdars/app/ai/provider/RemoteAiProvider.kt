@@ -259,8 +259,15 @@ fun resolveEndpointSubmit(
             EndpointSubmit.Clear
         }
     }
-    if (urlBlank || modelBlank) {
+    // These must stay SEPARATE. On 2026-09-29 the owner typed a valid endpoint and
+    // left the model blank, tapped «ذخیره اتصال», and was told «نشانی پایه خالی است»
+    // — the field they had just filled correctly. Reporting a missing model as an
+    // empty address sends the user back to re-type the one thing that was right.
+    if (urlBlank) {
         return EndpointSubmit.Rejected(EndpointProblem.EMPTY)
+    }
+    if (modelBlank) {
+        return EndpointSubmit.Rejected(EndpointProblem.MODEL_BLANK)
     }
     val problem = RemoteAiProvider.validateEndpoint(baseUrl)
     return if (problem != null) {
@@ -271,7 +278,18 @@ fun resolveEndpointSubmit(
 }
 
 /** Why a remote endpoint string was rejected (Persian text lives in the ViewModel). */
-enum class EndpointProblem { EMPTY, BAD_SCHEME, BAD_HOST, EXTRA_PARTS }
+enum class EndpointProblem {
+    EMPTY,
+    BAD_SCHEME,
+    BAD_HOST,
+    EXTRA_PARTS,
+
+    /**
+     * The address is fine and the **model name** is missing. Split from [EMPTY] on
+     * 2026-09-29 — see [resolveEndpointSubmit].
+     */
+    MODEL_BLANK,
+}
 
 /** Resolved endpoint config (read fresh per call so settings changes apply immediately). */
 fun interface RemoteConfigProvider {

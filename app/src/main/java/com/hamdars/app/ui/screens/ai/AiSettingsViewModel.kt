@@ -470,6 +470,10 @@ internal fun endpointFa(p: com.hamdars.app.ai.provider.EndpointProblem): String 
     com.hamdars.app.ai.provider.EndpointProblem.BAD_SCHEME -> "نشانی باید با http:// یا https:// شروع شود"
     com.hamdars.app.ai.provider.EndpointProblem.BAD_HOST -> "نشانی معتبر نیست"
     com.hamdars.app.ai.provider.EndpointProblem.EXTRA_PARTS -> "نشانی نباید نام کاربری، عبارت جست‌وجو یا لنگر داشته باشد"
+    // Names the field that is actually empty. The URL and the model are two
+    // different boxes on the same screen; blaming the wrong one is the bug.
+    com.hamdars.app.ai.provider.EndpointProblem.MODEL_BLANK ->
+        "نام مدل وارد نشده. نام مدل را بنویس یا از «انتخاب از فهرست مدل‌های سرویس» یکی را برگزین."
 }
 
 /** Persian mapping for every AiError (§5.3) — no raw English in the UI. */

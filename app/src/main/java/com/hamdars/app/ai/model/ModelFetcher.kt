@@ -9,6 +9,8 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * One model the endpoint offers.
@@ -58,26 +60,43 @@ class ModelFetcher @Inject constructor(
         const val TIMEOUT_MS = 15_000
 
         /**
-         * A hard cap on how many models are offered. A gateway that advertises
-         * 400 models is not a list anyone chooses from, and rendering it would
-         * stall the sheet.
+         * How many rows the picker renders before the user types a search.
+         * A gateway that advertises 400 models is not a list anyone chooses from,
+         * and rendering all of it would stall the sheet's first frame.
+         *
+         * This is a RENDER cap only — the fetcher returns every model, and search
+         * covers the whole set, so a capped list never hides anything.
          */
         const val MAX_MODELS = 60
     }
 
-    suspend fun fetch(baseUrl: String, apiKey: String): ModelFetchResult {
-        if (RemoteAiProvider.validateEndpoint(baseUrl) != null) {
-            return ModelFetchResult.Failed(AiError.BadEndpoint)
-        }
-        if (apiKey.isBlank()) return ModelFetchResult.Failed(AiError.Auth)
+    /**
+     * `Dispatchers.IO` is **not optional** here.
+     *
+     * Found on the live gateway on 2026-09-29: the caller's only caller is
+     * `AiSettingsViewModel.loadModels`, which runs in `viewModelScope` — the main
+     * dispatcher. Without this hop the socket opened on the main thread, Android
+     * threw `NetworkOnMainThreadException` instantly, `CappedHttp.failure` folded it
+     * into `AiError.Network`, and the screen said «خطای شبکه» for a request that
+     * never left the phone. «دریافت فهرست مدل‌ها» therefore could not have worked
+     * on any real network, and the message sent the user to debug their Wi-Fi.
+     *
+     * A JVM unit test cannot reproduce this — `NetworkOnMainThreadException` is an
+     * Android-runtime check — which is exactly why it survived a green suite. The
+     * guard that does exist is the thread assertion in `ModelFetcherTest`.
+     */
+    suspend fun fetch(baseUrl: String, apiKey: String): ModelFetchResult =
+        withContext(Dispatchers.IO) {
+            if (RemoteAiProvider.validateEndpoint(baseUrl) != null) {
+                return@withContext ModelFetchResult.Failed(AiError.BadEndpoint)
+            }
+            if (apiKey.isBlank()) return@withContext ModelFetchResult.Failed(AiError.Auth)
 
-        return when (
-            val out = http.get(modelsUrl(baseUrl), apiKey, TIMEOUT_MS)
-        ) {
-            is AiOutcome.Failure -> ModelFetchResult.Failed(out.error)
-            is AiOutcome.Success -> parse(out.text)
+            when (val out = http.get(modelsUrl(baseUrl), apiKey, TIMEOUT_MS)) {
+                is AiOutcome.Failure -> ModelFetchResult.Failed(out.error)
+                is AiOutcome.Success -> parse(out.text)
+            }
         }
-    }
 
     /**
      * `{baseUrl}/models`, from the endpoint the user actually configured.
@@ -125,8 +144,20 @@ class ModelFetcher @Inject constructor(
         if (models.isEmpty()) return ModelFetchResult.Failed(AiError.MalformedResponse)
         // Sorted so the list is stable between fetches, and de-duplicated by id:
         // some gateways list the same model twice for different regions.
+        //
+        // NO cap here. The cap used to be applied at this point, and because the
+        // list is sorted alphabetically it silently hid everything from `j` onward.
+        // Against the owner's live gateway on 2026-09-29 that swallowed 23 of 83
+        // models — including **every** `-free` model, so the cheapest options were
+        // exactly the unreachable ones, and the model the owner wanted
+        // (`gpt-5.5`) was not in the list at all. A user who cannot see a model
+        // concludes it does not exist, and types it by hand instead.
+        //
+        // The cap still exists, but it now limits the sheet's *initial render*
+        // (see ModelPickerSheet) where it does real work: 400 rows would stall
+        // the first frame. Search is not capped, so nothing is unreachable.
         val unique = models.distinctBy { it.id }.sortedBy { it.display.lowercase() }
-        return ModelFetchResult.Ok(unique.take(MAX_MODELS))
+        return ModelFetchResult.Ok(unique)
     }
 
     private fun JsonObject.stringOrNull(key: String): String? {

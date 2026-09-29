@@ -118,10 +118,15 @@ class ModelFetcherTest {
         assertEquals(listOf("good"), (r as ModelFetchResult.Ok).models.map { it.id })
     }
 
-    @Test fun `the list is capped`() {
+    @Test fun `the list is NOT capped here - every model reaches the picker`() {
+        // This used to be `assertEquals(MAX_MODELS, size)` - it *required* the
+        // truncation. That was the bug: capping an alphabetically sorted list
+        // hides everything from `j` onward, which on the owner's gateway
+        // swallowed every `-free` model and the model they actually wanted. The
+        // cap now lives in ModelPickerSheet, where it limits rendered rows only.
         val many = (1..500).joinToString(",") { """{"id":"model-$it"}""" }
         val r = ok("""{"data":[$many]}""")
-        assertEquals(ModelFetcher.MAX_MODELS, (r as ModelFetchResult.Ok).models.size)
+        assertEquals(500, (r as ModelFetchResult.Ok).models.size)
     }
 
     @Test fun `every unusable body is MalformedResponse, never an exception`() {

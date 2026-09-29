@@ -818,3 +818,16 @@ All five work items done and pushed. Full evidence in TEST_REPORT.md.
 - [x] Unit 617/617, audit 0, release build, 16 KB aligned, 0 FATAL, owner data unchanged
 - [ ] **OWNER: type your endpoint + model in «نشانی پایه» / «نام مدل» and tap «ذخیره اتصال»** — the endpoint is not in the database, so no real call is possible until then
 - [ ] Then: real «آزمون اتصال» success, «دریافت فهرست مدل‌ها», and one real chat reply
+
+## Live gateway `https://opencode.ai/zen/v1` (2026-09-29, second pass)
+- [x] Host shape confirmed: `/models` 200 (public, 83 models), `/chat/completions` 401 with a bad key
+- [x] **Fixed:** `ModelFetcher.fetch` ran its socket on the main thread -> `NetworkOnMainThreadException` -> «خطای شبکه». «دریافت فهرست مدل‌ها» could never have worked
+- [x] **Fixed:** a blank model was reported as «نشانی پایه خالی است», blaming the field the user had filled correctly
+- [x] **Fixed:** the fetch-time cap deleted 23 of 83 models alphabetically (every `-free` model, `gpt-5.5`). Cap is now render-only; search covers all
+- [x] `CappedHttp.failure` now splits TLS and DNS out of «خطای شبکه»
+- [x] Verified on device: 46 models load and render; a model can be picked and saved
+- [x] Thread-hop guard proven to fail without the fix; `ModelVisibilityTest` pins all 83 ids
+- [x] Unit 629/629, audit 0, release build, 16 KB aligned, 0 FATAL, owner data unchanged
+- [ ] **OWNER: the stored key is rejected — the gateway answers 401 «Invalid API key».** Replace it in «کلید API» and tap «ذخیره کلید»; a real chat reply is impossible until then
+- [ ] Then: a real «آزمون اتصال» success and one real chat reply
+- [ ] Note: the gateway's own edge returns 46 models to the device vs 83 to the host (Cloudflare variance) — `gpt-5.5` may be absent from the device's list but can still be typed

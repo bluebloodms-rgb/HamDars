@@ -4182,3 +4182,76 @@ nothing to call. The owner's key was deliberately **not** sent to any third-part
 to manufacture a success — the app can test the real gateway using the stored key as
 soon as the owner types their endpoint. No weakening of the cleartext/TLS policy was
 needed or made: `adb reverse` remains dead, cleartext remains loopback-only.
+
+## 2026-09-29 — Second pass: the owner's live gateway `https://opencode.ai/zen/v1`
+
+The owner supplied the real base URL. Note the trailing period in their message was
+sentence punctuation: `/zen/v1` answers 200 on `/models`, while `/zen/v1` itself 404s
+with an HTML page.
+
+### Measured on the live device
+| Probe | Result |
+|---|---|
+| host `GET /zen/v1/models` | **200**, 83 models, no key needed (public) |
+| host `GET /zen/v1/models` + bad bearer | **200** — the list ignores auth |
+| host `POST /zen/v1/chat/completions` + bad key | **401** `{"type":"error","error":{"type":"AuthError","message":"Invalid API key."}}` |
+| device DNS/ping to opencode.ai | 172.65.90.23, 0% loss |
+| device TCP 443 to opencode.ai | **OK** |
+| device `POST /zen/v1/chat/completions` (app) | app showed «کلید نامعتبر است (۴۰۱/۴۰۳)» — screenshot evidence |
+| device `GET /zen/v1/models` (app) | **46 models rendered** in the picker after the fix |
+
+### Three further bugs, all found only on the live gateway
+
+**1. `ModelFetcher.fetch` ran its socket on the main thread.**
+Its only caller is `AiSettingsViewModel.loadModels` in `viewModelScope` (Main), and
+the function had no dispatcher hop. Android threw `NetworkOnMainThreadException`,
+`CappedHttp.failure` folded it into `AiError.Network`, and the screen said
+«خطای شبکه» — for a request that never left the phone. **«دریافت فهرست مدل‌ها»
+therefore could not have worked on any real network.** Captured with a temporary
+`BuildConfig.DEBUG` log (removed before commit; the shipped tree contains no
+`HamDarsAiDbg`).
+
+**2. A missing model was reported as an empty address.** With a valid URL typed and
+the model blank, `resolveEndpointSubmit` returned `EndpointProblem.EMPTY` and
+`endpointFa` said «نشانی پایه خالی است» — blaming the field the owner had just
+filled correctly, and the save silently did nothing. Split into
+`EndpointProblem.MODEL_BLANK` with its own sentence.
+
+**3. The model list was capped at fetch time.** `MAX_MODELS = 60` was applied to an
+**alphabetically sorted** list, so everything from `j` onward was deleted: every
+`-free` model, `qwen3.8-flash`, `kimi-k3`, `space-bunny-free`, and `gpt-5.5` (which
+the owner then typed by hand). The cap now limits only the sheet's *initial render*;
+the fetcher returns every model and search covers the whole set, with an honest
+«۶۰ از ۸۳ — برای دیدن بقیه جست‌وجو کن» when truncated.
+
+Also: `CappedHttp.failure` now maps `SSLException` → `Tls` and
+`UnknownHostException` → `BadEndpoint`, matching the split already made in
+`ConnectionProbe`, so both HTTP paths word failures identically.
+
+### Correction to the earlier note in this file
+I previously wrote that the fetch-time cap was what hid models **on the device**. That
+was wrong. The device received a **46-model subset**, not 83 — and the cap is 60, so
+it was never the binding constraint. The 83-vs-46 split is **Cloudflare edge
+variance**: the host is served by `cf-placement: remote-ORD` (edge PHL) and gets 83
+consistently, including with a mobile User-Agent, while the device's edge returns 46.
+The cap was a genuine latent bug — with the full 83 it deletes 23 — and is fixed, but
+it did not cause the on-device 46.
+
+### Verification
+- New `ModelFetcherThreadTest` asserts the request runs on a `Dispatchers.IO`
+  worker. It was proven to **fail** when the hop is replaced with `Unconfined` and
+  pass with it — the first version of this test was toothless (it compared thread
+  names against a caller that `runBlocking` had renamed) and was rewritten.
+- `ModelVisibilityTest` uses a real capture of the gateway's 83-model response
+  (`app/src/test/resources/opencode_zen_models.json`) and asserts every advertised
+  id reaches the picker, that `gpt-5.5` is offered, and that no `-free` model is
+  hidden. An existing test asserted the *opposite* (`the list is capped`) and was
+  corrected — it had been requiring the bug.
+- Unit 629/629 · audit 0 · debug+release green · 16 KB aligned · 0 FATAL ·
+  owner data unchanged (`study_logs=1, tasks=2, sessions=11`).
+
+### Still blocked — the owner's key
+A real chat reply is impossible: the stored key is rejected with **401 Invalid API
+key** by the gateway. The app's request path is fully proven — it reached the host,
+completed TLS, and reported the gateway's own rejection accurately. The key itself
+was never read or printed, and was deliberately never sent to any other host.

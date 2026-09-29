@@ -104,6 +104,7 @@ fun probeMessageFa(o: ProbeOutcome): String = when (o) {
         EndpointProblem.BAD_SCHEME -> "نشانی باید با http:// یا https:// شروع شود"
         EndpointProblem.BAD_HOST -> "نشانی معتبر نیست"
         EndpointProblem.EXTRA_PARTS -> "نشانی نباید نام کاربری، عبارت جست‌وجو یا لنگر داشته باشد"
+        EndpointProblem.MODEL_BLANK -> "نام مدل وارد نشده"
     }
     ProbeOutcome.KeyMissing -> "کلید ذخیره نشده. کلید را بنویس و «ذخیره کلید» را بزن."
     is ProbeOutcome.ProxyUnusable -> ProxyConfig.problemFa(o.problem)

@@ -30,8 +30,21 @@ tooling/*
 !tooling/render_mockups.py
 !tooling/fontscale_sweep.py
 !tooling/verify.sh
+# mock_openai.py is the OpenAI-Chat-Completions mock used for the remote-AI e2e
+# proof, and it is cited by name in TEST_REPORT.md. It was still swallowed by the
+# `tooling/*` rule above on 2026-09-29, i.e. a FOURTH script cited as proof while
+# absent from the tree — the exact failure mode the comment above records for the
+# other three. Found by `ls tooling/` vs `git ls-files tooling/` during the
+# pre-machine-switch sweep.
+!tooling/mock_openai.py
 # The index that says which script to run and what failure each one prevents.
 !tooling/README.md
+
+# REBUILD.md §6.3 calls tooling/webremote/playground.html "the throwaway
+# design-preview mock — do not ship". Ignored explicitly (rather than left to
+# fall through the `tooling/*` rule above) so that its absence from the tree is
+# a recorded decision and not another "cited but untracked" surprise.
+tooling/webremote/
 
 # Local device DB pulls (user data — never commit; see §12.1 run-as workflow)
 *.db

@@ -816,8 +816,10 @@ All five work items done and pushed. Full evidence in TEST_REPORT.md.
 - [x] Both affordances probe the **typed** endpoint and model
 - [x] Verified on device: blank endpoint now says «نشانی سرویس وارد نشده…» not «خطای شبکه»
 - [x] Unit 617/617, audit 0, release build, 16 KB aligned, 0 FATAL, owner data unchanged
-- [ ] **OWNER: type your endpoint + model in «نشانی پایه» / «نام مدل» and tap «ذخیره اتصال»** — the endpoint is not in the database, so no real call is possible until then
-- [ ] Then: real «آزمون اتصال» success, «دریافت فهرست مدل‌ها», and one real chat reply
+- [x] **DONE 2026-09-29:** the owner supplied the endpoint; `https://opencode.ai/zen/v1`
+  and a model are saved in `ai_remote_config`, and «دریافت فهرست مدل‌ها» loads real
+  models from the live gateway. Superseded by the second-pass section below, which
+  is the current state.
 
 ## Live gateway `https://opencode.ai/zen/v1` (2026-09-29, second pass)
 - [x] Host shape confirmed: `/models` 200 (public, 83 models), `/chat/completions` 401 with a bad key
@@ -831,3 +833,13 @@ All five work items done and pushed. Full evidence in TEST_REPORT.md.
 - [ ] **OWNER: the stored key is rejected — the gateway answers 401 «Invalid API key».** Replace it in «کلید API» and tap «ذخیره کلید»; a real chat reply is impossible until then
 - [ ] Then: a real «آزمون اتصال» success and one real chat reply
 - [ ] Note: the gateway's own edge returns 46 models to the device vs 83 to the host (Cloudflare variance) — `gpt-5.5` may be absent from the device's list but can still be typed
+
+## Machine-switch sweep (2026-09-29, pre-retirement)
+- [x] `tooling/mock_openai.py` was cited as proof but **untracked** — a 4th instance of the bug commit `857079b` fixed for three others. Un-ignored and tracked
+- [x] `tooling/webremote/playground.html` explicitly gitignored (REBUILD.md §6.3 calls it a throwaway mock, "do not ship")
+- [x] REBUILD.md dependency table corrected: AGP 8.2.2 -> **8.5.2**, wrapper 8.5 -> **8.7**, and B17 marked CLOSED (it was still listed as open)
+- [x] `STATUS_FOR_REVIEW.md` regenerated via `tooling/gen_status.sh --self-check` (PASS)
+- [x] Secrets sweep over full history: no `oc_sk_`, `sk-*`, `ghp_`, `github_pat`, or private keys. The 3 regex hits are the Kotlin signature `apiKey: String`; 1 `Authorization: Bearer` hit is the literal `secret-key` in a REBUILD table row describing a loopback test
+- [x] `recovery/backup/`, `recovery/db/` still gitignored and contain no key patterns
+- [x] Two device screenshots of this session committed; the 401 screen was not retained and TEST_REPORT says so
+- [ ] **Test device disconnected mid-sweep** — on-device re-verification must be redone on the new machine

@@ -4197,7 +4197,7 @@ with an HTML page.
 | host `POST /zen/v1/chat/completions` + bad key | **401** `{"type":"error","error":{"type":"AuthError","message":"Invalid API key."}}` |
 | device DNS/ping to opencode.ai | 172.65.90.23, 0% loss |
 | device TCP 443 to opencode.ai | **OK** |
-| device `POST /zen/v1/chat/completions` (app) | app showed «کلید نامعتبر است (۴۰۱/۴۰۳)» — screenshot evidence |
+| device `POST /zen/v1/chat/completions` (app) | app showed «کلید نامعتبر است (۴۰۱/۴۰۳)» — observed on device and read from the screenshot, but the PNG was **not retained** (see the note below) |
 | device `GET /zen/v1/models` (app) | **46 models rendered** in the picker after the fix |
 
 ### Three further bugs, all found only on the live gateway
@@ -4255,3 +4255,27 @@ A real chat reply is impossible: the stored key is rejected with **401 Invalid A
 key** by the gateway. The app's request path is fully proven — it reached the host,
 completed TLS, and reported the gateway's own rejection accurately. The key itself
 was never read or printed, and was deliberately never sent to any other host.
+
+### Evidence durability note (machine-switch sweep, 2026-09-29 ~21:20)
+
+Two of this session's three device screenshots are committed:
+`2026-09-29_liveapi_endpoint_and_model_saved.png` and
+`2026-09-29_liveapi_model_sheet_46_models.png`.
+
+The third — the 401 «کلید نامعتبر است (۴۰۱/۴۰۳)» screen — was **captured and read
+during the session but not retained**: the file lived only under `/tmp/opencode/`
+and was gone when the sweep began, and the test device disconnected before it could
+be re-captured. It is therefore recorded here as an observation, not as a committed
+artefact.
+
+The claim does not rest on that image. Two re-runnable facts carry it:
+
+1. the gateway's own answer, reproducible from the host with no key at all —
+   `POST /zen/v1/chat/completions` returns
+   `401 {"type":"error","error":{"type":"AuthError","message":"Invalid API key."}}`; and
+2. the app's status→`AiError` mapping, asserted in `ConnectionProbeTest`
+   (`a 401 carries Auth so the message is the existing Persian one`) and
+   `AiRouterTest`, which is what turns that 401 into «کلید نامعتبر است (۴۰۱/۴۰۳)».
+
+Once the owner replaces the key, a fresh run will produce a *successful* capture,
+which supersedes this one.

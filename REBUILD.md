@@ -59,11 +59,11 @@ Global invariants:
 
 | Component | Version | Where |
 |---|---|---|
-| AGP | 8.2.2 | root `build.gradle.kts` |
+| AGP | 8.5.2 | root `build.gradle.kts` |
 | Kotlin | 1.9.22 | root `build.gradle.kts` |
 | Hilt | 2.50 | root + app `build.gradle.kts` |
 | KSP | 1.9.22-1.0.17 | root `build.gradle.kts` |
-| Gradle wrapper | 8.5 | `gradle/wrapper/gradle-wrapper.properties` |
+| Gradle wrapper | 8.7 | `gradle/wrapper/gradle-wrapper.properties` |
 | JDK | 17 (bundled at `tooling/jdk-17.0.20.1+1`, `org.gradle.java.home` in `gradle.properties`) | `gradle.properties` |
 | `compileSdk` / `targetSdk` | 34 | `app/build.gradle.kts` |
 | `minSdk` | 26 | `app/build.gradle.kts` |
@@ -1023,11 +1023,12 @@ owner's call; the living copy (with the unverified items) is
 `STATUS_FOR_REVIEW.md` §3-§4, which `tooling/gen_status.sh` preserves across
 regeneration.
 
-1. **AGP 8.2.2 → 8.5+ (B17).** AGP 8.2.2 does not 16KB-align `.so` files in
+1. **AGP 8.2.2 → 8.5.2 (B17 — DONE).** AGP 8.2.2 did not 16KB-align `.so` files in
    the APK: a dialog on 16KB-page devices and a Play submission blocker.
-   Benign on the 4KB test device. The fix is a toolchain bump that moves
-   AGP + KSP + Kotlin + Room + Hilt together — real regression risk against a
-   shipping timeline that only the owner knows.
+   Benign on the 4KB test device. The bump was taken on 2026-09-28 as
+   **AGP 8.5.2 + Gradle wrapper 8.7** (Kotlin 1.9.22, KSP 1.9.22-1.0.17, Hilt 2.50
+   and Room 2.6.1 all unchanged), verified with
+   `tooling/check_16kb_alignment.py`. `targetSdk` was deliberately left at 34.
 2. **Remote-AI consent + a stored API key.** The AI key store shares its
    mechanism with the WebRemote passphrase store, so "does the key survive a
    reboot" is very likely yes — but it is **unverified**, because storing a key
@@ -1063,8 +1064,11 @@ regeneration.
 
 - **B15**: `LOCKED_BOOT_COMPLETED` never fires without
   `directBootAware`; only `BOOT_COMPLETED`, alarms resume on unlock.
-- **B17 (open)**: AGP 8.2.2 doesn't 16KB-align `.so` inside the APK;
-  needs AGP 8.5+ for 16KB-page devices (benign on 4KB test device).
+- **B17 (CLOSED 2026-09-28)**: AGP 8.2.2 didn't 16KB-align `.so` inside the APK.
+  Resolved by the toolchain bump to **AGP 8.5.2 + Gradle wrapper 8.7**; verified
+  `tooling/check_16kb_alignment.py` PASS on the release APK, and a fresh install
+  on a 16KB-page device (SDK 36) shows no dialog. `targetSdk` deliberately stays
+  34.
 - **Migration SQL**: Room validates migrated tables exactly — plain PKs,
   no CHECK/DEFAULT text, or launch dies.
 - **MediaPipe SIGABRT**: over-budget input kills the process

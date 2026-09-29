@@ -4,7 +4,7 @@
      Sections 3, 4 and 6 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-09-29 16:18 +0330 · repo `master` · HEAD `14989e7` (AI: probe the TYPED endpoint, and stop blaming the network for a blank one) · uncommitted files: 13
+Generated: 2026-09-29 21:15 +0330 · repo `master` · HEAD `f5bce60` (AI: fix the main-thread socket and the model cap that hid every free model) · uncommitted files: 3
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -30,7 +30,7 @@ Generated: 2026-09-29 16:18 +0330 · repo `master` · HEAD `14989e7` (AI: probe 
 | Backup JSON version | 6 | `BackupService` |
 | JVM unit tests | 629 (failures: 0) | `app/build/test-results/` |
 | Device evidence PNGs | 219 | `test-evidence/` |
-| Test device | a54xnsxx (SM-A546E), Android 16 (SDK 36) | `adb` |
+| Test device |  (), Android  (SDK ) | `adb` |
 
 Canonical spec: **`REBUILD.md`**. Verification history: **`TEST_REPORT.md`**.
 Open work list: **`docs/TODO.md`**. `HANDOFF.md` is retired (pointer only).

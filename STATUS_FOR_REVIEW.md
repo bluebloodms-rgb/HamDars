@@ -4,7 +4,7 @@
      Sections 3, 4 and 6 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-09-28 23:42 +0330 · repo `master` · HEAD `c44bbc7` (fix(ai,more,weekly): the 130% sweep, and two tap targets that were under 48dp) · uncommitted files: 6
+Generated: 2026-09-29 06:18 +0330 · repo `master` · HEAD `46ab414` (test: B-phase regression pass, and a data incident I caused) · uncommitted files: 13
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -28,7 +28,7 @@ Generated: 2026-09-28 23:42 +0330 · repo `master` · HEAD `c44bbc7` (fix(ai,mor
 |---|---|---|
 | Room schema version | 6 | `app/schemas/` |
 | Backup JSON version | 6 | `BackupService` |
-| JVM unit tests | 606 (failures: 0) | `app/build/test-results/` |
+| JVM unit tests | 613 (failures: 0) | `app/build/test-results/` |
 | Device evidence PNGs | 219 | `test-evidence/` |
 | Test device | a54xnsxx (SM-A546E), Android 16 (SDK 36) | `adb` |
 

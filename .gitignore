@@ -29,6 +29,7 @@ tooling/*
 !tooling/check_16kb_alignment.py
 !tooling/render_mockups.py
 !tooling/fontscale_sweep.py
+!tooling/verify.sh
 # The index that says which script to run and what failure each one prevents.
 !tooling/README.md
 

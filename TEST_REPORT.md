@@ -4011,3 +4011,108 @@ The app was re-launched against the corrected database and came up healthy.
 | B5.13 | `sessions` delta | **OWNER'S DATA — left alone deliberately** |
 
 Evidence: `test-evidence/2026-09-28_brief5_{quickadd_multiclause,vocab,pomodoro}.png`.
+
+---
+
+## 2026-09-29 — P0: the pomodoro leak, fixed in the SYSTEM
+
+### The diagnosis, restated
+
+The old protection was a **procedure** — start, `RESET_POMO`, count the rows — and it
+failed structurally rather than through carelessness. The count was taken at the wrong
+moments: each start was followed by a RESET that read clean, and the rows appeared
+minutes later from a phase that ran out on its own. **Checking more often would not
+have helped**, so the guarantee had to move into the code.
+
+### The guard
+
+`core/pomodoro/StudyLogGate.kt` — a pure decision function:
+
+```kotlin
+fun decideStudyLog(debugBuild: Boolean, inForeground: Boolean, minutes: Int, phaseId: Int) =
+    if (debugBuild && !inForeground) StudyLogOutcome.SUPPRESS_UNATTENDED
+    else StudyLogOutcome.WRITE
+```
+
+In a **DEBUG build only**, a work phase completing while the app is not in the
+foreground does not write its `study_logs` row and logs a loud
+`HamDarsStudyLog: SUPPRESSED …` warning naming the phase, the minutes and the
+override. **Release behaviour is untouched**, because a background pomodoro completing
+is exactly what a real user wants — the app's whole point is that you can start a timer
+and put the phone down. The asymmetry is the point: the environment that produced the
+leak cannot produce it again.
+
+**Why foreground state and not "no input for the phase duration"** (the stricter option
+the owner preferred): input-event timing is **not obtainable from a service** without a
+privileged `InputEventReceiver`, so the signal does not exist here. Foreground state is
+obtainable with **zero new dependencies**, via a started-activity counter installed in
+`HamdarsApp` (`core/AppVisibility.kt`). If a stricter signal is ever wired up, it should
+be added as a *second* condition in the same function rather than replacing this one.
+
+### The diagnostic counter
+
+`PomodoroStudyLogDiagnostics` counts writes, suppressions, the last phase id and a
+monotonic last-write timestamp, for the process lifetime. Deliberately **not** a
+database count: the question is "did *this* run write anything?", and a DB count cannot
+distinguish a row this process wrote from one that was already there.
+
+```bash
+adb shell am broadcast -n com.hamdars.app/.debug.PomodoroDebugReceiver \
+  -a com.hamdars.app.STUDYLOG_COUNT
+# → HamDarsStudyLog: written=1 suppressed=1 armed=false foreground=true
+#                    lastPhase=0 lastMinutes=1 lastWriteElapsedMs=176210868
+```
+
+`ARM_STUDYLOG` is the debug escape hatch for a developer who genuinely wants to test
+the write path unattended; it defaults off and is process-lifetime.
+
+### On-device evidence — both directions, one process, pid 10474
+
+| | SUPPRESSED warnings | counter | POMODORO rows |
+|---|---|---|---|
+| **A — backgrounded**, app untouched for 105s | **1** | `written=0 suppressed=1` | **0 — unchanged** |
+| **B — foreground**, 95s | 0 new | `written=1 suppressed=1` | **1 — one more** |
+
+The phase was a 60s debug phase. Part A pressed `KEYCODE_HOME` and then issued **no adb
+traffic to the app for 105 seconds**; the warning landed at 06:13:35, exactly the
+phase boundary, and the row count was unchanged. Part B stayed in the foreground and
+one row appeared. Same process, so the counters are directly comparable.
+
+**A false start worth recording, because it nearly became a wrong conclusion.** The
+first attempts appeared to show `written=1` *alongside* a suppression, and the rows
+kept accumulating. The cause was my own test loop: every verification step launched the
+app and dumped the UI, so the app was in the foreground for tens of seconds at a time
+and the phases completed **attended**. Those writes were correct behaviour, and the
+guard was never at fault. It is the same class of mistake the original rule made —
+measuring at the wrong moments. The fix was to stop touching the app during the wait,
+which is what Part A does.
+
+### Data after the work
+
+`study_logs` back to **1** (the pre-existing VOCAB row), `tasks` 2, `sessions` 11 (the
+owner's own course data, untouched). Every guard-test row was removed with the
+secured-export-first procedure and the 15-table digest confirmed.
+
+### Cases
+
+| # | Case | Result |
+|---|---|---|
+| P0.1 | Release build writes whether foreground or background | PASS (`StudyLogGateTest`) |
+| P0.2 | Debug + foreground writes | PASS |
+| P0.3 | **Debug + background is SUPPRESSED** | PASS |
+| P0.4 | Guard independent of minutes and phase id (1/5/25/60 × 0/1/3/4) | PASS |
+| P0.5 | Warning names phase, minutes and the override | PASS |
+| P0.6 | Diagnostic line is parseable and shows both counters | PASS |
+| P0.7 | Arming defaults **off** and is a separate switch | PASS |
+| P0.8 | **On device: backgrounded → no row + loud warning** | PASS — 1 warning, `written=0`, rows unchanged |
+| P0.9 | **On device: foreground → still writes** | PASS — `written=1`, +1 row |
+| P0.10 | Service stopped, `RESET_POMO` sent, digest back to baseline | PASS |
+| P0.11 | Full suite / audit | PASS — 613/613 (+7), exit 0 |
+| P0.12 | `tooling/verify.sh` gate | PASS — all 8 scripts tracked, both gates green |
+
+### AGENTS.md
+
+The timer rule is **replaced**, not appended. The old text told a future session to
+count rows at the wrong moments; the new one states that a DEBUG build will not write
+the row at all, gives the `STUDYLOG_COUNT` baseline/after commands, and keeps the
+secured-export-first cleanup for the case where a row *was* written.

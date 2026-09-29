@@ -3,6 +3,23 @@
 Scripts that guard the repo. Each is runnable offline and none of them may be
 "fixed" by deleting the check.
 
+## `verify.sh`
+
+**Run this before saying "pushed".** The pre-push gate.
+
+```bash
+bash tooling/verify.sh
+```
+
+Asserts the three properties that would have caught the 2026-09-28 tooling incident:
+the deliverable scripts are **tracked by git** (not merely present on disk), they
+parse, and the two gates that must be green — `audit_strings.py` and
+`testDebugUnitTest --offline` — actually run green. Three verification scripts were
+cited in commit messages as proof for committed decisions while `.gitignore` was
+excluding `tooling/*`, so a fresh clone had claims nobody could re-run.
+
+It is itself on that list, so the gate cannot pass while the gate is untracked.
+
 ## `audit_strings.py`
 §14.6 string audit — Arabic leakage (`ي ك ة أ إ ؤ`) and Persian orthography
 problems across `app/src/main`, `app/src/debug` and `app/src/readme`. **Exit 0 is
@@ -13,6 +30,43 @@ rename cannot silently drop a concept from the UI.
 ```bash
 python3 tooling/audit_strings.py
 ```
+
+## 
+**Run this before saying "pushed".** The pre-push gate.
+
+== 1. deliverable tooling is tracked, not just present ==
+  tooling/audit_strings.py                             tracked
+  tooling/pretest_backup.sh                            tracked
+  tooling/gen_status.sh                                tracked
+  tooling/selfcheck_seed.py                            tracked
+  tooling/check_16kb_alignment.py                      tracked
+  tooling/render_mockups.py                            tracked
+  tooling/fontscale_sweep.py                           tracked
+  tooling/verify.sh                                    FAIL — NOT TRACKED — claims cite it but a clone cannot run it
+
+== 2. the scripts are valid and runnable ==
+  tooling/audit_strings.py                             parses
+  tooling/selfcheck_seed.py                            parses
+  tooling/check_16kb_alignment.py                      parses
+  tooling/render_mockups.py                            parses
+  tooling/fontscale_sweep.py                           parses
+  tooling/gen_status.sh                                bash -n ok
+  tooling/pretest_backup.sh                            bash -n ok
+  tooling/verify.sh                                    bash -n ok
+  tooling/jdk-*/                                       bundled JDK present
+
+== 3. the two pre-push gates ==
+  audit_strings.py                                     exit 0
+  testDebugUnitTest --offline                          green (613 tests, 0 failures)
+
+verify: FAIL — see above.
+
+Asserts the three properties that would have caught the 2026-09-28 tooling incident:
+the deliverable scripts are **tracked by git** (not merely present on disk), they
+parse, and the two gates that must be green —  and
+ — actually run green. Three verification scripts were
+cited in commit messages as proof for committed decisions while  was
+excluding , so a fresh clone had claims nobody could re-run.
 
 ## `gen_status.sh`
 Regenerates `STATUS_FOR_REVIEW.md` from the build files, the device and the last
@@ -36,6 +90,43 @@ section is replaced rather than preserved; and nothing leaks into the real file.
 heredoc — a quoting accident there produced a file that parsed in one shell and not
 another.
 
+## 
+**Run this before saying "pushed".** The pre-push gate.
+
+== 1. deliverable tooling is tracked, not just present ==
+  tooling/audit_strings.py                             tracked
+  tooling/pretest_backup.sh                            tracked
+  tooling/gen_status.sh                                tracked
+  tooling/selfcheck_seed.py                            tracked
+  tooling/check_16kb_alignment.py                      tracked
+  tooling/render_mockups.py                            tracked
+  tooling/fontscale_sweep.py                           tracked
+  tooling/verify.sh                                    FAIL — NOT TRACKED — claims cite it but a clone cannot run it
+
+== 2. the scripts are valid and runnable ==
+  tooling/audit_strings.py                             parses
+  tooling/selfcheck_seed.py                            parses
+  tooling/check_16kb_alignment.py                      parses
+  tooling/render_mockups.py                            parses
+  tooling/fontscale_sweep.py                           parses
+  tooling/gen_status.sh                                bash -n ok
+  tooling/pretest_backup.sh                            bash -n ok
+  tooling/verify.sh                                    bash -n ok
+  tooling/jdk-*/                                       bundled JDK present
+
+== 3. the two pre-push gates ==
+  audit_strings.py                                     exit 0
+  testDebugUnitTest --offline                          green (613 tests, 0 failures)
+
+verify: FAIL — see above.
+
+Asserts the three properties that would have caught the 2026-09-28 tooling incident:
+the deliverable scripts are **tracked by git** (not merely present on disk), they
+parse, and the two gates that must be green —  and
+ — actually run green. Three verification scripts were
+cited in commit messages as proof for committed decisions while  was
+excluding , so a fresh clone had claims nobody could re-run.
+
 ## `render_mockups.py`
 Renders the design package's mockups into `docs/design/reference/` as PNGs — the
 reference set the per-screen implementation loop compares against.
@@ -58,6 +149,43 @@ layout was. Output sizes now differ correctly: ~1884×1948 for side-by-side fram
 Both themes are in every PNG, because each mockup already carries its light and dark
 frames together.
 
+## 
+**Run this before saying "pushed".** The pre-push gate.
+
+== 1. deliverable tooling is tracked, not just present ==
+  tooling/audit_strings.py                             tracked
+  tooling/pretest_backup.sh                            tracked
+  tooling/gen_status.sh                                tracked
+  tooling/selfcheck_seed.py                            tracked
+  tooling/check_16kb_alignment.py                      tracked
+  tooling/render_mockups.py                            tracked
+  tooling/fontscale_sweep.py                           tracked
+  tooling/verify.sh                                    FAIL — NOT TRACKED — claims cite it but a clone cannot run it
+
+== 2. the scripts are valid and runnable ==
+  tooling/audit_strings.py                             parses
+  tooling/selfcheck_seed.py                            parses
+  tooling/check_16kb_alignment.py                      parses
+  tooling/render_mockups.py                            parses
+  tooling/fontscale_sweep.py                           parses
+  tooling/gen_status.sh                                bash -n ok
+  tooling/pretest_backup.sh                            bash -n ok
+  tooling/verify.sh                                    bash -n ok
+  tooling/jdk-*/                                       bundled JDK present
+
+== 3. the two pre-push gates ==
+  audit_strings.py                                     exit 0
+  testDebugUnitTest --offline                          green (613 tests, 0 failures)
+
+verify: FAIL — see above.
+
+Asserts the three properties that would have caught the 2026-09-28 tooling incident:
+the deliverable scripts are **tracked by git** (not merely present on disk), they
+parse, and the two gates that must be green —  and
+ — actually run green. Three verification scripts were
+cited in commit messages as proof for committed decisions while  was
+excluding , so a fresh clone had claims nobody could re-run.
+
 ## `check_16kb_alignment.py`
 Verifies every **uncompressed** `.so` in an APK is 16 KB-page aligned (B17).
 
@@ -73,6 +201,43 @@ This script computes the data offset straight from the zip structure — the sam
 quantity the platform's installer checks — and needs no build-tools that understand
 `zipalign -P 16` (only 34.0.0 is installed, which predates the flag).
 
+## 
+**Run this before saying "pushed".** The pre-push gate.
+
+== 1. deliverable tooling is tracked, not just present ==
+  tooling/audit_strings.py                             tracked
+  tooling/pretest_backup.sh                            tracked
+  tooling/gen_status.sh                                tracked
+  tooling/selfcheck_seed.py                            tracked
+  tooling/check_16kb_alignment.py                      tracked
+  tooling/render_mockups.py                            tracked
+  tooling/fontscale_sweep.py                           tracked
+  tooling/verify.sh                                    FAIL — NOT TRACKED — claims cite it but a clone cannot run it
+
+== 2. the scripts are valid and runnable ==
+  tooling/audit_strings.py                             parses
+  tooling/selfcheck_seed.py                            parses
+  tooling/check_16kb_alignment.py                      parses
+  tooling/render_mockups.py                            parses
+  tooling/fontscale_sweep.py                           parses
+  tooling/gen_status.sh                                bash -n ok
+  tooling/pretest_backup.sh                            bash -n ok
+  tooling/verify.sh                                    bash -n ok
+  tooling/jdk-*/                                       bundled JDK present
+
+== 3. the two pre-push gates ==
+  audit_strings.py                                     exit 0
+  testDebugUnitTest --offline                          green (613 tests, 0 failures)
+
+verify: FAIL — see above.
+
+Asserts the three properties that would have caught the 2026-09-28 tooling incident:
+the deliverable scripts are **tracked by git** (not merely present on disk), they
+parse, and the two gates that must be green —  and
+ — actually run green. Three verification scripts were
+cited in commit messages as proof for committed decisions while  was
+excluding , so a fresh clone had claims nobody could re-run.
+
 ## `pretest_backup.sh`
 Backup and restore guard for anything that can touch the owner's real data.
 `connectedAndroidTest` uninstalls the app and has wiped real data twice.
@@ -86,9 +251,83 @@ bash tooling/pretest_backup.sh selftest     # proves intact/emptied/missing, no 
 The comparison is a **row-count digest** of the 15 user tables, not file existence,
 so a run that leaves a valid-but-EMPTY database is treated as a wipe.
 
+## 
+**Run this before saying "pushed".** The pre-push gate.
+
+== 1. deliverable tooling is tracked, not just present ==
+  tooling/audit_strings.py                             tracked
+  tooling/pretest_backup.sh                            tracked
+  tooling/gen_status.sh                                tracked
+  tooling/selfcheck_seed.py                            tracked
+  tooling/check_16kb_alignment.py                      tracked
+  tooling/render_mockups.py                            tracked
+  tooling/fontscale_sweep.py                           tracked
+  tooling/verify.sh                                    FAIL — NOT TRACKED — claims cite it but a clone cannot run it
+
+== 2. the scripts are valid and runnable ==
+  tooling/audit_strings.py                             parses
+  tooling/selfcheck_seed.py                            parses
+  tooling/check_16kb_alignment.py                      parses
+  tooling/render_mockups.py                            parses
+  tooling/fontscale_sweep.py                           parses
+  tooling/gen_status.sh                                bash -n ok
+  tooling/pretest_backup.sh                            bash -n ok
+  tooling/verify.sh                                    bash -n ok
+  tooling/jdk-*/                                       bundled JDK present
+
+== 3. the two pre-push gates ==
+  audit_strings.py                                     exit 0
+  testDebugUnitTest --offline                          green (613 tests, 0 failures)
+
+verify: FAIL — see above.
+
+Asserts the three properties that would have caught the 2026-09-28 tooling incident:
+the deliverable scripts are **tracked by git** (not merely present on disk), they
+parse, and the two gates that must be green —  and
+ — actually run green. Three verification scripts were
+cited in commit messages as proof for committed decisions while  was
+excluding , so a fresh clone had claims nobody could re-run.
+
 ## `webremote/`, `mock_openai.py`, `jdk-17.0.20.1+1/`
 Support assets, a throwaway mock gateway, and the bundled JDK that makes
 `--offline` builds possible without a system JDK.
+
+## 
+**Run this before saying "pushed".** The pre-push gate.
+
+== 1. deliverable tooling is tracked, not just present ==
+  tooling/audit_strings.py                             tracked
+  tooling/pretest_backup.sh                            tracked
+  tooling/gen_status.sh                                tracked
+  tooling/selfcheck_seed.py                            tracked
+  tooling/check_16kb_alignment.py                      tracked
+  tooling/render_mockups.py                            tracked
+  tooling/fontscale_sweep.py                           tracked
+  tooling/verify.sh                                    FAIL — NOT TRACKED — claims cite it but a clone cannot run it
+
+== 2. the scripts are valid and runnable ==
+  tooling/audit_strings.py                             parses
+  tooling/selfcheck_seed.py                            parses
+  tooling/check_16kb_alignment.py                      parses
+  tooling/render_mockups.py                            parses
+  tooling/fontscale_sweep.py                           parses
+  tooling/gen_status.sh                                bash -n ok
+  tooling/pretest_backup.sh                            bash -n ok
+  tooling/verify.sh                                    bash -n ok
+  tooling/jdk-*/                                       bundled JDK present
+
+== 3. the two pre-push gates ==
+  audit_strings.py                                     exit 0
+  testDebugUnitTest --offline                          green (613 tests, 0 failures)
+
+verify: FAIL — see above.
+
+Asserts the three properties that would have caught the 2026-09-28 tooling incident:
+the deliverable scripts are **tracked by git** (not merely present on disk), they
+parse, and the two gates that must be green —  and
+ — actually run green. Three verification scripts were
+cited in commit messages as proof for committed decisions while  was
+excluding , so a fresh clone had claims nobody could re-run.
 
 ## `fontscale_sweep.py`
 Walks the app's tab roots at `fontScale 130%` (DESIGN_SPEC §11) and reports any

@@ -3,7 +3,12 @@ package com.hamdars.app.service
 import android.os.SystemClock
 import android.content.Context
 import com.hamdars.app.core.model.StudySource
+import com.hamdars.app.core.AppVisibility
 import com.hamdars.app.core.pomodoro.PomodoroEngine
+import com.hamdars.app.core.pomodoro.PomodoroStudyLogDiagnostics
+import com.hamdars.app.core.pomodoro.StudyLogOutcome
+import com.hamdars.app.core.pomodoro.decideStudyLog
+import com.hamdars.app.core.pomodoro.studyLogSuppressedWarning
 import com.hamdars.app.data.db.StudyLog
 import com.hamdars.app.data.db.StudyLogDao
 import com.hamdars.app.data.db.TaskDao
@@ -205,20 +210,44 @@ object PomodoroController {
             completed += 1
             val taskId = cur.taskId
             val task = taskId?.let { d.taskDao().byId(it) }
-            d.studyLogDao().insert(
-                StudyLog(
-                    date = d.clock().today().toString(),
-                    courseId = task?.courseId,
-                    taskId = taskId,
-                    // Duration source must mirror phaseMs() above: debug builds
-                    // shrink phases to seconds, so the log must record the
-                    // ACTUAL elapsed work (totalMs), not the settings minutes.
-                    // Otherwise on-device tests (and users) get 25 phantom
-                    // minutes for a 45-second debug session.
-                    minutes = (cur.totalMs / 60_000L).toInt().coerceAtLeast(1),
-                    source = StudySource.POMODORO.name,
-                ),
+            // Duration source must mirror phaseMs() above: debug builds shrink
+            // phases to seconds, so the log records the ACTUAL elapsed work
+            // (totalMs), not the settings minutes. Otherwise on-device tests (and
+            // users) get 25 phantom minutes for a 45-second debug session.
+            val minutes = (cur.totalMs / 60_000L).toInt().coerceAtLeast(1)
+
+            // THE GUARD. Debug builds only: an unattended completion is refused and
+            // announced, so an automated session can no longer write rows into the
+            // owner's real study log. Release behaviour is unchanged, because a
+            // background pomodoro completing is exactly what a real user wants.
+            val outcome = decideStudyLog(
+                debugBuild = com.hamdars.app.BuildConfig.DEBUG,
+                inForeground = AppVisibility.isInForeground,
+                minutes = minutes,
+                phaseId = cur.completedWork,
             )
+            if (outcome == StudyLogOutcome.SUPPRESS_UNATTENDED &&
+                !PomodoroStudyLogDiagnostics.armed
+            ) {
+                PomodoroStudyLogDiagnostics.recordSuppression(cur.completedWork, minutes)
+                android.util.Log.w(
+                    "HamDarsStudyLog",
+                    studyLogSuppressedWarning(minutes, cur.completedWork),
+                )
+            } else {
+                d.studyLogDao().insert(
+                    StudyLog(
+                        date = d.clock().today().toString(),
+                        courseId = task?.courseId,
+                        taskId = taskId,
+                        minutes = minutes,
+                        source = StudySource.POMODORO.name,
+                    ),
+                )
+                PomodoroStudyLogDiagnostics.recordWrite(
+                    cur.completedWork, minutes, SystemClock.elapsedRealtime(),
+                )
+            }
         }
         val next: PomodoroEngine.Phase = when (cur.phase) {
             PomodoroEngine.Phase.WORK ->

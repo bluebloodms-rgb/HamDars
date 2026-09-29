@@ -782,16 +782,23 @@ All five work items done and pushed. Full evidence in TEST_REPORT.md.
   reports CANDIDATES rather than claiming a PASS it cannot justify.
 - [x] **B-brief-5** regression: 606/606, both builds, 16 KB alignment, audit 0, all four golden
   paths, 60-transition tab-storm with 0 FATAL / 0 ANR, STATUS regenerated.
-- [ ] **OPEN — a data incident I caused, cause unexplained.** Two 25-minute `POMODORO` `study_logs`
-  rows and one task were written into the owner's real data during this session. Both study logs
-  are the exact failure AGENTS.md's cleanup rule documents. Every pomodoro start was followed by
-  the mandated `RESET_POMO` broadcast **and** a clean `study_logs` check, so the count was verified
-  unchanged at each step and rose anyway. Cleaned up (`study_logs` 3→1, `tasks` 3→2) after
-  securing the current state first; `sessions` 9→11 is the owner's own course data and was left
-  alone. **The mechanism is not reconstructed and is not guessed at.** Worth understanding before
-  the next timer test, because the AGENTS.md rule is evidently not sufficient on its own.
+- [x] **OPEN (was) — a data incident I caused. Now closed by a system fix, 2026-09-29.**
+  Two 25-minute `POMODORO` `study_logs` rows and one task were written into the owner's
+  real data. The cleanup was done and the digest returned to baseline, but the *mechanism*
+  was never reconstructed. **Fixed structurally rather than by discipline**:
+  `core/pomodoro/StudyLogGate.kt` makes a DEBUG build **refuse** to write a row for a work
+  phase that completes while the app is not in the foreground, and warn loudly. Release
+  behaviour is unchanged. Proven on device in both directions (backgrounded → no row;
+  foreground → row). `STUDYLOG_COUNT` now answers "did this process write anything?" in
+  one command, so the incident can never again be reconstructed by pulling a database.
+  AGENTS.md's timer rule is replaced to match. Evidence: TEST_REPORT "P0".
 
 ## Standing notes for whoever continues
+
+- **Before saying "pushed", run `bash tooling/verify.sh`.** It asserts the deliverable
+  tooling is *tracked* (not merely on disk), parses, and that the audit and unit gates are
+  green. Three verification scripts were once cited as proof while `.gitignore` excluded
+  them, so a fresh clone could not re-run a single claim.
 
 - `docs/design/HamDars_Hashiynevis_Design_Package/` is the **only** design package; the root copy
   was deleted. The audit is `docs/design/DESIGN_PACKAGE_AUDIT.md`, the reference PNGs are

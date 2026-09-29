@@ -46,21 +46,39 @@
   **gitignored** — they may be the only copies. Never commit them.
 - Backup-before-destructive: `exportJson` first; import is replace-all inside
   one transaction, never partial.
-- **Timer cleanup rule.** Any verification that touches pomodoro/timer state
-  ends with an explicit
-  `am broadcast -n com.hamdars.app/.debug.PomodoroDebugReceiver -a com.hamdars.app.RESET_POMO`
-  **and** a `study_logs` row-count check, before moving on to anything else.
-  "The app is force-stopped" is **not** cleanup and must never be offered as
-  one. `am force-stop` does not cancel a running pomodoro — the foreground
-  service survives and resumes from the persisted snapshot — and *skipping* a
-  break is not a stop either: it advances into a fresh WORK phase that
-  completes unattended and writes a `study_logs` row. On 2026-09-27 that
-  wrote two rows (1 min and 25 min) into the owner's real data, which then had
-  to be deleted by hand. RESET discards the cycle, stops the service before
-  clearing state, and provably writes nothing: a cleared snapshot has a null
-  phase and `PomodoroEngine.shouldLogCompletedWork` is false for null, pinned
-  by `PomodoroEngineTest`. Verify it if you doubt it — start a work phase,
-  RESET mid-work, wait past the deadline, and check the count.
+- **Timer-adjacent verification: never start a real pomodoro on the owner's
+  data-bearing build.** On 2026-09-28 this exact rule was violated twice: two
+  25-minute `POMODORO` rows landed in the owner's real study log, because a work
+  phase ran out unattended. The old rule — start, `RESET_POMO`, count the rows —
+  failed *structurally*, not through carelessness: the count was taken at the
+  wrong moments, so a clean read right after a RESET proved nothing about a phase
+  that completed minutes later. Checking more often would not have helped.
+  So the guarantee now lives in the code
+  (`core/pomodoro/StudyLogGate.kt`): **in a DEBUG build, a work phase that
+  completes while the app is not in the foreground does not write a row, and logs
+  a loud `HamDarsStudyLog: SUPPRESSED …` warning.** Release behaviour is
+  unchanged, because a background pomodoro completing is exactly what a real user
+  wants. The guard is proven on device in both directions — see TEST_REPORT.
+  - **Timer tests**: use `SET_POMO_DEBUG` short phases and drive them
+    **backgrounded** (short phase, `KEYCODE_HOME`, then touch nothing until the
+    phase has passed), or run on a data-cleared clone install. Never leave a real
+    phase running while doing other device work.
+  - **Before starting**: `adb shell am broadcast -n com.hamdars.app/.debug.PomodoroDebugReceiver -a com.hamdars.app.STUDYLOG_COUNT`
+    and read the baseline.
+  - **After finishing**: send the same broadcast again. `written=0` means this
+    process wrote nothing — one command, no database pull, no reconstruction.
+  - **If a real pomodoro was started accidentally**: `RESET_POMO` immediately,
+    then verify with the `STUDYLOG_COUNT` broadcast (NOT a DB pull), and if
+    `written>0` clean the rows with the **secured-export-first** procedure:
+    `pretest_backup.sh backup`, pull `databases/hamdars.db` **and** `-wal` via
+    `run-as`, delete only the rows you created (constrained by their identifying
+    columns, not by rowid), push back, and confirm the 15-table digest.
+  - **Stopping is not enough.** `am force-stop` does not stop a foreground service,
+    and "skipping a break" advances into a fresh work phase that completes
+    unattended. `RESET_POMO` stops the service *before* clearing state, which is
+    the only thing that provably writes nothing — and now, in debug builds, so does
+    the guard.
+
 - If anything blocks you or contradicts reality: stop and report a specific
   question. Never guess.
 

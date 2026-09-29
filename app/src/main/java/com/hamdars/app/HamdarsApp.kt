@@ -36,6 +36,8 @@ class HamdarsApp : Application() {
     }
 
     override fun onCreate() {
+        // Zero-dependency foreground signal for the debug study-log guard.
+        com.hamdars.app.core.AppVisibility.install(this)
         super.onCreate()
         createNotificationChannels()
         // Once per process: Android's Authenticator has no getDefault, so proxy

@@ -1,0 +1,267 @@
+{
+  "project": {
+    "name": "HamDars",
+    "package": "com.hamdars.app",
+    "baseline_phase": "PHASE 0 — BASELINE DISCOVERY",
+    "baseline_date": "2026-10-06",
+    "baseline_commit": "2223ecf",
+    "baseline_branch": "master",
+    "source_of_truth": "docs/00-baseline/",
+    "production_code_modified": false,
+    "notes": "Information gathering only. No production code, schema, migration, navigation or behaviour was changed. Documentation files in docs/00-baseline/ were created."
+  },
+
+  "build_status": {
+    "overall": "GREEN",
+    "commands_run": [
+      {
+        "command": "./gradlew :app:testDebugUnitTest :app:assembleDebug --offline",
+        "result": "BUILD SUCCESSFUL",
+        "detail": "42s, 1 executed / 51 up-to-date. Confirms dependency resolution, compilation and debug packaging."
+      },
+      {
+        "command": "./gradlew :app:testDebugUnitTest --offline --rerun-tasks",
+        "result": "BUILD SUCCESSFUL",
+        "detail": "9m 8s, 32 executed. Forced so the test numbers are actually produced rather than cached."
+      },
+      {
+        "command": "./gradlew :app:assembleRelease --offline",
+        "result": "BUILD SUCCESSFUL",
+        "detail": "11m, 49 executed. R8 minifyReleaseWithR8 completed."
+      },
+      {
+        "command": "python3 tooling/check_16kb_alignment.py app/build/outputs/apk/release/app-release.apk",
+        "result": "PASS",
+        "detail": "1 stored .so (libllm_inference_engine_jni.so), DATA offset % 16384 == 0."
+      },
+      {
+        "command": "python3 tooling/audit_strings.py",
+        "result": "exit 0",
+        "detail": "Reports 'total: 0'. Persian/Arabic orthography + terminology gate."
+      },
+      {
+        "command": "bash tooling/pretest_backup.sh selftest",
+        "result": "PASS (4 paths)",
+        "detail": "intact / emptied / missing / grown — no device required."
+      },
+      {
+        "command": "bash tooling/verify.sh",
+        "result": "PASS",
+        "detail": "All 8 deliverable scripts git-tracked, all parse, audit_strings exit 0, testDebugUnitTest green (629 tests, 0 failures)."
+      },
+      {
+        "command": "./gradlew :app:lintDebug --offline",
+        "result": "FAILED — task could not run",
+        "detail": "'No cached version of com.android.tools.lint:lint-gradle:31.5.2 available for offline mode'. Predicted by app/build.gradle.kts:58-62 which disables checkReleaseBuilds for the same reason. NOT a code failure — no Android Lint verdict exists for this baseline."
+      }
+    ],
+    "artifacts": {
+      "debug_apk": "app/build/outputs/apk/debug/app-debug.apk",
+      "debug_apk_bytes": 47133801,
+      "release_apk": "app/build/outputs/apk/release/app-release.apk",
+      "release_apk_bytes": 29364416
+    },
+    "toolchain": {
+      "gradle": "8.7",
+      "android_gradle_plugin": "8.5.2",
+      "kotlin": "1.9.22",
+      "ksp": "1.9.22-1.0.17",
+      "jdk_required": "17",
+      "jdk_used": "Temurin 17.0.20.1+1 (tooling/jdk-17.0.20.1+1, git-ignored)",
+      "compile_sdk": 34,
+      "target_sdk": 34,
+      "min_sdk": 26,
+      "compose_compiler_extension": "1.5.8",
+      "compose_bom": "2024.02.01",
+      "release_minified": true,
+      "release_signed_with": "debug key (documented as not-for-distribution)"
+    }
+  },
+
+  "test_status": {
+    "overall": "GREEN",
+    "command": "./gradlew :app:testDebugUnitTest --offline --rerun-tasks",
+    "jvm": {
+      "source_set": "app/src/test",
+      "files": 65,
+      "test_classes": 67,
+      "tests": 629,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "framework": "JUnit 4 + kotlinx-coroutines-test",
+      "verified_by": "67 TEST-*.xml in app/build/test-results/testDebugUnitTest, timestamps 2026-10-06T10:42"
+    },
+    "instrumented": {
+      "source_set": "app/src/androidTest",
+      "files": 6,
+      "test_classes": 6,
+      "tests": 15,
+      "status": "NOT RUN",
+      "reason": "connectedAndroidTest uninstalls the app and AGENTS.md bars it without a secured backup. Includes all 5 Room MigrationTest cases.",
+      "breakdown": {
+        "Room migrations (1->2 .. 5->6, validate=true)": 5,
+        "Backup compat v1-v4 import": 4,
+        "SRS perf (real file-backed Room, 10k)": 2,
+        "Vocab backup v5/v6": 2,
+        "SRS perf (synthetic)": 1,
+        "On-device LLM model bench": 1
+      }
+    },
+    "notable_gaps": {
+      "compose_ui_tests": 0,
+      "espresso_tests": 0,
+      "screenshot_tests": 0,
+      "robolectric_tests": 0,
+      "declared_but_unused_test_deps": ["androidx.compose.ui:ui-test-junit4", "androidx.test.espresso:espresso-core"],
+      "tests_that_can_pass_asserting_nothing": "6 in GoldBackupShapeTest (guard: if (!goldFile.exists()) return; the fixture is git-ignored)"
+    }
+  },
+
+  "lint_status": {
+    "android_lint": "UNAVAILABLE",
+    "android_lint_reason": "com.android.tools.lint:lint-gradle:31.5.2 is not in the offline Gradle cache; app/build.gradle.kts:58-62 sets lint { checkReleaseBuilds = false } for the same reason.",
+    "android_lint_verdict": "UNKNOWN — no Android Lint result exists for this baseline",
+    "custom_static_analysis": {
+      "tool": "tooling/audit_strings.py",
+      "result": "exit 0",
+      "scope": "Arabic-letter leakage, Persian orthography, transliterated jargon, and presence of canonical terms"
+    },
+    "pre_push_gate": {
+      "tool": "tooling/verify.sh",
+      "result": "PASS"
+    },
+    "absent_tools": ["ktlint", "detekt", "ktfmt", "CI configuration"],
+    "formatting_check": "ABSENT"
+  },
+
+  "runtime_smoke": {
+    "status": "PERFORMED",
+    "device": "Samsung SM-A546E (RZCW405PT1B), Android 16 / API 36, 1080x2340 @ density override 420",
+    "app_build_installed": "debug (flags: DEBUGGABLE present; debug broadcast receivers present)",
+    "crashes": 0,
+    "fatal_count_method": "adb logcat -d --pid=<pid> | grep -cE 'FATAL|AndroidRuntime'",
+    "screens_exercised": ["today", "timetable", "tasks", "calendar", "more", "settings", "vocab"],
+    "read_only": true,
+    "data_backup_taken": "/tmp/hamdars-pretest/20261006-142727 (row-count digest, 15 user tables)",
+    "data_restored_to_baseline": true,
+    "data_restore_verification": "all 19 tables (15 user + 4 comparable ai_*) byte-identical to the pre-session snapshot",
+    "study_log_guard_verified": "STUDYLOG_COUNT -> written=0 (no pomodoro was ever started)",
+    "device_settings_restored": "accelerometer_rotation=0, user_rotation=1 (the values found at session start); app left force-stopped",
+    "emulator_available": false,
+    "emulator_reason": "android-sdk has no emulator/, system-images/ or cmdline-tools/, so no AVD can be created",
+    "bugs_reproduced_on_device": ["BUG-001", "BUG-002", "BUG-003", "BUG-005"]
+  },
+
+  "module_count": 1,
+  "screen_count": 24,
+  "screen_breakdown": {
+    "tab_roots": 5,
+    "secondary_routes": 19,
+    "dialogs_sheets_overlays": 23,
+    "debug_preview_activities": 3,
+    "design_kit_components": 16,
+    "with_empty_state": 12,
+    "with_loading_state": 5,
+    "with_error_state": 13,
+    "with_none_of_the_three": 4
+  },
+  "feature_count": 26,
+  "entity_count": 20,
+  "entity_breakdown": {
+    "room_tables": 20,
+    "ai_tables": 5,
+    "digest_protected_user_tables": 15,
+    "schema_version": 6,
+    "migrations": 5,
+    "exported_schemas": "1.json-6.json, all git-tracked",
+    "plain_shared_prefs_files": 5,
+    "encrypted_shared_prefs_files": 3
+  },
+  "navigation": {
+    "nav_hosts": 1,
+    "nested_navigation": false,
+    "deep_links": 0,
+    "destinations": 24,
+    "back_handlers": 0,
+    "saved_state_handle_users": 2,
+    "forms_holding_state_in_remember": 5
+  },
+  "viewmodel_count": 25,
+  "repository_count": 1,
+  "service_count": 5,
+  "tables_without_a_service": 5,
+
+  "observed_bug_count": 21,
+  "critical_bug_count": 0,
+  "high_bug_count": 3,
+  "medium_bug_count": 12,
+  "low_bug_count": 6,
+  "bug_evidence_split": {
+    "reproduced_on_device": 4,
+    "static_code_evidence": 16,
+    "documentation_contradiction": 1
+  },
+  "bug_high_ids": ["BUG-001", "BUG-003", "BUG-018"],
+  "critical_bug_count_rationale": "No finding met the CRITICAL bar: the two destructive paths affect derived data (plan_chunks are recomputable; chellehs retains attempt 1 as FAILED), the security finding is gated behind an opt-in toggle and a passphrase, and 0 FATAL crashes occurred. The most consequential issue is a posture (RISK-001), not a bug.",
+
+  "major_risk_count": 13,
+  "irreversible_risk_count": 2,
+  "major_risk_ids": [
+    "RISK-001", "RISK-002", "RISK-003", "RISK-004", "RISK-005", "RISK-006",
+    "RISK-007", "RISK-008", "RISK-009", "RISK-010", "RISK-011", "RISK-012", "RISK-013"
+  ],
+
+  "major_unknown_count": 12,
+
+  "unknowns": [
+    "Android Lint verdict — task unrunnable offline (lint-gradle:31.5.2 not cached)",
+    "Whether the 15 instrumented tests currently pass — connectedAndroidTest barred by policy; includes all 5 Room migration tests",
+    "Whether the configured remote AI endpoint (https://opencode.ai/zen/v1) is reachable and working today — no request was issued (would spend the owner's tokens and send course names off-device)",
+    "Why the owner's two growth habits had zero daily_bites yet stayed ACTIVE ~30 days before failing on the first launch after a gap, and whether failure should be attributed to the actually-missed day",
+    "Whether ModelBenchTest ever passed on this device, and current on-device inference latency (43.3 s/turn at 2.07 GB is a code comment, not a measurement)",
+    "No emulator/system-images available, so no clean-install first-run and no headless UI testing",
+    "The device's Secure Folder (user 150) is opaque to adb (SecurityException) — whether a second install or data exists there is unknown",
+    "The precise NavController saveState/restoreState mechanism behind BUG-003 — the symptom is proven, the internal mechanism is inferred and unproven",
+    "Accessibility conformance and TalkBack behaviour — no tooling run, no Accessibility Scanner",
+    "Performance: cold-start time, jank, recomposition counts, allocations, memory and DB latency are all unmeasured",
+    "The owner's real-world crash/ANR history — BUG_REPORT.md exists but was not audited as evidence in this phase",
+    "Whether Compose @Preview functions exist and are exercised"
+  ],
+
+  "phase0_exit_criteria": {
+    "repository_structure_inspected": true,
+    "build_system_identified": true,
+    "toolchain_identified": true,
+    "architecture_mapped": true,
+    "screens_inventoried": true,
+    "features_inventoried": true,
+    "data_layer_mapped": true,
+    "navigation_mapped": true,
+    "ui_system_documented": true,
+    "existing_tests_inspected": true,
+    "tests_actually_run": true,
+    "build_actually_run": true,
+    "lint_static_analysis_actually_run_where_applicable": "PARTIAL — audit_strings.py and verify.sh ran green; Android Lint unavailable offline",
+    "runtime_smoke_test_performed_where_possible": true,
+    "observed_bugs_documented": true,
+    "technical_debt_documented": true,
+    "risks_documented": true,
+    "unknowns_explicitly_documented": true,
+    "all_required_baseline_files_created": true,
+    "no_production_behavior_changed": true
+  },
+
+  "artifacts": [
+    "docs/00-baseline/BASELINE.md",
+    "docs/00-baseline/SCREEN_INVENTORY.md",
+    "docs/00-baseline/FEATURE_INVENTORY.md",
+    "docs/00-baseline/DATA_BASELINE.md",
+    "docs/00-baseline/NAVIGATION_BASELINE.md",
+    "docs/00-baseline/UI_BASELINE.md",
+    "docs/00-baseline/OBSERVED_BUGS.md",
+    "docs/00-baseline/TECH_DEBT.md",
+    "docs/00-baseline/RISK_REGISTER.md",
+    "docs/00-baseline/BASELINE_SUMMARY.json"
+  ]
+}

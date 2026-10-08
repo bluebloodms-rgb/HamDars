@@ -845,3 +845,93 @@ All five work items done and pushed. Full evidence in TEST_REPORT.md.
 - [x] **`gradle.properties` hard-coded `org.gradle.java.home` to an absolute path on this machine, pointing at a git-ignored JDK.** A non-existent value is a HARD build failure, not a fallback — so a fresh clone on any other machine could not build. Commented out; **JDK 17 via `JAVA_HOME` is now the requirement** (AGP 8.5.2 will not build on 11)
 - [ ] **NEW MACHINE: export `JAVA_HOME` to a JDK 17 before the first `./gradlew`** (Android Studio's bundled JBR 17 works)
 - [ ] **Test device disconnected mid-sweep** — on-device re-verification must be redone on the new machine
+
+## PHASE 1 — Deep Audit (2026-10-07)
+
+Instruction list committed BEFORE execution begins (AGENTS.md: the repo is the
+memory; chat is not). Workflow position per `docs/AI_HANDOFF.md` §18: Phase 0
+Baseline is closed at `29e8bac` (`docs/00-baseline/`); the next phase is
+**PHASE 1 Deep Audit**.
+
+### Settled owner decisions (2026-10-07)
+
+- **V4.5 perf gate → option (a): ACCEPT the hardware floor.** Measured
+  93–116 ms average for 10k cards through the production `queueFor`; the
+  per-step breakdown shows six sequential Room round-trips of 2–13 ms with no
+  hotspot left. Budget is raised to **150 ms asserted average** (headroom over
+  the measured worst 136 ms plus the documented ±25 ms run-to-run noise) and
+  the gate is no longer claimed to be 50 ms. Options (b) UNION ALL + covering
+  index and (c) queue cache were declined: (b) forces a Room schema change
+  (index migration) against the stay-at-v6 rule, (c) trades freshness for
+  latency.
+- **Gold-backup restore → CANCELLED; a fresh export becomes the new gold.**
+  `STATUS_FOR_REVIEW.md` §4 justified the restore with "the device currently
+  holds an empty database" — that premise is **false**: `docs/00-baseline/
+  DATA_BASELINE.md` §5 measured the pulled device at 7 courses / 15 sessions /
+  3 tasks / 6 plan_chunks / 1 study_log / 1 deck / 5 cards on 2026-10-06,
+  strictly richer than the 2026-09-25 gold (2/4/1/0 cards). Restoring it would
+  have destroyed newer data. The 09-25 file stays as a historical archive; a
+  fresh in-device export taken this session is the new gold.
+- **Phase 1 is AUDIT-ONLY with exactly one fix exception: BUG-001.** The weekly
+  planner destroys the owner's day plan on one deterministic tap
+  (`OBSERVED_BUGS.md`, reproduced 2026-10-06), so it is fixed in this phase as
+  a safety exception. BUG-002/003/018 and all other fixes wait for Phase 6.
+- **AI key cleanup authorized** (needs one device unlock): complete the reboot
+  round-trip, delete throwaway `test-key-123`, reset consent, disable remote
+  mode — closes the open sub-item at line ~126 above.
+- **Gateway 401 authorized**: owner replaces the rejected key in «کلید API»;
+  then one real «آزمون اتصال» success + one real chat reply closes the
+  second-pass open items above.
+
+### Acceptance criteria — Phase 1 is done when ALL hold
+
+1. `docs/01-audit/AUDIT.md` exists; all **12 Phase-0 unknowns** marked
+   resolved / quantified / blocked-with-reason.
+2. `docs/01-audit/BUG_TRIAGE.md` covers all **21 bugs**: root cause to a code
+   line, repro status, evidence class, fix plan.
+3. All **15 instrumented tests** run once in a secured backup window, results
+   recorded in TEST_REPORT.
+4. **BUG-001** fixed + regression test + on-device verification with the
+   15-table digest restored afterwards.
+5. V4.5 gate **green at the new budget**.
+6. New gold export designated; `STATUS_FOR_REVIEW.md` §4 premise corrected.
+7. AI-key cleanup and the gateway round trip executed (owner-present moments).
+8. Gates green: unit + `audit_strings` + both builds + install + 0 FATAL +
+   AppClock grep; STATUS regenerated with `git diff` inspected; pushed.
+
+### Work items, in commit order
+
+- [ ] **1.0** Commit this instruction list. — DONE as this commit.
+- [ ] **1.1** Data safety: fresh JSON export → new gold in `recovery/backup/`
+      + `pretest_backup.sh backup` snapshot; correct the §4 premise.
+- [ ] **1.2** V4.5 budget raise (`VocabQueuePerf10kTest` 50 → 150 ms asserted
+      average) + wording in TEST_REPORT / this file / REBUILD where it says
+      "NOT MET".
+- [ ] **1.3** **BUG-001 fix** (safety exception): clip the weekly window start
+      to today in `PlanService.generateWeekly()` so past days are neither
+      planned nor deleted; generalise `AutoPlanner`'s `todayIso`-only past
+      guard to every past date; regression tests (multi-day window containing
+      past days; Wednesday tap preserves/replaces only today-and-later);
+      device repro under snapshot → verify fix → restore digest.
+- [ ] **1.4** Instrumented window: `pretest_backup.sh backup` → all 15
+      androidTest (incl. the updated perf gate) → `restore-if-wiped` →
+      15-table digest + `STUDYLOG_COUNT` baseline/after.
+- [ ] **1.5** `docs/01-audit/BUG_TRIAGE.md` — BUG-001…021 triaged.
+- [ ] **1.6** Unknowns sweep: Android Lint offline attempt (else document
+      blocked); BUG-003 mechanism (device repro + static trace);
+      growth-habit failure-date semantics; accessibility static sweep +
+      TalkBack walk; perf measurements (cold start / gfxinfo / DB latency);
+      `BUG_REPORT.md` crash-history audit; `@Preview` audit; ModelBench /
+      emulator / Secure Folder stay documented-blocked.
+- [ ] **1.7** Risk-register validation (13 risks, 2 irreversible) +
+      `docs/01-audit/AUDIT.md`.
+- [ ] **1.8** AI key cleanup on device (needs unlock) + reboot round-trip.
+- [ ] **1.9** Gateway 401: owner key → real «آزمون اتصال» + real chat reply.
+- [ ] **1.10** Wrap: STATUS regen (inspect `git diff`), AI_HANDOFF §20 handoff
+      note, TEST_REPORT rows, gates, push.
+
+### Out of scope this phase (recorded, not forgotten)
+
+B5 passphrase on-device / G3 alarm evidence / machine-switch re-verification
+(device TODOs above) · C2 `ai_memory` · D3 9Router · BUG-002/003/018 fixes ·
+the RTL-walk checkbox · owner's LAN-cleartext and latency items.

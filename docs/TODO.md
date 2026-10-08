@@ -902,8 +902,13 @@ Baseline is closed at `29e8bac` (`docs/00-baseline/`); the next phase is
 ### Work items, in commit order
 
 - [ ] **1.0** Commit this instruction list. — DONE as this commit.
-- [ ] **1.1** Data safety: fresh JSON export → new gold in `recovery/backup/`
+- [x] **1.1** Data safety: fresh JSON export → new gold in `recovery/backup/`
       + `pretest_backup.sh backup` snapshot; correct the §4 premise.
+      — DONE 2026-10-07 (device clock 10-08): snapshot
+      `/tmp/hamdars-pretest/20261008-124410` (digest), in-app export pulled to
+      `recovery/backup/hamdars-backup-2026-10-08.json` (v6, 24.7 KB) = **new
+      gold**; counts match the snapshot modulo the documented `chellehs`
+      evaluateAll growth (6→8). STATUS §4 premise corrected.
 - [ ] **1.2** V4.5 budget raise (`VocabQueuePerf10kTest` 50 → 150 ms asserted
       average) + wording in TEST_REPORT / this file / REBUILD where it says
       "NOT MET".

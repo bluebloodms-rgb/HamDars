@@ -113,20 +113,20 @@ Open work list: **`docs/TODO.md`**. `HANDOFF.md` is retired (pointer only).
   reinstalls and leaves an **empty** database, the script reports "no wipe
   detected" and the restore silently does nothing. Hardening it (row-count
   check) is not in the current task list — needs an owner's go-ahead.
-- **Restoring the owner's data from the gold v6 JSON — DEFERRED, but the
-  blocker is gone.** The gold artifact is
-  `recovery/backup/hamdars-backup-2026-09-25.json` (backup v6, exported
-  through the app: 2 courses, 4 sessions, 1 task, plus 2 vocab decks with 0
-  cards). It lives in the *other* lineage's working copy (gitignored) and is
-  **not present in this worktree**. The device in this lineage currently holds
-  an empty database (0 courses / 0 sessions / 0 tasks / 0 cards). The
-  recovery note deferred the restore "until the vocabulary module (schema v6 +
-  backup v6) is [in]" — **that precondition is now met in this lineage**
-  (`MIGRATION_5_6`, backup v6 with `vocab_*` keys, `VocabBackupTest` 2/2,
-  `BackupCompatTest` 4/4 for v1-v4). So the restore is mechanically possible;
-  it needs the gold file placed in this worktree and an unlocked device. No
-  decision needed from the owner beyond "yes, restore it" — flagged here
-  because it is a data-restore action, not a code change.
+- ~~**Restoring the owner's data from the gold v6 JSON.**~~ **CANCELLED
+  2026-10-07 (owner decision) — the item's premise was false.** It claimed
+  "the device currently holds an empty database (0/0/0/0)"; in fact
+  `docs/00-baseline/DATA_BASELINE.md` §5 measured the pulled device at
+  **7 courses / 15 sessions / 3 tasks / 6 plan_chunks / 1 study_log / 1 deck /
+  5 cards** on 2026-10-06 — strictly richer than the 2026-09-25 gold
+  (`recovery/backup/hamdars-backup-2026-09-25.json`: 2 courses, 4 sessions,
+  1 task, 2 decks, 0 cards). Restoring it would have destroyed newer data.
+  Instead a fresh export taken through the app on 2026-10-07
+  (`recovery/backup/hamdars-backup-2026-10-08.json`, backup v6, counts
+  matching the `pretest_backup.sh` row-count snapshot modulo the documented
+  `chellehs` evaluateAll growth) is **the new gold**; the 09-25 file remains
+  a historical archive. Note the precondition (v6 importer) was satisfied long
+  ago — the restore was never mechanically blocked, just no longer desirable.
 - ~~**The `master` lineage split (see the push note).**~~ **RESOLVED
   2026-09-27 — no decision needed.** This item was already answered by `2f67dd3`
   ("merge: integrate recovery lineage"), which is why `origin/integration` is now an

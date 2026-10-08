@@ -1684,6 +1684,21 @@ removed the row-volume cost, so the ceiling is the round-trip count;
 (c) accept a cached queue for a few seconds, trading freshness for latency.
 326/326 JVM green, audit 0, clock grep 0, owner data untouched.
 
+### DECIDED 2026-10-07 — option (a): accept the hardware floor
+
+The owner chose **(a)**. `VocabQueuePerf10kTest.seededQueueBuild_10k_withinBudget`
+(renamed from `…_under50ms`) now asserts **average < 150 ms** with the
+rationale in-code: measured worst single sample 136 ms + the ±25 ms run-to-run
+noise documented above. (b) was declined because a covering index is a Room
+schema change (v6→v7 migration) against the stay-at-v6 rule; (c) was declined
+because it trades freshness for latency. **Stated trade-off:** the legacy
+pre-projection code averaged 140 ms and would sit *just under* this budget, so
+the gate is now a flake-resistant floor rather than a regression tripwire for
+that specific defect class — accepted deliberately, recorded here so the next
+reviewer does not mistake 150 ms for the original spec. The spec's 50 ms is
+unreachable on this hardware for a six-statement Room path (2–13 ms each, no
+hotspot left).
+
 ## Design Phase 0+1 — «حاشیه‌نویس» direction landed (2026-09-27)
 
 **Phase 0.** The design package is in the repo (28 files, 420 KB) at

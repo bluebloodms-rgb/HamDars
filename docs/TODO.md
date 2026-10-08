@@ -305,7 +305,7 @@ StudyLog(VOCAB) + one-tap habit chip + cards chip.
   (b) an on-device simulation replays it through both algorithms, and (c) the
   owner says a deck feels mistuned — and records the concrete migration shape
   for that day.
-- [~] V4.5 perf gate: **MEASURED 2026-09-27, NOT MET — needs an owner decision.**
+- [x] V4.5 perf gate: **MEASURED 2026-09-27, NOT MET — RESOLVED 2026-10-07 (owner): hardware floor accepted, budget 150 ms.**
   `VocabQueuePerf10kTest` seeds 10,000 cards through the real DAO (file-backed
   DB, not in-memory) and times the real `VocabService.queueFor`: **~93-116ms
   avg vs a 50ms budget**, so the gate is committed *failing* rather than
@@ -324,6 +324,12 @@ StudyLog(VOCAB) + one-tap habit chip + cards chip.
   Also fixed a pre-existing blocker: the androidTest source set did not compile
   (G4 changed `ReminderScheduler`/`VocabService` arities), so
   `connectedAndroidTest` could not have run at all.
+  **RESOLVED 2026-10-07 — owner chose option (a): accept the hardware floor.**
+  Budget raised to **150 ms asserted average** in
+  `VocabQueuePerf10kTest` (renamed `…_withinBudget`), with the measured
+  numbers and the stated trade-off (a 140 ms reversion would pass) in-code and
+  in TEST_REPORT "Item 2 → DECIDED". Options (b) UNION ALL + covering index
+  (forces a Room migration) and (c) queue cache were declined.
 - [~] G5 golden on-device flow: DONE 2026-09-26 for the vocab loop — bulk paste
   (18/19, bad line reported as «خط ۶»), session «۱۱ کارت • ۲ دقیقه • ۱ دوباره»
   with Again re-queued, DB-verified logs/intervals/StudyLog(courseId NULL),
@@ -909,9 +915,11 @@ Baseline is closed at `29e8bac` (`docs/00-baseline/`); the next phase is
       `recovery/backup/hamdars-backup-2026-10-08.json` (v6, 24.7 KB) = **new
       gold**; counts match the snapshot modulo the documented `chellehs`
       evaluateAll growth (6→8). STATUS §4 premise corrected.
-- [ ] **1.2** V4.5 budget raise (`VocabQueuePerf10kTest` 50 → 150 ms asserted
+- [x] **1.2** V4.5 budget raise (`VocabQueuePerf10kTest` 50 → 150 ms asserted
       average) + wording in TEST_REPORT / this file / REBUILD where it says
-      "NOT MET".
+      "NOT MET". — DONE 2026-10-07: test renamed `seededQueueBuild_10k_withinBudget`,
+      TEST_REPORT Item 2 has a DECIDED section, this file's V4.5 entry resolved.
+      (REBUILD.md never claimed 50 ms — no edit needed.)
 - [ ] **1.3** **BUG-001 fix** (safety exception): clip the weekly window start
       to today in `PlanService.generateWeekly()` so past days are neither
       planned nor deleted; generalise `AutoPlanner`'s `todayIso`-only past

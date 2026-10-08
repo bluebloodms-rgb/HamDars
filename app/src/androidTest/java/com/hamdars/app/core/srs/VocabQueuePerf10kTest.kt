@@ -27,7 +27,10 @@ import org.junit.runner.RunWith
  * out of SQLite, the entity→queue mapping, and the index coverage behind it.
  * This gate seeds 10,000 cards through the **real DAO on device** and times
  * the full production path — the same `dueCards` / `newCards` queries the deck
- * screen issues, then the real `SrsQueue.build` — against a 50 ms budget.
+ * screen issues, then the real `SrsQueue.build` — against a 150 ms budget
+ * (owner decision 2026-10-07: the original 50 ms was unreachable on this
+ * hardware — measured 93–116 ms average, six sequential Room round-trips of
+ * 2–13 ms with no hotspot left; see TEST_REPORT "Item 2").
  *
  * The test seeds into a scratch on-disk database of its own rather than the
  * app's live one: it must exercise real SQLite and real indices (an in-memory
@@ -103,7 +106,7 @@ class VocabQueuePerf10kTest {
     }
 
     @Test
-    fun seededQueueBuild_10k_under50ms() = runBlocking {
+    fun seededQueueBuild_10k_withinBudget() = runBlocking {
         val total = seed(10_000)
         assertEquals("seeding must land 10,000 cards", 10_000, total)
         val dao = db.vocabDao()
@@ -146,10 +149,15 @@ class VocabQueuePerf10kTest {
 
         // The gate is on the *typical* case (average), with the worst sample
         // reported so a borderline pass cannot hide a bad tail.
+        // 150 ms = measured worst single sample (136) + run-to-run headroom on
+        // a noisy daily-driver device (±25 ms per TEST_REPORT). Accepted
+        // trade-off, owner decision 2026-10-07: flake-resistance over regression
+        // sensitivity — a reversion to the pre-projection code (avg 140 ms) sits
+        // just UNDER this budget and would not trip it.
         assertTrue(
             "10k queue build through the real DAO averaged ${"%.1f".format(avg)}ms " +
-                "(worst ${"%.1f".format(worst)}ms), budget 50ms",
-            avg < 50.0,
+                "(worst ${"%.1f".format(worst)}ms), budget 150ms",
+            avg < 150.0,
         )
         // Whatever the timing, the queue must still be *correct* under load.
         assertEquals(

@@ -44,12 +44,24 @@ class PlanService @Inject constructor(
     suspend fun generateDaily(): PlanResult =
         generateFor(listOf(clock.today()))
 
-    /** Plans the current Jalali week (Saturday..Friday). */
+    /**
+     * Plans the current Jalali week (Saturday..Friday), starting at TODAY.
+     *
+     * BUG-001: the old `sat … sat+6` window contained days already in the past
+     * on any non-Saturday. `generateFor` then deleted AUTO chunks back to that
+     * past Saturday (destroying today's plan) and `AutoPlanner` happily placed
+     * replacements on past dates. Days before today are now excluded here —
+     * neither planned nor deleted — and `AutoPlanner` independently refuses
+     * to place on a past date (defence in depth).
+     */
     suspend fun generateWeekly(): PlanResult {
         val today = clock.today()
         val dow = JalaliDate.iranDayOfWeek(today)
         val sat = today.minusDays(dow.toLong())
-        return generateFor((0..6).map { sat.plusDays(it.toLong()) })
+        val dates = (0..6)
+            .map { sat.plusDays(it.toLong()) }
+            .filter { !it.isBefore(today) }
+        return generateFor(dates)
     }
 
     private suspend fun generateFor(dates: List<LocalDate>): PlanResult {

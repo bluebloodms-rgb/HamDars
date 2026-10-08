@@ -166,6 +166,12 @@ object AutoPlanner {
         val todayIso = now.toLocalDate().toString()
         for ((dateIso, day) in days.entries.sortedBy { it.key }) {
             val date = LocalDate.parse(dateIso)
+            // BUG-001: a date strictly before today gets no new AUTO placement
+            // AT ALL. The old `todayIso` special case below sent every past
+            // date to plain `dayStart`, which is how a Wednesday tap produced
+            // chunks dated three days earlier. generateWeekly() now also clips
+            // its window at today; this is the defence in depth.
+            if (date.isBefore(now.toLocalDate())) continue
             val busy = day.busy.toMutableList()
             // Kept chunks count as busy so we never overlap them.
             day.kept.forEach { busy += Busy(it.startMinute, it.endMinute) }

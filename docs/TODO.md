@@ -920,12 +920,21 @@ Baseline is closed at `29e8bac` (`docs/00-baseline/`); the next phase is
       "NOT MET". — DONE 2026-10-07: test renamed `seededQueueBuild_10k_withinBudget`,
       TEST_REPORT Item 2 has a DECIDED section, this file's V4.5 entry resolved.
       (REBUILD.md never claimed 50 ms — no edit needed.)
-- [ ] **1.3** **BUG-001 fix** (safety exception): clip the weekly window start
+- [x] **1.3** **BUG-001 fix** (safety exception): clip the weekly window start
       to today in `PlanService.generateWeekly()` so past days are neither
       planned nor deleted; generalise `AutoPlanner`'s `todayIso`-only past
       guard to every past date; regression tests (multi-day window containing
       past days; Wednesday tap preserves/replaces only today-and-later);
       device repro under snapshot → verify fix → restore digest.
+      — DONE 2026-10-08: both fixes + `PlanServiceWeeklyTest` (3 tests,
+      fake DAOs pinning the delete range) + 2 `AutoPlannerNowBoundTest`
+      past-date tests; 634/634 unit green, audit 0, 0 FATAL. Device proof
+      (Thursday 2026-10-08 tap): pre 8 plan_chunks → post 12 — the 4 new
+      rows all dated 10-08/10-09, yesterday's AUTO rows (24–26) survived
+      (old code would have deleted them from Sat 10-03), zero past-dated
+      inserts, at-risk flag correct («۱ بلاک در خطر»). Exact revert to the
+      fresh pre-pull verified over all 15 digest tables + plan_chunks;
+      evidence `test-evidence/bug001_weekly_regeneration_fixed_20261008.png`.
 - [ ] **1.4** Instrumented window: `pretest_backup.sh backup` → all 15
       androidTest (incl. the updated perf gate) → `restore-if-wiped` →
       15-table digest + `STUDYLOG_COUNT` baseline/after.

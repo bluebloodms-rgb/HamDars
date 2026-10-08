@@ -201,6 +201,38 @@ class AutoPlannerNowBoundTest {
         assertEquals(8 * 60, pinned.startMinute)
     }
 
+    // ---- (f) BUG-001: a past date is never planned ----
+
+    @Test fun `a past date in the days map receives no placements`() {
+        val now = at(15, 0)
+        val past = today.minusDays(2).toString()
+        val out = plan(
+            now,
+            listOf(task(1L, estimate = 240)),
+            mapOf(
+                past to AutoPlanner.DayInput(busy = emptyList(), kept = emptyList()),
+                today.toString() to AutoPlanner.DayInput(busy = emptyList(), kept = emptyList()),
+            ),
+        )
+        assertTrue(
+            "a date before today must receive zero placements, got " +
+                out.filter { it.date == past },
+            out.none { it.date == past },
+        )
+        assertTrue("today must still be planned", out.any { it.date == today.toString() })
+    }
+
+    @Test fun `a plan whose only day is in the past is completely empty`() {
+        val now = at(15, 0)
+        val past = today.minusDays(1).toString()
+        val out = plan(
+            now,
+            listOf(task(1L, estimate = 120)),
+            mapOf(past to AutoPlanner.DayInput(busy = emptyList(), kept = emptyList())),
+        )
+        assertTrue("nothing may be placed before today", out.isEmpty())
+    }
+
     // ---- the untouched rules still hold ----
 
     @Test fun `the 80 percent booking cap still applies`() {

@@ -4,7 +4,7 @@
      Sections 3, 4 and 6 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-10-13 19:30 +0330 · repo `master` · HEAD `d19b073` (fix(plan): BUG-001 — the weekly window never touches the past) · uncommitted files: 3
+Generated: 2026-10-13 20:03 +0330 · repo `master` · HEAD `3f17aa8` (docs(wrap): Phase 1 wrap — STATUS regen, TEST_REPORT rows, handoff note) · uncommitted files: 0
 
 ## 1. Dependencies (exact versions, read from the build files)
 

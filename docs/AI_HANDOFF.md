@@ -658,4 +658,18 @@ At the end of each phase, update:
 
 The handoff should always make it possible for a completely different AI to continue the project without reading old conversations.
 
+## Phase 1 handoff note (2026-10-13)
+
+Phase 1 Deep Audit executed per `docs/TODO.md` (commits `cd70275` → wrap).
+Delivered: `docs/01-audit/BUG_TRIAGE.md` (21 filed: 1 closed/20 open + 5 new
+findings), `docs/01-audit/AUDIT.md` (12 unknowns closed out, 13 risks
+validated, first perf baseline), one authorised code fix (BUG-001, `d19b073`,
+634/634 unit green), instrumented 15/15, owner moments 1.8/1.9 (key saved,
+consent gate verified, reboot round-trip green; gateway = tier-policy 403,
+paid `jev-1.13` reachable at 402 — awaiting owner funding, then set model +
+re-test). Device left: gold data exact, model READY, mode REMOTE, 0 FATAL.
+Open owner calls: BUG-002 wording, BUG-014/017/018 posture, jev funding,
+TalkBack walk (needs Settings-UI consent). No DECISIONS.md/FEEDBACK_LOG.md
+exist in this repo — decisions live in `docs/TODO.md` + `TEST_REPORT.md`.
+
 END OF HANDOFF

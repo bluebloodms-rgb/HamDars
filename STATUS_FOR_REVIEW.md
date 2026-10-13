@@ -4,7 +4,7 @@
      Sections 3, 4 and 6 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-09-29 21:30 +0330 · repo `master` · HEAD `95fe19a` (chore: machine-switch sweep — track mock_openai.py, fix stale REBUILD versions) · uncommitted files: 2
+Generated: 2026-10-13 19:30 +0330 · repo `master` · HEAD `d19b073` (fix(plan): BUG-001 — the weekly window never touches the past) · uncommitted files: 3
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -28,9 +28,9 @@ Generated: 2026-09-29 21:30 +0330 · repo `master` · HEAD `95fe19a` (chore: mac
 |---|---|---|
 | Room schema version | 6 | `app/schemas/` |
 | Backup JSON version | 6 | `BackupService` |
-| JVM unit tests | 629 (failures: 0) | `app/build/test-results/` |
-| Device evidence PNGs | 221 | `test-evidence/` |
-| Test device |  (), Android  (SDK ) | `adb` |
+| JVM unit tests | 634 (failures: 0) | `app/build/test-results/` |
+| Device evidence PNGs | 222 | `test-evidence/` |
+| Test device | a54xnsxx (SM-A546E), Android 16 (SDK 36) | `adb` |
 
 Canonical spec: **`REBUILD.md`**. Verification history: **`TEST_REPORT.md`**.
 Open work list: **`docs/TODO.md`**. `HANDOFF.md` is retired (pointer only).

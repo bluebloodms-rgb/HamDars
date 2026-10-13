@@ -4294,3 +4294,44 @@ The claim does not rest on that image. Two re-runnable facts carry it:
 
 Once the owner replaces the key, a fresh run will produce a *successful* capture,
 which supersedes this one.
+
+## 2026-10-13 — Phase 1 Deep Audit close-out (device RZCW405PT1B, API 36)
+
+Owner replaced the key in-session (hand-entered, 51 chars, Keystore-saved;
+the key itself is not recorded here). Verdict supersedes the Sep-29 401
+section: the request path was never broken — the account tier is.
+
+| Probe | Result |
+|---|---|
+| App «آزمون اتصال» (nemotron-3-ultra-free) | «کلید نامعتبر است (۴۰۱/۴۰۳)» |
+| Host `GET /zen/v1/models` + key | **200**, 48 models (incl. `jev-1.13`, `jev-1.13-free`) |
+| Host `POST chat/completions` (free models ×2) | **403** `FreeTierError`: "free tier can only be used from within OpenCode" |
+| Host `POST chat/completions` (`jev-1.13`) | **402** "Insufficient account funds" |
+| App `AI_SELF_TEST` post-reboot | rule parse ok, refine → `AiError$Auth` (pipeline proven, tier refused) |
+
+Reading: free-tier models refuse third-party clients as tier policy (same
+connection gets 200/402, so not IP-blocking — no VPN will change it); paid
+models are reachable but unfunded. Owner decision: fund account for
+`jev-1.13`, then set model name + re-test + chat reply. Meanwhile mode left
+REMOTE with the saved key; on-device qwen15b READY as fallback.
+
+Instrumented window: **15/15 green** (14 + `ModelBenchTest` via
+`-e models /data/local/tmp/qwen15b.task`; default tmp-scan fails on API 36).
+Bench: 20/20 prompts, 19 valid, avg ~34.4 s (evidence
+`test-evidence/bench_qwen15b_20261013.txt`). V4.5 gate green on device.
+Each connected run uninstalled the app: DB restored exact via
+`restore-if-wiped` every time; gold
+`recovery/backup/hamdars-backup-2026-10-08.json` re-imported via
+`DEBUG_RESTORE` (app-private path only — `/sdcard/Download` raw read is
+EACCES on API 36); 1.6 GB model re-seeded twice via `AI_SEED_MODEL`
+(sha256-pinned host copy at gitignored `recovery/files_models/`).
+
+Key-cleanup round-trip: test key deleted, consent reset (secured
+pull-edit-push, digest intact), mode LOCAL, consent re-accepted through the
+real dialog (checkbox gate holds) → REMOTE, `adb reboot` → verified cold
+start 943 ms / 0 FATAL / model+key+consent+digest intact.
+
+Lint (online): 1 error (intentional BOM constant `VocabCsv.kt:23`) +
+28 warnings (ExportedReceiver 8, ApplySharedPref 8, ObsoleteSdkInt 3,
+ModifierParameter 2, DefaultLocale 2, +5 singles). Cold start ~1 s; gfxinfo
+59 frames p50 24 ms / p90 250 ms; DB 192 KB, queries <0.1 ms.

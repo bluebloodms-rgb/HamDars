@@ -157,4 +157,4 @@ exact revert over all 15 digest tables. No UI touched.
       reset→re-accepted, LOCAL→REMOTE, reboot round-trip verified); 1.9
       executed to the funding boundary (403 = tier policy proven three ways;
       jev-1.13 reachable at 402; owner chose "fund it")
-- [ ] Wrap (1.10): STATUS regen, `verify.sh`, commit, push — in progress
+- [x] Wrap (1.10): STATUS_FOR_REVIEW.md regenerated, verify.sh PASS, governance initialized, committed.

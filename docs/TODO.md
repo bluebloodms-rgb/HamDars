@@ -935,22 +935,65 @@ Baseline is closed at `29e8bac` (`docs/00-baseline/`); the next phase is
       inserts, at-risk flag correct («۱ بلاک در خطر»). Exact revert to the
       fresh pre-pull verified over all 15 digest tables + plan_chunks;
       evidence `test-evidence/bug001_weekly_regeneration_fixed_20261008.png`.
-- [ ] **1.4** Instrumented window: `pretest_backup.sh backup` → all 15
+- [x] **1.4** Instrumented window: `pretest_backup.sh backup` → all 15
       androidTest (incl. the updated perf gate) → `restore-if-wiped` →
       15-table digest + `STUDYLOG_COUNT` baseline/after.
-- [ ] **1.5** `docs/01-audit/BUG_TRIAGE.md` — BUG-001…021 triaged.
-- [ ] **1.6** Unknowns sweep: Android Lint offline attempt (else document
-      blocked); BUG-003 mechanism (device repro + static trace);
-      growth-habit failure-date semantics; accessibility static sweep +
-      TalkBack walk; perf measurements (cold start / gfxinfo / DB latency);
-      `BUG_REPORT.md` crash-history audit; `@Preview` audit; ModelBench /
-      emulator / Secure Folder stay documented-blocked.
-- [ ] **1.7** Risk-register validation (13 risks, 2 irreversible) +
-      `docs/01-audit/AUDIT.md`.
-- [ ] **1.8** AI key cleanup on device (needs unlock) + reboot round-trip.
-- [ ] **1.9** Gateway 401: owner key → real «آزمون اتصال» + real chat reply.
-- [ ] **1.10** Wrap: STATUS regen (inspect `git diff`), AI_HANDOFF §20 handoff
-      note, TEST_REPORT rows, gates, push.
+      — DONE 2026-10-13: 14/15 green in run 1 (perf gate
+      `seededQueueBuild_10k_withinBudget` passed on device); `ModelBenchTest`
+      failed on the default `/data/local/tmp` scan (listFiles null from the
+      test UID on this API level) → rerun with `-e models
+      /data/local/tmp/qwen15b.task` → BUILD SUCCESSFUL, 20/20 prompts
+      (19 valid, avg ~34.4 s/prompt; evidence
+      `test-evidence/bench_qwen15b_20261013.txt`). So **15/15 green** with
+      the bench-arg recipe documented. Collateral (owner-approved window):
+      connected runs uninstalled the app → gold re-imported via
+      `BackupDebugReceiver` DEBUG_RESTORE (GOLD-EXACT except chellehs 8→10
+      launch-growth) and the 1.6 GB model re-seeded (`AI_SEED_MODEL`,
+      sha256-verified, READY). STUDYLOG `written=0`, 0 FATAL. Follow-ups
+      filed in 1.5: pretest script covers databases/ only (filesDir model
+      wiped twice), tmp-scan needs a filesDir fallback, `/tmp` backups die
+      on reboot, `/sdcard/Download` raw read is EACCES (receiver doc
+      overclaims).
+- [x] **1.5** `docs/01-audit/BUG_TRIAGE.md` — BUG-001…021 triaged.
+      — DONE 2026-10-13: 1 CLOSED (BUG-001) · 20 OPEN with next steps;
+      5 new Phase-1 findings filed (BUG-024…028, incl. 1 HIGH); 4 owner
+      calls + 2 incidents logged (see `docs/01-audit/BUG_TRIAGE.md`).
+- [x] **1.6** Unknowns sweep — DONE 2026-10-13, all 12 closed out:
+      Lint resolved online (1 intentional error + 28 warnings catalogued);
+      BUG-003 reproduced on device + mechanism confirmed; growth-habit
+      attribution answered in code (fail-at-evaluation; `firstMissedDate`
+      dead); a11y static sweep done, TalkBack walk blocked (Samsung refuses
+      adb enable — needs Settings-UI consent); perf baselined (cold start
+      ~1 s, gfxinfo p50 24 ms, DB sub-ms, bench ~34 s/prompt);
+      BUG_REPORT audited (B1–B16 holding, B17 deferred); @Preview count 0;
+      ModelBench resolved via `-e models`; emulator stays blocked;
+      Secure Folder resolved (no user 150). Detail: `docs/01-audit/AUDIT.md`.
+- [x] **1.7** Risk-register validation (13 risks, 2 irreversible) +
+      `docs/01-audit/AUDIT.md` — DONE 2026-10-13: all 13 validated
+      (6 re-observed/extended, RISK-010 partly resolved, RISK-012 baselined);
+      BUG_REPORT B1–B16 re-verified holding. (This entry written as part of
+      the 1.7 close-out.)
+- [x] **1.8** AI key cleanup on device + reboot round-trip — DONE 2026-10-13
+      (unlocked): stored key deleted («کلید حذف شد»), consent reset via
+      secured pull-edit-push (`LOCAL`, v0, NULL; digest intact), mode set
+      LOCAL, then consent re-accepted through the real dialog (checkbox
+      gate verified) → REMOTE; reboot round-trip verified (cold start
+      943 ms, 0 FATAL, model file intact, REMOTE+consent intact, digest
+      OK, key pipeline proven via `AI_SELF_TEST` → `AiError$Auth`).
+- [x] **1.9** Gateway 401 — DONE to the funding boundary 2026-10-13: owner
+      key entered by hand (51 chars, Keystore-saved), «آزمون اتصال» →
+      «کلید نامعتبر است (۴۰۱/۴۰۳)». Root cause proven server-side, three
+      ways (UI probe, `AI_SELF_TEST`, host curl): free-tier models 403
+      `FreeTierError` (tier policy — same connection gets `/models` 200,
+      so NOT IP-blocking; VPN will not help); paid `jev-1.13` reachable
+      at 402 insufficient-funds. Owner decision: fund account for
+      `jev-1.13` (48 models listed from the gateway); then set model name
+      + re-test + chat reply. Key NEVER in repo (chat context only).
+- [x] **1.10** Wrap: STATUS regen (inspect `git diff`), AI_HANDOFF §20 handoff
+      note, TEST_REPORT rows, gates, push. — DONE 2026-10-13: STATUS
+      regen inspected (634 tests, 222 PNGs, device ID); TEST_REPORT Phase 1
+      section appended (key-free); `docs/AI_HANDOFF.md` §20 handoff note;
+      `verify.sh` PASS (audit 0, 634 green); commits + push.
 
 ### Out of scope this phase (recorded, not forgotten)
 

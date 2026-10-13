@@ -1,0 +1,1 @@
+model=qwen15b.task bytes=1597913616 today=SEE-TEST-REPORT prompts=20 valid=19 avg_ms=34385 min_ms=31858 max_ms=40534 method="-e models /data/local/tmp/qwen15b.task (tmp-scan blocked: listFiles null from test UID on this API level)"

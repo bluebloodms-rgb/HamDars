@@ -204,3 +204,47 @@ So the modal **inherits** the chat action card's three-column action row
 per §9 above) and takes its surface, type and spacing from
 `17-component-gallery.html`. Recorded because an inheritance that was *decided*
 is fine, and an inheritance that was *assumed* gets re-litigated.
+
+---
+
+## Phase 4 — Visual Gate Decisions (2026-10-14)
+
+### 14. Domain accent palette addition — additive extensions only
+
+**Decision:** Add Work domain accent (slate-indigo #3A4F6A light / #7BA8D4 dark) as new roles `workPrimary`, `workPrimaryContainer`, `onWorkPrimaryContainer`. Study and Personal map to existing `primary`/`tertiary` roles — no new values.
+
+**Reasoning:** The design package audit confirmed domain accents are additive extensions of existing DESIGN_SPEC.md palette roles. Core HamDarsTheme color scheme unchanged. Only new role names introduced for domain-aware surface application. WCAG contrast verified in DOMAIN_ACCENTS.md — all three domains pass AA on applicable surface roles.
+
+**Reference:** `docs/04-visual/DOMAIN_ACCENTS.md`, `docs/04-visual/DESIGN_SYSTEM.md` §1.2
+
+### 15. RTL walk precedent — documented per-screen for inheritance
+
+**Decision:** Document the RTL walk (margin-rule right edge, FAB bottom-left, progress RTL direction, bubble sides user-right/AI-left, action-card grid primary rightmost) in VISUAL_DESIGN.md §7 and SCREEN_INVENTORY.md per-screen tables. Future sessions inherit this walk rather than re-discovering it.
+
+**Reasoning:** Audit GAP-4 mandated the RTL walk before any visual polish. The walk revealed that visual inspection alone misses RTL bugs (e.g., `Alignment.CenterEnd` in forced RTL is physical left). Each screen's commit must name the RTL-prone elements checked. Canvas progress fill does not inherit layout direction — must be explicit RTL.
+
+**Reference:** `docs/design/DESIGN_PACKAGE_AUDIT.md` GAP-4, `docs/04-visual/VISUAL_DESIGN.md` §7, `docs/04-visual/SCREEN_INVENTORY.md`
+
+### 16. 130% font scale sweep — verification step inside mandated per-screen loop
+
+**Decision:** Font scale 130% verification (DESIGN_SPEC.md §11, audit GAP-5) is performed inside the existing per-screen verification loop, not as a separate phase. Documented as a non-blocking verification step.
+
+**Reasoning:** The audit found fontScale 130% had not been swept on new surfaces. The per-screen loop already mandated by the package includes this sweep. Two real fixes found in B-phase: More-screen rows 41.9dp → 58.3dp, weekly class blocks 48dp height floor. The sweep tool (`tooling/fontscale_sweep.py`) reports CANDIDATES, not false PASS.
+
+**Reference:** `docs/design/HamDars_Hashiynevis_Design_Package/DESIGN_SPEC.md` §11, `docs/design/DESIGN_PACKAGE_AUDIT.md` GAP-5
+
+### 17. Modal confirmation inheritance — re-recorded as deliberate decision
+
+**Decision:** Re-record that modal confirmation (`AiActionConfirmation`) inherits chat action card's three-column grid («انجام بده» · «ویرایش» · «بی‌خیال», primary rightmost = first in DOM), per DECISIONS.md §9. This was audit GAP-3, owner decision 2026-09-27.
+
+**Reasoning:** No mockup exists for modal confirmation in the package. DESIGN_SPEC §10 says confirmation is in-chat Card only, but the app has a real modal confirmation. The inheritance was decided (not assumed) and recorded so future sessions know it was deliberate. Both confirmation surfaces (chat card + modal dialog) now agree on primary-rightmost order.
+
+**Reference:** `docs/design/DECISIONS.md` §9, §13, `docs/design/DESIGN_PACKAGE_AUDIT.md` GAP-3
+
+### 18. Zero new dependencies — Lottie remains deferred
+
+**Decision:** No new libraries introduced for Phase 4. Lottie celebration animations remain deferred (per DECISIONS.md §12). Canvas celebrations (`HamChellehRing`, `HamHabitRing`) used for all celebration UI.
+
+**Reasoning:** Project policy: zero new dependencies. Lottie would require cache population, R8 keep-rules, licensing verification. Canvas implementations already ship and work. If future owner review finds them cold, Lottie enters as a properly-scoped dependency decision with all costs written down first.
+
+**Reference:** `docs/design/DECISIONS.md` §12, `docs/04-visual/VISUAL_DESIGN.md` §6

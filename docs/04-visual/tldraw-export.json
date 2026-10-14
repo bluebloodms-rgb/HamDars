@@ -1,0 +1,65 @@
+{
+  "version": "1.0",
+  "name": "HamDars Visual Design System",
+  "id": "hamdars-visual-system-2026-10-14",
+  "createdAt": "2026-10-14T00:00:00.000Z",
+  "updatedAt": "2026-10-14T00:00:00.000Z",
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Color Palette",
+      "shapes": []
+    },
+    {
+      "id": "page-2",
+      "name": "Typography Scale",
+      "shapes": []
+    },
+    {
+      "id": "page-3",
+      "name": "Spacing Grid",
+      "shapes": []
+    },
+    {
+      "id": "page-4",
+      "name": "Shape & Elevation",
+      "shapes": []
+    },
+    {
+      "id": "page-5",
+      "name": "Motion Tokens",
+      "shapes": []
+    },
+    {
+      "id": "page-6",
+      "name": "Component States",
+      "shapes": []
+    },
+    {
+      "id": "page-7",
+      "name": "Screen Thumbnails (RTL)",
+      "shapes": []
+    },
+    {
+      "id": "page-8",
+      "name": "Domain Accent Mapping",
+      "shapes": []
+    }
+  ],
+  "theme": "light",
+  "viewport": {
+    "x": 0,
+    "y": 0,
+    "zoom": 1
+  },
+  "metadata": {
+    "source": "docs/design/HamDars_Hashiynevis_Design_Package/",
+    "mockups": "docs/design/reference/",
+    "specs": [
+      "docs/04-visual/VISUAL_DESIGN.md",
+      "docs/04-visual/DESIGN_SYSTEM.md",
+      "docs/04-visual/DOMAIN_ACCENTS.md",
+      "docs/04-visual/SCREEN_INVENTORY.md"
+    ]
+  }
+}

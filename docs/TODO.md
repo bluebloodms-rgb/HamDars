@@ -815,6 +815,43 @@ All five work items done and pushed. Full evidence in TEST_REPORT.md.
   unless the process is stopped first, and Persian text needs `ADB_INPUT_B64` with
   `com.android.adbkeyboard` set. Getting either wrong produces a confident wrong result.
 
+## Phase 4 — Visual Gate (2026-10-14)
+
+Instruction list committed BEFORE execution begins (AGENTS.md: the repo is the
+memory; chat is not). Entrance criteria: Phase 3 deliverables
+(INFORMATION_ARCHITECTURE.md, USER_FLOWS.md, UX_CONTRACT.md, UX_DECISIONS.md)
+exist and are grounded in the audited design package.
+
+### Acceptance criteria — Phase 4 done when ALL hold
+
+1. `docs/04-visual/` exists with 5 deliverables:
+   - **VISUAL_DESIGN.md** — overall visual design specification (direction, mood, color philosophy, motion, accessibility)
+   - **DESIGN_SYSTEM.md** — design system tokens (color, type, spacing, shape, elevation, motion) + component state specs
+   - **SCREEN_INVENTORY.md** — screen inventory mapping every Phase 3 screen to its mockup reference, component breakdown, and visual acceptance criteria
+   - **DOMAIN_ACCENTS.md** — domain accent palette (Study=primary, Personal=tertiary, Work=new slate-indigo) with WCAG AA/AAA verification tables
+   - **TLDRAW_BOARD.md** — tldraw board reference (board ID, URL, export path) for the visual design system board
+2. Domain accents are the **only new palette work** — no changes to the core HamDarsTheme color scheme from DESIGN_SPEC.md; accents are additive extensions applied via domain-aware surfaces
+3. All 5 deliverables reference the audited design package at `docs/design/HamDars_Hashiynevis_Design_Package/` and its reference PNGs at `docs/design/reference/`
+4. `DECISIONS.md` updated with any new visual design decisions
+5. `FEEDBACK_LOG.md` updated with Phase 4 exit review entry
+6. `bash tooling/verify.sh` exits 0
+7. Gates green: unit + audit 0 + both builds + install + 0 FATAL + AppClock grep; commit + push
+
+### Work items, in commit order
+
+- [ ] **4.0** Commit this instruction list — DONE as this commit.
+- [ ] **4.1** Author `docs/04-visual/VISUAL_DESIGN.md`
+- [ ] **4.2** Author `docs/04-visual/DESIGN_SYSTEM.md`
+- [ ] **4.3** Author `docs/04-visual/SCREEN_INVENTORY.md`
+- [ ] **4.4** Author `docs/04-visual/DOMAIN_ACCENTS.md`
+- [ ] **4.5** Create tldraw board via MCP for the visual design system; export and record in TLDRAW_BOARD.md
+- [ ] **4.6** Update `DECISIONS.md` with any Phase 4 visual decisions
+- [ ] **4.7** Update `FEEDBACK_LOG.md` with Phase 4 exit review entry
+- [ ] **4.8** Run `bash tooling/verify.sh`; confirm PASS
+- [ ] **4.9** Commit: `docs(visual): establish phase 4 visual design, design system, and screen inventory`
+
+---
+
 ## Live API connection test (2026-09-29)
 - [x] Read the live device config (endpoint/model/mode/proxy) — key never read or printed
 - [x] Classify: **3B+3C** (app tested the SAVED endpoint, blank endpoint reported as `Network`)

@@ -839,16 +839,16 @@ exist and are grounded in the audited design package.
 
 ### Work items, in commit order
 
-- [ ] **4.0** Commit this instruction list — DONE as this commit.
-- [ ] **4.1** Author `docs/04-visual/VISUAL_DESIGN.md`
-- [ ] **4.2** Author `docs/04-visual/DESIGN_SYSTEM.md`
-- [ ] **4.3** Author `docs/04-visual/SCREEN_INVENTORY.md`
-- [ ] **4.4** Author `docs/04-visual/DOMAIN_ACCENTS.md`
-- [ ] **4.5** Create tldraw board via MCP for the visual design system; export and record in TLDRAW_BOARD.md
-- [ ] **4.6** Update `DECISIONS.md` with any Phase 4 visual decisions
-- [ ] **4.7** Update `FEEDBACK_LOG.md` with Phase 4 exit review entry
-- [ ] **4.8** Run `bash tooling/verify.sh`; confirm PASS
-- [ ] **4.9** Commit: `docs(visual): establish phase 4 visual design, design system, and screen inventory`
+- [x] **4.0** Commit this instruction list — DONE as this commit.
+- [x] **4.1** Author `docs/04-visual/VISUAL_DESIGN.md`
+- [x] **4.2** Author `docs/04-visual/DESIGN_SYSTEM.md`
+- [x] **4.3** Author `docs/04-visual/SCREEN_INVENTORY.md`
+- [x] **4.4** Author `docs/04-visual/DOMAIN_ACCENTS.md`
+- [x] **4.5** Create tldraw board via MCP for the visual design system; export and record in TLDRAW_BOARD.md
+- [x] **4.6** Update `DECISIONS.md` with any Phase 4 visual decisions
+- [x] **4.7** Update `FEEDBACK_LOG.md` with Phase 4 exit review entry
+- [x] **4.8** Run `bash tooling/verify.sh`; confirm PASS
+- [x] **4.9** Commit: `docs(visual): establish phase 4 visual design, design system, and screen inventory`
 
 ---
 

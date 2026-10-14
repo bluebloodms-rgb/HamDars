@@ -34,3 +34,37 @@
 ### Status
 
 **IN_PROGRESS** — Governance logs being initialized in this session (`DECISIONS.md`, `FEEDBACK_LOG.md`). Remaining items require owner decisions or Phase 2 scope.
+
+---
+
+## FEEDBACK-002 — Phase 2 Product Definition Review
+
+**Date:** 2026-10-13  
+**Phase:** 2 — Product Definition  
+**Status:** IN_PROGRESS  
+**Reviewer:** AI session (acting as phase gatekeeper)
+
+### Findings
+
+| # | Area | Finding | Severity | Evidence |
+|---|------|---------|----------|----------|
+| 1 | Product Vision | Core vision, 3 domains, 7 shared systems defined. Architectural pillars from tech debt mitigations documented. | HIGH | `docs/02-product/PRODUCT_VISION.md` |
+| 2 | Personas | 3 concrete personas (Working Student, Researcher/Intern, Transitioning Grad) with day-in-life workflows across 7 shared systems. | HIGH | `docs/02-product/PERSONAS.md` |
+| 3 | Feature Map | 26 existing features mapped to domains/shared systems; 6 new Work capabilities; 3 justified Personal features; 7 horizontal systems defined. Phase 6 MVP aggressively pruned. | HIGH | `docs/02-product/FEATURE_MAP.md` |
+| 3 | Product Decisions | 10 binding decisions (PD-001..PD-010) recorded with traceability matrix. Owner calls on 5 items resolved. | HIGH | `docs/02-product/PRODUCT_DECISIONS.md`; `DECISIONS.md` (DECISION-004..013) |
+| 4 | Governance | `DECISIONS.md` extended with 10 new entries (DECISION-004..013). `FEEDBACK_LOG.md` updated with this entry. | MEDIUM | `DECISIONS.md`, `FEEDBACK_LOG.md` |
+| 5 | Open Owner Questions | 0 remaining — all 5 Phase 2 questions resolved by owner. | LOW | Resolved in Phase 2 input |
+
+### Resolved Owner Questions (Phase 2 Input)
+
+| # | Question | Resolution |
+|---|----------|------------|
+| 1 | Meeting Notes: Multi-user? | **Single-user only** — offline-first mandate prohibits sync infrastructure |
+| 2 | Projects hierarchy | **Flat-to-shallow** (Project → Task + optional Milestone) |
+| 3 | Personal Goals | **Split**: Chelleh for streaks + Personal Projects for milestone goals |
+| 4 | Private Notes encryption | **AES-256-GCM + BiometricPrompt**; titles in FTS, bodies excluded |
+| 5 | MVP Scope | **Aggressively pruned**: Core MVP = 7 items; Phase 7+ explicitly deferred |
+
+### Status
+
+**IN_PROGRESS** — Four Product Gate deliverables drafted. Pending: `tooling/verify.sh` PASS, final commit, push.

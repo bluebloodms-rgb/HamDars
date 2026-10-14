@@ -64,23 +64,23 @@
 
 ---
 
-## DECISION-004 (PD-001) — Unified Task Entity with Domain Context
+## DECISION-004 (PD-001) — Unified Task Entity with Typed Foreign Keys
 
 **Date:** 2026-10-13  
 **Status:** ACCEPTED  
 **Owner:** Product Owner
 
-**Decision:** Single `tasks` table with `domain` enum (STUDY/WORK/PERSONAL) NOT NULL + nullable `contextId` (FK to course/project/milestone) + nullable `milestoneId`. One planning algorithm, cross-domain queries enabled.
+**Decision:** Single `tasks` table with `domain` enum (STUDY/WORK/PERSONAL) NOT NULL + nullable `courseId` (FK→courses), `projectId` (FK→work_projects), `milestoneId` (FK→milestones), all `ON DELETE SET NULL`; `domain` indexed. One planning algorithm, cross-domain queries enabled.
 
 **Rationale:**
 - Reuses existing Task entity; avoids schema duplication
-- Single AutoPlanner algorithm works across all domains
-- Cross-domain queries trivial (filter by `domain`)
-- `contextId` links to course (Study), project (Work), milestone (Personal/Work)
+- **Preserves SQLite referential integrity**; eliminates orphan records on course/project deletion
+- Enables indexed cross-domain daily queries
+- `courseId` links to courses (Study), `projectId` to work_projects (Work), `milestoneId` to milestones (Personal/Work)
 
 **Trade-offs:**
 - All domains share all columns (some nullable per domain)
-- Less type safety per domain vs. separate tables
+- Requires nullable FKs per domain
 
 **Traceability:**
 - FEATURE_MAP.md: Tasks shared system, W-002, P-001, P-002
@@ -187,22 +187,23 @@
 
 ---
 
-## DECISION-009 (PD-006) — Repository Layer for All Entities
+## DECISION-009 (PD-006) — Repository Layer: Architecture Spec (Phase 5), Implementation (Phase 6)
 
 **Date:** 2026-10-13  
 **Status:** ACCEPTED  
 **Owner:** Product Owner
 
-**Decision:** All 20 tables get a Repository before Phase 3. No direct DAO writes from UI, AI, or WebRemote. All writes go through Services/Repositories.
+**Decision:** The architectural requirement for a complete Repository layer across all 20 entities is an **architecture specification deliverable for Phase 5** and an **implementation deliverable for Phase 6**. No repository or feature implementation code will be written before Phase 6. Phases 3 (UX/IA), 4 (Visual/tldraw), and 5 (Tech Architecture) remain strictly design, contract, and architecture gates.
 
 **Rationale:**
 - DEBT-ARCH-1: 5 tables have no service (courses, sessions, fixed_blocks, habits, habit_checks)
 - BUG-014: WebRemote writes DAOs directly (9 sites)
 - Validation must live in Services, not ViewModels or WebRemote
+- Architecture specification deliverable for Phase 5, implementation for Phase 6
 
 **Trade-offs:**
-- Significant refactoring effort before Phase 3
-- New Services needed: CourseService, SessionService, HabitService, FixedBlockService
+- Significant refactoring effort scheduled for Phase 6
+- Phases 3 (UX/IA), 4 (Visual/tldraw), and 5 (Tech Architecture) remain strictly design, contract, and architecture gates
 
 **Traceability:**
 - FEATURE_MAP.md: All (architectural)
@@ -262,27 +263,7 @@
 
 ---
 
-## DECISION-012 (PD-009) — Task Entity Domain Detail
-
-**Date:** 2026-10-13  
-**Status:** ACCEPTED  
-**Owner:** Product Owner
-
-**Decision:** Single `tasks` table with `domain` enum (STUDY/WORK/PERSONAL) NOT NULL + nullable `contextId` (FK to course/project/milestone) + nullable `milestoneId`.
-
-**Rationale:**
-- PD-001 detail; enables domain-filtered queries, cross-domain planning, context linking
-- `contextId`: FK to course (Study), project (Work), milestone (Personal/Work)
-- `milestoneId`: Optional link to Milestone entity
-
-**Traceability:**
-- FEATURE_MAP.md: Tasks shared system, W-002, P-001, P-002
-- PERSONAS.md: All 3 personas
-- PRODUCT_DECISIONS.md: PD-001, PD-009
-
----
-
-## DECISION-013 (PD-010) — Encrypted Notes with FTS-Aware Design
+## DECISION-012 (PD-010) — Encrypted Notes with FTS-Aware Design
 
 **Date:** 2026-10-13  
 **Status:** ACCEPTED  

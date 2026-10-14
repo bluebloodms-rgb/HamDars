@@ -67,4 +67,4 @@
 
 ### Status
 
-**IN_PROGRESS** — Four Product Gate deliverables drafted. Pending: `tooling/verify.sh` PASS, final commit, push.
+**RESOLVED** — Four Product Gate deliverables completed. PD-001/PD-009 merged with typed FKs; PD-006 phase-gating clarified; `tooling/verify.sh` PASS; committed and pushed.

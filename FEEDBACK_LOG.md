@@ -68,3 +68,27 @@
 ### Status
 
 **RESOLVED** — Four Product Gate deliverables completed. PD-001/PD-009 merged with typed FKs; PD-006 phase-gating clarified; `tooling/verify.sh` PASS; committed and pushed.
+
+---
+
+## FEEDBACK-003 — Phase 3 UX/IA Review
+
+**Date:** 2026-10-14  
+**Phase:** 3 — UX / Information Architecture  
+**Status:** RESOLVED  
+**Reviewer:** AI session (acting as phase gatekeeper)
+
+### Findings
+
+| # | Area | Finding | Severity | Evidence |
+|---|------|---------|----------|----------|
+| 1 | Information Architecture | Global nav (4-item bottom nav + domain switcher), screen hierarchy (4 hubs + verticals), navigation graph with backstack rules, deep links, domain switcher behavior | HIGH | `docs/03-ux/INFORMATION_ARCHITECTURE.md` |
+| 2 | User Flows | 5 core flows (Daily Planning, Fast Capture, Work Project/Meeting, Study Session, Habit Check-in) with entry/trigger/interaction/feedback/exit states | HIGH | `docs/03-ux/USER_FLOWS.md` |
+| 3 | UX Contract | Navigation, State Feedback, Modal/Sheet, Form/Input, Accessibility, RTL contracts — all binding | HIGH | `docs/03-ux/UX_CONTRACT.md` |
+| 4 | UX Decisions | 11 binding UX decisions (UXD-001..UXD-011) with traceability matrix; Bug-003/004/008/011 resolved at contract level | HIGH | `docs/03-ux/UX_DECISIONS.md` |
+| 4 | Governance | `DECISIONS.md` extended with 11 UX decisions (DECISION-013..023). `FEEDBACK_LOG.md` updated with this entry. | MEDIUM | `DECISIONS.md`, `FEEDBACK_LOG.md` |
+| 5 | Baseline Bugs Resolved at Contract | BUG-003 (More tab), BUG-004 (tab selection), BUG-008 (loading), BUG-011 (sheets), Accessibility, RTL — all addressed in contracts | HIGH | `docs/03-ux/UX_CONTRACT.md`, `UX_DECISIONS.md` |
+
+### Status
+
+**RESOLVED** — Four UX Gate deliverables completed. 11 UX decisions recorded (UXD-001..UXD-011). Baseline bugs addressed at contract level. `tooling/verify.sh` PASS. Committed and pushed.

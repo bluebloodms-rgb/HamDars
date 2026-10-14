@@ -287,3 +287,327 @@
 - PRODUCT_DECISIONS.md: PD-010
 
 ---
+
+## DECISION-013 (UXD-001) — Global Navigation Model
+
+**Date:** 2026-10-14  
+**Status:** ACCEPTED  
+**Owner:** Product Owner
+
+**Decision:** 4-item Bottom Navigation Bar (Today, Tasks, Calendar, More) + Domain Switcher in Today Hub header (dropdown: All/Study/Work/Personal). Today Hub is primary landing screen; domain switcher filters Tasks & Calendar tabs.
+
+**Rationale:**
+- Accommodates 3 domains + shared Today Hub without clutter
+- Today Hub is highest-frequency screen (per personas)
+- Domain switcher in header keeps bottom nav stable
+- Avoids BUG-003/004 by separating navigation from domain filtering
+
+**Trade-offs:**
+- Domain switching requires extra tap vs. 5 explicit tabs
+- Domain switcher less discoverable than tab
+
+**Traceability:**
+- INFORMATION_ARCHITECTURE.md: §1, §5
+- USER_FLOWS.md: Flow 1,5
+- UX_CONTRACT.md: §3.1
+- PRODUCT_DECISIONS.md: PD-001, PD-006
+- BUG_TRIAGE.md: BUG-003, BUG-004
+
+---
+
+## DECISION-014 (UXD-002) — Modal/Sheet Consolidation: Single HamSheet Component
+
+**Date:** 2026-10-14  
+**Status:** ACCEPTED  
+**Owner:** Product Owner
+
+**Decision:** Single `HamSheet` component replaces FormKit.FormSheet, HamSheet (old), ModalBottomSheet, AlertDialog (simple). Full-screen Dialog for immersive tasks (Task Form, Meeting Note, Note Form, Course Form).
+
+**Rationale:**
+- Solves BUG-011: 4 fragmented sheet/dialog mechanisms (FormKit.FormSheet, HamSheet, ModalBottomSheet, ~12 AlertDialogs)
+- Single canonical pattern reduces cognitive load & maintenance
+- Consistent chrome, padding, dismissal behavior
+
+**Trade-offs:**
+- Less flexibility than specialized components
+- Migration effort for existing screens
+
+**Traceability:**
+- USER_FLOWS.md: Flow 2,3,5
+- UX_CONTRACT.md: §3
+- BUG_TRIAGE.md: BUG-011
+- TECH_DEBT.md: DEBT-UI-3
+
+---
+
+## DECISION-015 (UXD-003) — Backstack Contract & Bug Fixes
+
+**Date:** 2026-10-14  
+**Status:** ACCEPTED  
+**Owner:** Product Owner
+
+**Decision:** Navigation backstack contract with explicit bug fixes:
+
+**Core Rules:**
+- Hub ↔ Hub: `popUpTo(startDestination) { saveState = true }; launchSingleTop = true; restoreState = true` — preserves scroll/state
+- Hub → Child: `navigate(route)` — child pushed; back restores parent
+- Child → Detail: `navigate(route)` — detail pushed; back restores parent
+- Deep Link: `popUpTo(startDestination) { inclusive = true }` — clears backstack
+- Tab Re-select: `popBackStack(route, inclusive = true); navigate(route)` — clears children, scrolls top, refreshes
+- Tab Switch: `popUpTo(startDestination) { saveState = true }; launchSingleTop = true; restoreState = true` — preserves both tabs
+
+**Bug-003 Fix (More Tab Stranded):**
+```kotlin
+when (tab.route) {
+    "more" -> navigate("more") {
+        popUpTo("more") { inclusive = true }  // Force pop to hub, discard children
+        launchSingleTop = true
+        restoreState = false  // Don't restore child state
+    }
+    else -> standardTabSwitch(tab.route)
+}
+```
+
+**Bug-004 Fix (Tab Selection on Child Routes):**
+```kotlin
+val selected = currentRoute.startsWith(tab.route)  // Prefix match, not exact
+```
+
+**Rationale:**
+- BUG-003: More tab stranded on last child due to `restoreState=true` restoring popped subtree
+- BUG-004: Exact route match fails on child routes; prefix match restores tab highlighting
+
+**Traceability:**
+- INFORMATION_ARCHITECTURE.md: §3.3, §3.4
+- USER_FLOWS.md: All flows
+- UX_CONTRACT.md: §1
+- BUG_TRIAGE.md: BUG-003, BUG-004
+
+---
+
+## DECISION-016 (UXD-004) — Accessibility Standard
+
+**Date:** 2026-10-14  
+**Status:** ACCEPTED  
+**Owner:** Product Owner
+
+**Decision:**
+- Minimum 48×48dp touch targets for all interactive elements (`Modifier.minimumInteractiveComponentSize()`)
+- Mandatory `contentDescription` for all interactive elements; `null` for decorative
+- `LiveRegion` for async results (planner toast, backup result, AI advisor) — `Polite` for success, `Assertive` for errors
+- TalkBack traversal order = visual order (RTL: right→left, top→bottom)
+- Consolidated `Modifier.semantics` strategy for clickable rows
+
+**Rationale:**
+- DEBT-UI-7: Accessibility is convention, not enforcement — no tests, no scanner, no semantics strategy
+- TalkBack walk required for Phase 3 gate
+- 48dp minimum per Material 3 / WCAG 2.1 AA
+
+**Trade-offs:**
+- Slightly larger UI elements
+- Extra development effort for semantics
+
+**Traceability:**
+- INFORMATION_ARCHITECTURE.md: §6
+- UX_CONTRACT.md: §5
+- TECH_DEBT.md: DEBT-UI-7
+- PRODUCT_DECISIONS.md: PD-004, PD-010
+
+---
+
+## DECISION-017 (UXD-005) — State Feedback Contract
+
+**Date:** 2026-10-14  
+**Status:** ACCEPTED  
+**Owner:** Product Owner
+
+**Decision:** Standardized state feedback across all 24 destinations:
+
+| State | Component | Rules |
+|-------|-----------|-------|
+| **Empty** | `HamEmptyState` | Icon + Message + CTA (where applicable) |
+| **Loading** | `HamSkeleton` | Shape-matched shimmer; exact content shape match |
+| **Error** | `HamErrorBanner` | Message + Retry action + Dismiss |
+| **Success** | Toast + Haptic | Green toast + light haptic; 2s auto-dismiss |
+
+**Priority Order:** Empty > Loading > Error > Content
+
+**Rationale:**
+- BUG-008: Vocab deck loading flag never read — no skeleton shown
+- DEBT-UI-4: 12/24 destinations have empty state, 5 have loading, 4 have none
+- Standardized skeletons eliminate flash-of-empty-content
+
+**Trade-offs:**
+- More design/dev effort per screen
+- Skeleton maintenance overhead
+
+**Traceability:**
+- USER_FLOWS.md: All flows
+- UX_CONTRACT.md: §2
+- BUG_TRIAGE.md: BUG-008
+- TECH_DEBT.md: DEBT-UI-4
+
+---
+
+## DECISION-018 (UXD-006) — Sheet Contract: Single HamSheet
+
+**Date:** 2026-10-14  
+**Status:** ACCEPTED  
+**Owner:** Product Owner
+
+**Decision:** Single `HamSheet` component replaces FormKit.FormSheet, HamSheet (old), ModalBottomSheet, AlertDialog (simple). Full-screen Dialog for immersive tasks (Task Form, Meeting Note, Note Form, Course Form).
+
+**HamSheet Spec:**
+- Peek: 50% screen height (min 400dp)
+- Expanded: 90% screen height (max 720dp)
+- Drag handle: 40×4dp centered
+- Backdrop: 50% alpha, dismiss on tap
+- Dismiss: Swipe down, backdrop tap, back button
+- Corners: 24dp top
+- Animation: Spring (stiffness=300, damping=30)
+- Padding: 24dp horizontal, 16dp vertical
+
+**Migration Map (Bug-011 Fix):**
+| Legacy | Migrated To |
+|--------|-------------|
+| FormKit.FormSheet | HamSheet |
+| HamSheet (old) | HamSheet (new) |
+| ModalBottomSheet | HamSheet |
+| AlertDialog (simple) | HamConfirmationDialog |
+| AlertDialog (complex) | FullScreenDialog |
+
+**Rationale:**
+- BUG-011: 4 fragmented mechanisms (FormKit.FormSheet, HamSheet, ModalBottomSheet, ~12 AlertDialogs)
+- DEBT-UI-3: Migration acknowledged incomplete; new screens have no rule
+
+**Traceability:**
+- USER_FLOWS.md: Flow 2,3,5
+- UX_CONTRACT.md: §3
+- BUG_TRIAGE.md: BUG-011
+- TECH_DEBT.md: DEBT-UI-3
+
+---
+
+## DECISION-019 (UXD-007) — RTL Contract
+
+**Date:** 2026-10-14  
+**Status:** ACCEPTED  
+**Owner:** Product Owner
+
+**Decision:**
+- Forced RTL: `CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl)`
+- Font: `Vazirmatn` (variable font, weights 300-700)
+- Persian digits: `toPersianDigits()` for display, `toLatinDigits()` for parse
+- Icons: `autoMirrored = true` for directional icons
+- Layout: `start`/`end` padding/margin (not left/right); `Alignment.Start` = RTL right
+- Shaping: HarfBuzz via `AndroidFont` — automatic for Persian/Arabic
+
+**Rationale:**
+- PD-004: Planner button label «چیدن برنامه هفته»
+- PD-010: Private notes FTS-aware (Persian digits in FTS)
+- audit_strings.py compliance (0 Arabic letter/non-ZWNJ spellings)
+
+**Trade-offs:**
+- Extra conversion logic for digits
+- Layout direction overrides
+
+**Traceability:**
+- INFORMATION_ARCHITECTURE.md: §6
+- UX_CONTRACT.md: §6
+- PRODUCT_DECISIONS.md: PD-004, PD-010
+
+---
+
+## DECISION-020 (UXD-008) — Single Motion Token System
+
+**Date:** 2026-10-14  
+**Status:** ACCEPTED  
+**Owner:** Product Owner
+
+**Decision:** Single `HamMotion` system (deprecate `core/format/Motion`). Tokens: Standard 180ms, Emphasized 300ms, Spring 0.78/520. Migrate 35 raw `tween`/`spring` literals.
+
+**Rationale:**
+- DEBT-UI-1 / BUG-010: Two token systems (HamMotion 180/300ms vs Motion 240/320ms) + 35 raw literals
+- Single source of truth for motion; auditability; design system integrity
+
+**Trade-offs:**
+- Migration effort for 35 raw literals
+- Slight timing changes may affect feel
+
+**Traceability:**
+- UX_CONTRACT.md: —
+- TECH_DEBT.md: DEBT-UI-1
+- BUG_TRIAGE.md: BUG-010
+
+---
+
+## DECISION-021 (UXD-009) — Loading Skeletons for All Async Surfaces
+
+**Date:** 2026-10-14  
+**Status:** ACCEPTED  
+**Owner:** Product Owner
+
+**Decision:** `HamSkeleton` matching content shape for ALL async surfaces:
+- Today Hub: Habit Rings (circular), Task List (card rows), Calendar (grid)
+- Tasks List: Card rows (title, meta, badge)
+- Course Detail: Header, Tabs, List items
+- Vocab Deck: Card grid (5×4)
+- Meeting Notes: Card rows
+
+**Rationale:**
+- BUG-008: Vocab deck loading flag never read — no skeleton shown
+- DEBT-UI-4: 12/24 destinations have empty, 5 loading, 4 have none
+- Shape-matched shimmer eliminates flash-of-empty-content
+
+**Traceability:**
+- USER_FLOWS.md: All flows
+- UX_CONTRACT.md: §2.1
+- BUG_TRIAGE.md: BUG-008
+- TECH_DEBT.md: DEBT-UI-4
+
+---
+
+## DECISION-022 (UXD-010) — Touch Target Minimum 48×48dp
+
+**Date:** 2026-10-14  
+**Status:** ACCEPTED  
+**Owner:** Product Owner
+
+**Decision:** Minimum 48×48dp touch targets for all interactive elements via `Modifier.minimumInteractiveComponentSize()`. TalkBack traversal order = visual order (RTL).
+
+**Rationale:**
+- DEBT-UI-7: Accessibility convention, not enforcement
+- Material 3 / WCAG 2.1 AA baseline
+- TalkBack walk required for Phase 3 gate
+
+**Traceability:**
+- INFORMATION_ARCHITECTURE.md: §6
+- UX_CONTRACT.md: §5
+- TECH_DEBT.md: DEBT-UI-7
+
+---
+
+## DECISION-023 (UXD-011) — Form Input Contract
+
+**Date:** 2026-10-14  
+**Status:** ACCEPTED  
+**Owner:** Product Owner
+
+**Decision:**
+- Inline validation on blur + submit; error text below field in red
+- Auto-focus first field on dialog/sheet open
+- IME Action: `next` → focus next field; `done` → submit
+- Persian digits: `toLatinDigits()` before parse; `toPersianDigits()` for display
+- Jalali date picker (custom); 24h time picker
+
+**Rationale:**
+- Consistent input behavior across all forms
+- Persian-first input handling (PD-004)
+- Prevents silent parse failures
+
+**Traceability:**
+- USER_FLOWS.md: Flow 2
+- UX_CONTRACT.md: §4
+- PRODUCT_DECISIONS.md: PD-004
+
+---

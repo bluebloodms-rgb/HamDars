@@ -63,6 +63,13 @@ private val LightColors = lightColorScheme(
     inversePrimary = Color(0xFFA9DCC3),
 )
 
+/** Work domain accent tokens (DOMAIN_ACCENTS.md). Additive extension — core palette unchanged. */
+val WorkLight = WorkTokens(
+    workPrimary = Color(0xFF3A4F6A),
+    workPrimaryContainer = Color(0xFFE8EDF2),
+    onWorkPrimaryContainer = Color(0xFF1A1A2E),
+)
+
 private val DarkColors = darkColorScheme(
     primary = Color(0xFF9ED2B8),
     onPrimary = Color(0xFF17362A),
@@ -99,6 +106,89 @@ private val DarkColors = darkColorScheme(
     inverseOnSurface = Color(0xFF2E322F),
     inversePrimary = Color(0xFF315A4A),
 )
+
+/** Work domain accent tokens (DOMAIN_ACCENTS.md). Additive extension — core palette unchanged. */
+val WorkDark = WorkTokens(
+    workPrimary = Color(0xFF7BA8D4),
+    workPrimaryContainer = Color(0xFF2C3E50),
+    onWorkPrimaryContainer = Color(0xFFE3F2FD),
+)
+
+/** Work domain accent token bundle. Additive extension — core palette unchanged. */
+data class WorkTokens(
+    val workPrimary: Color,
+    val workPrimaryContainer: Color,
+    val onWorkPrimaryContainer: Color,
+)
+
+/** Domain enum for type-safe domain-aware theming (Study, Work, Personal). */
+enum class HamDomain { Study, Work, Personal }
+
+/** Domain accent tokens resolved per theme. */
+@Composable
+fun domainAccents(): DomainAccents {
+    val isDark = LocalHamDarkTheme.current
+    return if (isDark) DomainAccents.Dark else DomainAccents.Light
+}
+
+/** Domain accent token accessors for all three domains. */
+data class DomainAccents(
+    val studyPrimary: Color,
+    val studyPrimaryContainer: Color,
+    val studyOnPrimaryContainer: Color,
+    val personalTertiary: Color,
+    val personalTertiaryContainer: Color,
+    val personalOnTertiaryContainer: Color,
+    val workPrimary: Color,
+    val workPrimaryContainer: Color,
+    val workOnPrimaryContainer: Color,
+) {
+    companion object {
+        val Light = DomainAccents(
+            studyPrimary = LightColors.primary,
+            studyPrimaryContainer = LightColors.primaryContainer,
+            studyOnPrimaryContainer = LightColors.onPrimaryContainer,
+            personalTertiary = LightColors.tertiary,
+            personalTertiaryContainer = LightColors.tertiaryContainer,
+            personalOnTertiaryContainer = LightColors.onTertiaryContainer,
+            workPrimary = WorkLight.workPrimary,
+            workPrimaryContainer = WorkLight.workPrimaryContainer,
+            workOnPrimaryContainer = WorkLight.onWorkPrimaryContainer,
+        )
+        val Dark = DomainAccents(
+            studyPrimary = DarkColors.primary,
+            studyPrimaryContainer = DarkColors.primaryContainer,
+            studyOnPrimaryContainer = DarkColors.onPrimaryContainer,
+            personalTertiary = DarkColors.tertiary,
+            personalTertiaryContainer = DarkColors.tertiaryContainer,
+            personalOnTertiaryContainer = DarkColors.onTertiaryContainer,
+            workPrimary = WorkDark.workPrimary,
+            workPrimaryContainer = WorkDark.workPrimaryContainer,
+            workOnPrimaryContainer = WorkDark.onWorkPrimaryContainer,
+        )
+    }
+
+    /** Returns the primary color for the given domain. */
+    fun primary(domain: HamDomain): Color = when (domain) {
+        HamDomain.Study -> studyPrimary
+        HamDomain.Personal -> personalTertiary
+        HamDomain.Work -> workPrimary
+    }
+
+    /** Returns the primary container color for the given domain. */
+    fun primaryContainer(domain: HamDomain): Color = when (domain) {
+        HamDomain.Study -> studyPrimaryContainer
+        HamDomain.Personal -> personalTertiaryContainer
+        HamDomain.Work -> workPrimaryContainer
+    }
+
+    /** Returns the on-primary-container color for the given domain. */
+    fun onPrimaryContainer(domain: HamDomain): Color = when (domain) {
+        HamDomain.Study -> studyOnPrimaryContainer
+        HamDomain.Personal -> personalOnTertiaryContainer
+        HamDomain.Work -> workOnPrimaryContainer
+    }
+}
 
 /**
  * Deadline urgency ramp (DESIGN_SPEC §6). Never colour alone: every bucket

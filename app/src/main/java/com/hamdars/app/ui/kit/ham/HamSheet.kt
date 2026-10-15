@@ -1,11 +1,16 @@
 package com.hamdars.app.ui.kit.ham
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -17,9 +22,17 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hamdars.app.ui.theme.Radius
 import com.hamdars.app.ui.theme.Spacing
+import com.hamdars.app.ui.theme.HamShapes
 
 /**
  * Bottom sheet v3 (FormKit upgrade): radius 28 top, sticky bottom actions —
@@ -41,31 +54,45 @@ fun HamSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val colors = MaterialTheme.colorScheme
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = Radius.Sheet, topEnd = Radius.Sheet),
+        shape = RoundedCornerShape(topStart = HamShapes.Sheet, topEnd = HamShapes.Sheet),
+        containerColor = colors.surfaceContainer,
         modifier = modifier,
     ) {
+        // Custom drag handle at the top of the sheet content
+        HamSheetDragHandle(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            color = colors.outlineVariant.copy(alpha = 0.6f),
+        )
+
+        // Title
         Text(
             title,
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = Spacing.S4, vertical = Spacing.S1),
         )
         Spacer(Modifier.height(Spacing.S2))
+
+        // Scrollable content
         Column(
             Modifier
                 .fillMaxWidth()
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.S4),
+                .padding(horizontal = Spacing.S4)
+                .padding(bottom = 48.dp), // Reserve space for potential IME
         ) {
             content()
             Spacer(Modifier.height(Spacing.S2))
         }
-        // A sheet whose only action is "close" must not render two buttons that
-        // both close: [saveLabel] = null collapses it to a single action. The
-        // parameter is additive, so every existing call site is unchanged.
+
+        // Sticky bottom actions
         if (saveLabel != null) {
             Button(
                 onClick = onSave,
@@ -85,5 +112,33 @@ fun HamSheet(
         ) {
             Text(dismissLabel)
         }
+    }
+}
+
+/**
+ * Custom drag handle for HamSheet - a centered horizontal bar with rounded caps.
+ * Matches DESIGN_SPEC §14.5: 28dp high translucent bar with rounded top corners.
+ */
+@Composable
+private fun HamSheetDragHandle(
+    modifier: Modifier = Modifier,
+    color: Color,
+) {
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(28.dp)
+            .padding(horizontal = 12.dp),
+    ) {
+        val handleWidth = size.width * 0.3f
+        val handleHeight = 4.dp.toPx()
+        val handleLeft = (size.width - handleWidth) / 2
+        val handleTop = (size.height - handleHeight) / 2
+        drawRoundRect(
+            color = color,
+            topLeft = androidx.compose.ui.geometry.Offset(handleLeft, handleTop),
+            size = androidx.compose.ui.geometry.Size(handleWidth, handleHeight),
+            cornerRadius = CornerRadius(handleHeight / 2),
+        )
     }
 }

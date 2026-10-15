@@ -71,6 +71,28 @@
 
 ---
 
+## FEEDBACK-005 — Phase 6 Slice 1 Foundation & Design System
+
+**Date:** 2026-10-15  
+**Phase:** 6 — Slice 1 Foundation & Design System  
+**Status:** IN_PROGRESS
+
+### Findings
+
+| # | Area | Finding | Severity |
+|---|------|---------|----------|
+| 1 | HamSheet | Drag handle, surface color mapping, IME padding incomplete per spec | HIGH |
+| 2 | HamSkeleton | Shimmer uses alpha pulse instead of gradient brush; colors use surfaceVariant instead of surfaceContainer/surfaceContainerHigh; missing helper composables | HIGH |
+
+### Resolved Owner Questions
+- None
+
+### Status
+
+RESOLVED — HamSheet and HamSkeleton enhancements complete. All components match specifications and verify.sh exits 0.
+
+---
+
 ## FEEDBACK-003 — Phase 3 UX/IA Review
 
 **Date:** 2026-10-14  

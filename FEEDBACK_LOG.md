@@ -93,6 +93,35 @@ RESOLVED — HamSheet and HamSkeleton enhancements complete. All components matc
 
 ---
 
+## FEEDBACK-006 — Phase 6 Slice 2 Navigation Shell & Today Hub
+
+**Date:** 2026-10-15  
+**Phase:** 6 — Slice 2 Navigation Shell & Today Hub  
+**Status:** IN_PROGRESS
+
+### Findings
+
+| # | Area | Finding | Severity |
+|---|------|---------|----------|
+| 1 | Navigation Shell | BUG-003 resolved: removed Timetable tab (5→4 tabs), child route trapping via popUpTo(startDestinationId) with saveState | HIGH |
+| 2 | Navigation Shell | BUG-004 resolved: tab selection highlight now uses hierarchy matching (currentDestination?.hierarchy?.any { it.route == tab.route }) | HIGH |
+| 3 | Today Hub | Domain switcher chips (All, Study, Work, Personal) using HamChip variant Action per UXD-001 | MEDIUM |
+| 4 | Today Hub | Quick Action Bar with "چیدن برنامه هفته" using HamButton Primary navigating to weekly plan generation | MEDIUM |
+| 5 | Today Hub | Habit/Chelleh Card using HamCard with read-only on launch (respecting BUG-005/TD-003) | MEDIUM |
+| 6 | Today Hub | Loading states with HamSkeletonCard and HamSkeletonLine during initial data fetch | MEDIUM |
+| 7 | Today Hub | Empty states with icon, text, and action button for timeline, deadlines, and habit sections | MEDIUM |
+| 8 | Today Hub | FAB/Quick Add for Fast Capture using HamButton Primary | MEDIUM |
+| 8 | Strings | All user-facing Persian strings defined in res/values/strings.xml | LOW |
+
+### Resolved Owner Questions
+- None
+
+### Status
+
+**IN_PROGRESS** — Navigation Shell (4 tabs, BUG-003/004 fixed) and Today Hub (domain switcher, quick action bar, habit/chellah card, skeletons, empty states, FAB) implemented. `tooling/verify.sh` pending.
+
+---
+
 ## FEEDBACK-003 — Phase 3 UX/IA Review
 
 **Date:** 2026-10-14  

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -50,6 +51,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.hamdars.app.ui.kit.ham.DeadlineBucket
 import com.hamdars.app.ui.kit.ham.HamDeadlineChip
+import com.hamdars.app.ui.kit.ham.HamChip
+import com.hamdars.app.ui.kit.ham.HamChipVariant
+import com.hamdars.app.ui.kit.ham.HamButton
+import com.hamdars.app.ui.kit.ham.HamButtonVariant
+import com.hamdars.app.ui.kit.ham.HamCard
+import com.hamdars.app.ui.kit.ham.HamCardVariant
+import com.hamdars.app.ui.kit.ham.HamSkeleton
+import com.hamdars.app.ui.kit.ham.HamSkeletonCard
+import com.hamdars.app.ui.kit.ham.HamSkeletonLine
 import com.hamdars.app.ui.screens.today.Eyebrow
 import com.hamdars.app.ui.screens.today.IconTile
 import com.hamdars.app.ui.screens.today.MarginRuleHost
@@ -64,12 +74,16 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Divider
 import com.hamdars.app.ui.theme.ElevationDp
+import com.hamdars.app.ui.theme.HamDomain
 import com.hamdars.app.ui.theme.HamShapes
 import com.hamdars.app.ui.theme.Radius
 import com.hamdars.app.ui.theme.Spacing
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hamdars.app.service.PlanService
+import com.hamdars.app.R
 // __CHUNK2__
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -767,6 +781,77 @@ private fun WeekStrip(
     }
 }
 
+/** Domain switcher chips (UXD-001): All, Study, Work, Personal. */
+@Composable
+private fun DomainSwitcherRow(
+    selectedDomain: HamDomain,
+    onDomainChange: (HamDomain) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.S4),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.S2),
+    ) {
+        listOf<Pair<HamDomain, String>>(
+            HamDomain.Study to stringResource(R.string.today_domain_study),
+            HamDomain.Work to stringResource(R.string.today_domain_work),
+            HamDomain.Personal to stringResource(R.string.today_domain_personal),
+        ).forEach { (domain, label) ->
+            HamChip(
+                label = label,
+                selected = selectedDomain == domain,
+                onClick = { onDomainChange(domain) },
+                variant = HamChipVariant.Filter,
+                domain = domain,
+            )
+        }
+    }
+}
+
+/** Friendly empty state with icon and action button. */
+@Composable
+private fun EmptyState(
+    title: String,
+    subtitle: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            Icons.Outlined.EventNote,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+            modifier = Modifier.size(48.dp),
+        )
+        Spacer(Modifier.height(Spacing.S3))
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Spacer(Modifier.height(Spacing.S1))
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(horizontal = Spacing.S6),
+        )
+        Spacer(Modifier.height(Spacing.S4))
+        HamButton(
+            label = actionLabel,
+            onClick = onAction,
+            variant = HamButtonVariant.Primary,
+        )
+    }
+}
+
 /** Deck picker sheet when several decks have queues (D4). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -806,18 +891,17 @@ private fun SkeletonBody(modifier: Modifier = Modifier) {
             .fillMaxSize()
             .padding(Spacing.S4),
     ) {
-        com.hamdars.app.ui.kit.ham.HamSkeleton(
+        HamSkeletonLine(
             width = Spacing.S7 * 3,
             height = Spacing.S6,
         )
         Spacer(Modifier.height(Spacing.S2))
-        com.hamdars.app.ui.kit.ham.HamSkeleton(
-            width = Spacing.S7 * 7,
+        HamSkeletonCard(
             height = Spacing.S7 * 3,
         )
         Spacer(Modifier.height(Spacing.S2))
         repeat(3) {
-            com.hamdars.app.ui.kit.ham.HamSkeleton(
+            HamSkeletonLine(
                 width = Spacing.S7 * 7,
                 height = Spacing.S6,
             )
@@ -843,16 +927,15 @@ fun TodayScreen(
     val courses by viewModel.courses.collectAsState()
     val vocabQueues by viewModel.vocabQueues.collectAsState()
     var showVocabPicker by remember { mutableStateOf(false) }
+    var selectedDomain by remember { mutableStateOf(HamDomain.Study) }
 
     Scaffold(
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            HamButton(
+                label = stringResource(R.string.today_fast_capture),
                 onClick = { showTaskForm = true },
-                text = { Text("تسک جدید") },
+                variant = HamButtonVariant.Primary,
                 icon = { Icon(Icons.Default.Add, null) },
-                shape = RoundedCornerShape(HamShapes.Fab),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
             )
         },
     ) { pad ->
@@ -898,6 +981,24 @@ fun TodayScreen(
                     week = state.week,
                     onDayClick = { onOpenTimetable() },
                 )
+            }
+
+            // Domain Switcher Chips (UXD-001)
+            item(key = "domainSwitcher") {
+                Spacer(Modifier.height(Spacing.S3))
+                DomainSwitcherRow(selectedDomain = selectedDomain, onDomainChange = { selectedDomain = it })
+                Spacer(Modifier.height(Spacing.S2))
+            }
+
+            // Quick Action Bar: "چیدن برنامه هفته"
+            item(key = "quickAction") {
+                HamButton(
+                    label = stringResource(R.string.today_quick_action_weekly_plan),
+                    onClick = { planning = true; viewModel.generateWeeklyPlan() },
+                    variant = HamButtonVariant.Primary,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(Spacing.S3))
             }
 
             // Hero "Next" (mockup §.hero): eyebrow, then the one focal surface
@@ -1005,11 +1106,11 @@ fun TodayScreen(
             }
             if (state.items.isEmpty()) {
                 item(key = "timelineEmpty") {
-                    Text(
-                        "امروز هنوز برنامه‌ای نداری",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = Spacing.S3),
+                    EmptyState(
+                        title = stringResource(R.string.today_empty_title),
+                        subtitle = stringResource(R.string.today_empty_subtitle),
+                        actionLabel = stringResource(R.string.today_empty_action),
+                        onAction = { showTaskForm = true },
                     )
                 }
             } else {
@@ -1030,11 +1131,11 @@ fun TodayScreen(
             }
             if (state.deadlines.isEmpty()) {
                 item(key = "deadlinesEmpty") {
-                    Text(
-                        "تسکی با مهلت نداری",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = Spacing.S2),
+                    EmptyState(
+                        title = "تسکی با مهلت نداری",
+                        subtitle = "برای اضافه کردن تسک جدید از دکمه پایین استفاده کنید",
+                        actionLabel = stringResource(R.string.today_empty_action),
+                        onAction = { showTaskForm = true },
                     )
                 }
             } else {
@@ -1050,90 +1151,141 @@ fun TodayScreen(
                 }
             }
 
-            item(key = "habitsTitle") {
+item(key = "habitsTitle") {
                 SectionHead(title = "عادت امروز")
             }
-            if (state.habits.isEmpty()) {
-                item(key = "habitsEmpty") {
-                    Text(
-                        "عادتی ثبت نکردی — از بخش «بیشتر» اضافه کن",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = Spacing.S2),
-                    )
-                }
-            } else {
-                itemsIndexed(
-                    state.habits,
-                    key = { _, (habit, _) -> "hb_${habit.id}" },
-                ) { _, (habit, checked) ->
-                    PaperRow {
-                        // Habit check: ring fill + light haptic, unchanged.
-                        com.hamdars.app.ui.kit.ham.HamHabitRing(
-                            checked = checked,
-                            onCheckedChange = { viewModel.toggleHabit(habit, it) },
-                            contentDescription = habit.name,
-                        )
-                        Text(
-                            habit.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+            // Habit/Chelleh Card using HamCard
+            item(key = "habitChellehCard") {
+                HamCard(
+                    variant = HamCardVariant.Elevated,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(Spacing.S3)) {
+                        // Habits section
+                        if (state.habits.isEmpty()) {
+                            // Empty state for habits
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.S3),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        stringResource(R.string.today_habit_card_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        stringResource(R.string.today_habit_card_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                HamButton(
+                                    label = stringResource(R.string.today_habit_card_action),
+                                    onClick = { onOpenTasks() },
+                                    variant = HamButtonVariant.Text,
+                                )
+                            }
+                        } else {
+                            Column {
+                                state.habits.forEach { (habit, checked) ->
+                                    PaperRow {
+                                        com.hamdars.app.ui.kit.ham.HamHabitRing(
+                                            checked = checked,
+                                            onCheckedChange = { viewModel.toggleHabit(habit, it) },
+                                            contentDescription = habit.name,
+                                        )
+                                        Text(
+                                            habit.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                    if (habit != state.habits.last().first) {
+                                        Spacer(Modifier.height(Spacing.S1))
+                                        Divider(
+                                            color = MaterialTheme.colorScheme.outlineVariant,
+                                            modifier = Modifier.padding(start = 48.dp),
+                                        )
+                                        Spacer(Modifier.height(Spacing.S1))
+                                    }
+                                }
+                            }
+                        }
+                        
+                        // Chelleh (Growth) section
+                        if (growth.isNotEmpty()) {
+                            Spacer(Modifier.height(Spacing.S3))
+                            Divider(
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                            )
+                            Spacer(Modifier.height(Spacing.S3))
+                            
+                            Text(
+                                stringResource(R.string.today_chellah_card_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.height(Spacing.S2))
+                            
+                            Column {
+                                growth.forEach { g ->
+                                    PaperRow(onClick = { viewModel.checkGrowthSmall(g.habit.id) }) {
+                                        Text(g.habit.emoji, style = MaterialTheme.typography.titleLarge)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                g.habit.name,
+                                                style = MaterialTheme.typography.bodyLarge,
+                                            )
+                                            Text(
+                                                "چله ${PersianDigits.num(g.number)} • روز ${PersianDigits.num(g.day)} از ۴۰" +
+                                                    " • ${com.hamdars.app.core.chelleh.ChellehFormat.biteValue(g.habit, g.small)} — ضربه: ثبت لقمه کوچک",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        TextButton(onClick = { onOpenGrowth(g.habit.id) }) {
+                                            Text("جزئیات", style = MaterialTheme.typography.labelMedium)
+                                        }
+                                        IconButton(onClick = { viewModel.checkGrowthSmall(g.habit.id) }) {
+                                            Icon(
+                                                Icons.Default.Add,
+                                                "ثبت لقمه",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    }
+                                    if (g != growth.last()) {
+                                        Spacer(Modifier.height(Spacing.S1))
+                                        Divider(
+                                            color = MaterialTheme.colorScheme.outlineVariant,
+                                            modifier = Modifier.padding(start = 48.dp),
+                                        )
+                                        Spacer(Modifier.height(Spacing.S1))
+                                    }
+                                }
+                            }
+                            growthMsg?.let { msg ->
+                                Spacer(Modifier.height(Spacing.S2))
+                                Text(
+                                    msg,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (msg == "ثبت شد ✔") {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    },
+                                )
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(8.dp))
                 }
             }
 
             // §17.4c — growth (chelleh) habits: tap = check SMALL, button = open detail.
-            if (growth.isNotEmpty()) {
-                item(key = "growthTitle") {
-                    SectionHead(title = "عادت\u200cهای چله\u200cای")
-                }
-                itemsIndexed(
-                    growth,
-                    key = { _, g -> "gh_${g.habit.id}" },
-                ) { _, g ->
-                    PaperRow(onClick = { viewModel.checkGrowthSmall(g.habit.id) }) {
-                        Text(g.habit.emoji, style = MaterialTheme.typography.titleLarge)
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                g.habit.name,
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                "چله ${PersianDigits.num(g.number)} • روز ${PersianDigits.num(g.day)} از ۴۰" +
-                                    " • ${com.hamdars.app.core.chelleh.ChellehFormat.biteValue(g.habit, g.small)} — ضربه: ثبت لقمه کوچک",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        TextButton(onClick = { onOpenGrowth(g.habit.id) }) {
-                            Text("جزئیات", style = MaterialTheme.typography.labelMedium)
-                        }
-                        IconButton(onClick = { viewModel.checkGrowthSmall(g.habit.id) }) {
-                            Icon(
-                                Icons.Default.Add,
-                                "ثبت لقمه",
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                growthMsg?.let { msg ->
-                    item(key = "growthMsg") {
-                        Text(
-                            msg,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (msg == "ثبت شد ✔") {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            },
-                        )
-                    }
-                }
-            }
+            // (Now integrated into the Habit/Chelleh Card above)
+            // if (growth.isNotEmpty()) { ... } // REMOVED - merged into Habit/Chelleh Card
 
             // Vocab card (D4): only when a queue exists. V2 provides the
             // vocab/review/{deckId} route that onOpenVocabDeck navigates to.

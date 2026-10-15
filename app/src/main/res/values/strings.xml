@@ -1,4 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">هم‌درس</string>
+    
+    <!-- Today Screen Strings -->
+    <string name="today_domain_all">همه</string>
+    <string name="today_domain_study">تحصیل</string>
+    <string name="today_domain_work">کار</string>
+    <string name="today_domain_personal">شخصی</string>
+    <string name="today_quick_action_weekly_plan">چیدن برنامه هفته</string>
+    <string name="today_empty_title">چیزی برای نمایش نیست</string>
+    <string name="today_empty_subtitle">برای شروع یک تسک یا رویداد اضافه کنید</string>
+    <string name="today_empty_action">افزودن تسک</string>
+    <string name="today_habit_card_title">عادت امروز</string>
+    <string name="today_habit_card_subtitle">تناسبی روزانه را ثبت کنید</string>
+    <string name="today_habit_card_action">مشاهده 습관</string>
+    <string name="today_chellah_card_title">چله‌های در حال پیشرفت</string>
+    <string name="today_fast_capture">ثبت سریع</string>
+    <string name="today_loading">در حال بارگذاری…</string>
 </resources>

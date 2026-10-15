@@ -72,7 +72,6 @@ import com.hamdars.app.ui.screens.MoreScreen
 import com.hamdars.app.ui.screens.TasksScreen
 import com.hamdars.app.ui.screens.TodayScreen
 import com.hamdars.app.ui.screens.pomodoro.PomodoroScreen
-import com.hamdars.app.ui.screens.timetable.TimetableScreen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,13 +82,12 @@ import kotlinx.coroutines.launch
 /** Bottom navigation destinations (Iranian-week aware, RTL handled by Compose). */
 sealed class Tab(val route: String, val label: String, val icon: @Composable () -> Unit) {
     data object Today : Tab("today", "امروز", { Icon(Icons.Default.Home, null) })
-    data object Timetable : Tab("timetable", "برنامه هفتگی", { Icon(Icons.Default.EventNote, null) })
     data object Tasks : Tab("tasks", "تسک‌ها", { Icon(Icons.Default.Checklist, null) })
     data object Calendar : Tab("calendar", "تقویم", { Icon(Icons.Default.DateRange, null) })
     data object More : Tab("more", "بیشتر", { Icon(Icons.Default.MoreHoriz, null) })
 }
 
-private val tabs = listOf(Tab.Today, Tab.Timetable, Tab.Tasks, Tab.Calendar, Tab.More)
+private val tabs = listOf(Tab.Today, Tab.Tasks, Tab.Calendar, Tab.More)
 
 /** Root scaffold: 4-tab bottom navigation shell + onboarding gates (§16). */
 @Composable
@@ -184,7 +182,8 @@ fun HamdarsNavApp() {
                 containerColor = MaterialTheme.colorScheme.surface,
             ) {
                 tabs.forEach { tab ->
-                    val selected = currentRoute == tab.route
+                    // Check if current route matches tab route or is a child of it
+                    val selected = currentRoute?.startsWith(tab.route) == true
                     NavigationBarItem(
                         selected = selected,
                         onClick = {
@@ -252,7 +251,7 @@ fun HamdarsNavApp() {
                 TodayScreen(
                     onOpenGrowth = { id -> navController.navigate("chelleh/$id") },
                     onOpenTimetable = {
-                        navController.navigate(Tab.Timetable.route) {
+                        navController.navigate(Tab.Tasks.route) {
                             popUpTo(navController.graph.startDestinationId) { saveState = true }
                             launchSingleTop = true
                             restoreState = true
@@ -268,9 +267,6 @@ fun HamdarsNavApp() {
                     // V2 provides the vocab/review/{deckId} route.
                     onOpenVocabDeck = { id -> navController.navigate("vocab/review/$id") },
                 )
-            }
-            composable(Tab.Timetable.route) {
-                TimetableScreen(onOpenCourse = { id -> navController.navigate("course/$id") })
             }
             composable(Tab.Tasks.route) {
                 TasksScreen(onOpenPomodoro = { id -> navController.navigate("pomodoro?taskId=$id") })

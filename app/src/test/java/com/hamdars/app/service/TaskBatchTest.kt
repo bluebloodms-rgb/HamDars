@@ -40,6 +40,9 @@ class TaskBatchTest {
         val deleteCalls = mutableListOf<List<Long>>()
 
         override fun observeAll(): Flow<List<Task>> = MutableStateFlow(rows.toList())
+        override fun observeByDomain(domain: String?): Flow<List<Task>> = MutableStateFlow(
+            rows.filter { it.domain == domain }.toList()
+        )
         override suspend fun byId(id: Long): Task? = rows.firstOrNull { it.id == id }
         override suspend fun openTasks(): List<Task> = rows.filter { it.status != "DONE" }
         override fun observeOverdueCount(nowIso: String): Flow<Int> = MutableStateFlow(0)

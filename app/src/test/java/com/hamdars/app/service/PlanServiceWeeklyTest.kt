@@ -208,6 +208,9 @@ class PlanServiceWeeklyTest {
 
     private class FakeTaskDao(private val tasks: List<Task>) : TaskDao {
         override fun observeAll(): Flow<List<Task>> = flowOf(tasks)
+        override fun observeByDomain(domain: String?): Flow<List<Task>> = flowOf(
+            tasks.filter { it.domain == domain }
+        )
         override suspend fun byId(id: Long): Task? = tasks.find { it.id == id }
         override suspend fun openTasks(): List<Task> = tasks.filter { it.status != "DONE" }
         override fun observeOverdueCount(nowIso: String): Flow<Int> = flowOf(0)

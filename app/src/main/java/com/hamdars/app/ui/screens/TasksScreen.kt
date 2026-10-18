@@ -39,34 +39,49 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import com.hamdars.app.ui.theme.Spacing
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.hamdars.app.core.format.Countdown
+import com.hamdars.app.core.format.PersianDigits
+import com.hamdars.app.core.format.toLatinDigits
+import com.hamdars.app.core.model.TaskPriority
+import com.hamdars.app.core.model.TaskType
 import com.hamdars.app.core.time.AppClock
+import com.hamdars.app.core.time.JalaliDate
 import com.hamdars.app.data.db.Course
 import com.hamdars.app.data.db.CourseDao
 import com.hamdars.app.data.db.Task
-import com.hamdars.app.data.db.TaskDao
 import com.hamdars.app.data.repo.SettingsRepository
+import com.hamdars.app.data.repo.TaskRepository
 import com.hamdars.app.service.TaskService
+import com.hamdars.app.ui.kit.ChipSelectRow
+import com.hamdars.app.ui.kit.FormSheet
+import com.hamdars.app.ui.kit.InlineError
+import com.hamdars.app.ui.kit.SectionLabel
+import com.hamdars.app.ui.kit.StepperField
+import com.hamdars.app.ui.kit.ham.HamSheet
+import com.hamdars.app.ui.screens.JalaliDatePickerDialog
+import com.hamdars.app.ui.screens.LabeledField
+import com.hamdars.app.ui.screens.TimeField
 import com.hamdars.app.ui.screens.tasks.TaskDetailDialog
 import com.hamdars.app.ui.screens.tasks.priorityLabel
 import com.hamdars.app.ui.screens.tasks.taskTypeLabel
+import com.hamdars.app.ui.theme.Spacing
 import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
 @HiltViewModel
 class TasksViewModel @Inject constructor(
-    private val taskDao: TaskDao,
-    private val taskService: TaskService,
+    private val taskRepository: TaskRepository,
     courseDao: CourseDao,
     settingsRepo: SettingsRepository,
     private val clock: AppClock,
@@ -104,11 +119,14 @@ class TasksViewModel @Inject constructor(
         private set
     var statusFilter: String? by mutableStateOf(null)
         private set
+    var domainFilter: String? by mutableStateOf(null)
+        private set
 
     fun filterByCourse(id: Long?) { courseFilter = id }
     fun filterByType(t: String?) { typeFilter = t }
     fun filterByStatus(s: String?) { statusFilter = s }
-    fun clearFilters() { courseFilter = null; typeFilter = null; statusFilter = null }
+    fun filterByDomain(d: String?) { domainFilter = d }
+    fun clearFilters() { courseFilter = null; typeFilter = null; statusFilter = null; domainFilter = null }
 
     data class UiState(
         val rows: List<RowUi> = emptyList(),
@@ -116,13 +134,14 @@ class TasksViewModel @Inject constructor(
         val persian: Boolean = true,
     )
 
-    val state = combine(taskDao.observeAll(), courseDao.observeAll(), settingsRepo.observe()) { tasks, courses, s ->
+    val state = combine(taskRepository.observeAllTasks(), courseDao.observeAll(), settingsRepo.observe()) { tasks, courses, s ->
         val now = clock.now()
         val nowIso = now.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
         val filtered = tasks.filter { t ->
             (courseFilter?.let { t.courseId == it } ?: true) &&
                 (typeFilter?.let { t.type == it } ?: true) &&
-                (statusFilter?.let { t.status == it } ?: true)
+                (statusFilter?.let { t.status == it } ?: true) &&
+                (domainFilter?.let { t.domain == it } ?: true)
         }
         // Spec §4.3: overdue first, then dueAt ascending; DONE sinks to bottom.
         // D4 groups that order into sticky headers (same relative order).
@@ -155,7 +174,7 @@ class TasksViewModel @Inject constructor(
 
     fun save(task: Task, onCreated: (Long) -> Unit = {}) = viewModelScope.launch {
         if (task.id == 0L) {
-            val id = taskService.createTask(
+            val id = taskRepository.createTask(
                 com.hamdars.app.service.TaskDraft(
                     title = task.title,
                     type = com.hamdars.app.core.model.TaskType.valueOf(task.type),
@@ -168,14 +187,169 @@ class TasksViewModel @Inject constructor(
             )
             onCreated(id)
         } else {
-            taskService.updateTask(task)
+            taskRepository.updateTask(task)
         }
     }
 
-    fun delete(task: Task) = viewModelScope.launch { taskService.deleteTask(task) }
+    fun delete(task: Task) = viewModelScope.launch { taskRepository.deleteTask(task) }
 
-    fun setDone(task: Task, done: Boolean) = viewModelScope.launch { taskService.setStatus(task, done) }
+    fun setDone(task: Task, done: Boolean) = viewModelScope.launch { taskRepository.setTaskStatus(task, done) }
 }
+
+/** Task form content for HamSheet — extracted from TaskFormDialog. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TaskFormContent(
+    existing: Task?,
+    courses: List<Course>,
+    onSave: (Task) -> Unit,
+    onDismiss: () -> Unit,
+    triggerSave: Boolean,
+    clock: AppClock,
+    prefillTitle: String? = null,
+    prefillType: String? = null,
+    prefillDueAt: String? = null,
+    prefillPriority: String? = null,
+    prefillCourseName: String? = null,
+    prefillEstimate: Int? = null,
+    prefillNotes: String? = null,
+) {
+    // Resolve the prefilled course name to an id (exact match only — never guess).
+    val prefillCourseId = remember(prefillCourseName) {
+        prefillCourseName?.let { name -> courses.firstOrNull { it.name == name }?.id }
+    }
+    var title by remember(prefillTitle) { mutableStateOf(existing?.title ?: prefillTitle ?: "") }
+    var type by remember(prefillType) {
+        mutableStateOf(existing?.type ?: prefillType ?: TaskType.ASSIGNMENT.name)
+    }
+    var courseId by remember(prefillCourseId) { mutableStateOf(existing?.courseId ?: prefillCourseId) }
+    var priority by remember(prefillPriority) {
+        mutableStateOf(existing?.priority ?: prefillPriority ?: TaskPriority.MEDIUM.name)
+    }
+    var estimate by remember(prefillEstimate) {
+        mutableStateOf(existing?.estimateMinutes?.toString() ?: prefillEstimate?.toString() ?: "60")
+    }
+    var notes by remember(prefillNotes) { mutableStateOf(existing?.notes ?: prefillNotes ?: "") }
+    var titleError by remember { mutableStateOf(false) }
+    var dateError by remember { mutableStateOf<String?>(null) }
+    val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    // Autofocus the first invalid field on failed save (§14.4).
+    androidx.compose.runtime.LaunchedEffect(titleError) {
+        if (titleError) focusRequester.requestFocus()
+    }
+    // Default due: tomorrow 18:00 (overridden by quick-add prefill when present).
+    val defaultDue = remember(clock) { clock.today().plusDays(1) }
+    var dueDate by remember(prefillDueAt) {
+        mutableStateOf(
+            existing?.dueAt?.let {
+                try { LocalDateTime.parse(it).toLocalDate() } catch (e: Exception) { null }
+            } ?: prefillDueAt?.let {
+                try { LocalDateTime.parse(it).toLocalDate() } catch (e: Exception) { null }
+            } ?: defaultDue,
+        )
+    }
+    var dueMinute by remember(prefillDueAt) {
+        mutableStateOf(
+            existing?.dueAt?.let {
+                try { val t = LocalDateTime.parse(it); t.hour * 60 + t.minute } catch (e: Exception) { 18 * 60 }
+            } ?: prefillDueAt?.let {
+                try { val t = LocalDateTime.parse(it); t.hour * 60 + t.minute } catch (e: Exception) { 18 * 60 }
+            } ?: 18 * 60,
+        )
+    }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    // Handle save request from HamSheet's save button
+    androidx.compose.runtime.LaunchedEffect(triggerSave) {
+        if (triggerSave) {
+            when {
+                title.isBlank() -> titleError = true
+                dueDate == null -> dateError = "تاریخ معتبر انتخاب کن"
+                else -> {
+                    val due = dueDate!!.atTime(dueMinute / 60, dueMinute % 60)
+                    onSave(
+                        (existing ?: Task(
+                            title = "",
+                            type = type,
+                            dueAt = "",
+                            priority = priority,
+                            status = "TODO",
+                            createdAt = "",
+                        )).copy(
+                            title = title.trim(),
+                            type = type,
+                            courseId = courseId,
+                            dueAt = due.toString(),
+                            priority = priority,
+                            estimateMinutes = estimate.trim().toLatinDigits().toIntOrNull() ?: 60,
+                            notes = notes.trim().ifEmpty { null },
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    Column(Modifier.padding(horizontal = Spacing.S4)) {
+        LabeledField(
+            label = "عنوان *",
+            value = title,
+            onValueChange = { title = it; titleError = false },
+            isError = titleError,
+            supportingText = if (titleError) "عنوان نمی‌تونه خالی باشه" else null,
+            focusRequester = focusRequester,
+        )
+        SectionLabel("نوع")
+        // §14.2: 5 short options → chips.
+        ChipSelectRow(
+            options = TaskType.entries.map { it.name to taskTypeLabel(it.name) },
+            selected = type,
+            onSelect = { type = it },
+        )
+        SectionLabel("درس")
+        ChipSelectRow(
+            options = listOf<Pair<Long?, String>>(null to "بدون درس") + courses.map { it.id to it.name },
+            selected = courseId,
+            onSelect = { courseId = it },
+        )
+        SectionLabel("مهلت")
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.S2)) {
+            androidx.compose.material3.OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.weight(1f)) {
+                val j = JalaliDate.fromGregorian(dueDate ?: defaultDue)
+                Text(
+                    PersianDigits.num(j.jd) + " " + JalaliDate.MONTHS[j.jm - 1] + " " + PersianDigits.num(j.jy),
+                )
+            }
+            TimeField("ساعت", dueMinute, { dueMinute = it })
+        }
+        if (dateError != null) InlineError(dateError!!)
+        SectionLabel("اولویت")
+        ChipSelectRow(
+            options = TaskPriority.entries.map { it.name to priorityLabel(it.name) },
+            selected = priority,
+            onSelect = { priority = it },
+        )
+        StepperField(
+            label = "زمان تخمینی",
+            value = estimate.toLatinDigits().toIntOrNull() ?: 60,
+            onValueChange = { estimate = it.toString() },
+            range = 15..240,
+            step = 15,
+            unit = "دقیقه",
+        )
+        Spacer(Modifier.height(Spacing.S2))
+        LabeledField("یادداشت (اختیاری)", notes, { notes = it }, singleLine = false)
+    }
+
+    if (showDatePicker) {
+        JalaliDatePickerDialog(
+            initial = dueDate ?: defaultDue,
+            onDismiss = { showDatePicker = false },
+            onPick = { dueDate = it; showDatePicker = false },
+        )
+    }
+}
+
 /** TASKS screen (D4): grouped list + swipe-to-done + detail + add/edit. */
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -247,11 +421,25 @@ fun TasksScreen(
                 },
             )
             Spacer(Modifier.height(Spacing.S2))
-            // Filter chips: status | type | course (§4.3).
+            // Filter chips: domain | status | type | course (§4.3).
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.S2),
                 verticalArrangement = Arrangement.spacedBy(Spacing.S1),
             ) {
+                // Domain chips (reusing today_domain_* strings)
+                val df = viewModel.domainFilter
+                listOf(
+                    "all" to "همه",
+                    "study" to "تحصیل",
+                    "work" to "کار",
+                    "personal" to "شخصی",
+                ).forEach { (v, label) ->
+                    FilterChip(
+                        selected = df == v,
+                        onClick = { viewModel.filterByDomain(if (df == v) null else v) },
+                        label = { Text(label) }
+                    )
+                }
                 val cf = viewModel.courseFilter
                 val tf = viewModel.typeFilter
                 val sf = viewModel.statusFilter
@@ -264,7 +452,7 @@ fun TasksScreen(
                 state.courses.forEach { c ->
                     FilterChip(selected = cf == c.id, onClick = { viewModel.filterByCourse(if (cf == c.id) null else c.id) }, label = { Text(c.name) })
                 }
-                if (cf != null || tf != null || sf != null) {
+                if (cf != null || tf != null || sf != null || df != null) {
                     FilterChip(selected = false, onClick = { viewModel.clearFilters() }, label = { Text("پاک کردن فیلتر") })
                 }
             }
@@ -340,29 +528,46 @@ fun TasksScreen(
 
     if (showForm || editTask != null) {
         // Quick-add prefill: title/type/date/time/priority/course/estimate/notes.
-        // The normal save path (TaskService via viewModel.save) is unchanged.
+        // The normal save path (TaskRepository via viewModel.save) is unchanged.
         val prefill = if (editTask == null) quickPrefill else null
-        TaskFormDialog(
-            existing = editTask,
-            courses = state.courses,
-            prefillTitle = prefill?.title,
-            prefillType = prefill?.type?.name,
-            prefillDueAt = prefill?.dueAt?.toString(),
-            prefillPriority = prefill?.priority?.name,
-            prefillCourseName = prefill?.courseName,
-            prefillEstimate = prefill?.estimateMinutes,
-            prefillNotes = prefill?.notes,
-            clock = viewModel.appClock,
+        val title = if (editTask == null) "تسک جدید" else "ویرایش تسک"
+        var triggerSave by remember { mutableStateOf(false) }
+        HamSheet(
+            title = title,
             onDismiss = {
                 quickVm.formDismissed(pendingSuggId)
                 showForm = false; editTask = null; quickPrefill = null; pendingSuggId = null
             },
             onSave = {
-                val sid = pendingSuggId
-                viewModel.save(it) { taskId -> quickVm.formSaved(sid, taskId) }
-                showForm = false; editTask = null; quickPrefill = null; pendingSuggId = null
+                triggerSave = true
             },
-        )
+            saveLabel = "ذخیره",
+            dismissLabel = "انصراف",
+        ) {
+            TaskFormContent(
+                existing = editTask,
+                courses = state.courses,
+                onSave = { task ->
+                    val sid = pendingSuggId
+                    viewModel.save(task) { taskId -> quickVm.formSaved(sid, taskId) }
+                    showForm = false; editTask = null; quickPrefill = null; pendingSuggId = null
+                    triggerSave = false
+                },
+                onDismiss = {
+                    quickVm.formDismissed(pendingSuggId)
+                    showForm = false; editTask = null; quickPrefill = null; pendingSuggId = null
+                },
+                triggerSave = triggerSave,
+                clock = viewModel.appClock,
+                prefillTitle = prefill?.title,
+                prefillType = prefill?.type?.name,
+                prefillDueAt = prefill?.dueAt?.toString(),
+                prefillPriority = prefill?.priority?.name,
+                prefillCourseName = prefill?.courseName,
+                prefillEstimate = prefill?.estimateMinutes,
+                prefillNotes = prefill?.notes,
+            )
+        }
     }
 
     // AI coach renders above everything (§16.2 pattern).

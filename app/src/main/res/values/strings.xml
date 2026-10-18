@@ -17,4 +17,57 @@
     <string name="today_chellah_card_title">چله‌های در حال پیشرفت</string>
     <string name="today_fast_capture">ثبت سریع</string>
     <string name="today_loading">در حال بارگذاری…</string>
+
+    <!-- Tasks Screen Strings -->
+    <string name="tasks_domain_all">همه</string>
+    <string name="tasks_domain_study">تحصیل</string>
+    <string name="tasks_domain_work">کار</string>
+    <string name="tasks_domain_personal">شخصی</string>
+    <string name="tasks_new_task">تسک جدید</string>
+    <string name="tasks_edit_task">ویرایش تسک</string>
+    <string name="tasks_title_hint">عنوان تسک</string>
+    <string name="tasks_type_label">نوع</string>
+    <string name="tasks_due_label">مهلت</string>
+    <string name="tasks_priority_label">اولویت</string>
+    <string name="tasks_estimate_label">زمان تخمینی (دقیقه)</string>
+    <string name="tasks_course_label">درس</string>
+    <string name="tasks_domain_label">دامنه</string>
+    <string name="tasks_project_label">پروژه</string>
+    <string name="tasks_milestone_label">میلستون</string>
+    <string name="tasks_notes_label">یادداشت</string>
+    <string name="tasks_save">ذخیره</string>
+    <string name="tasks_cancel">انصراف</string>
+    <string name="tasks_delete">حذف</string>
+    <string name="tasks_empty_title">هنوز تسکی نداری</string>
+    <string name="tasks_empty_subtitle">با دکمه «تسک جدید» اولین تسکت رو اضافه کن</string>
+
+    <!-- Work Project / Milestone / Meeting Note Strings -->
+    <string name="work_project_name_hint">نام پروژه</string>
+    <string name="work_project_color_label">رنگ</string>
+    <string name="milestone_name_hint">نام میلستون</string>
+    <string name="milestone_target_date_label">تاریخ هدف</string>
+    <string name="milestone_status_active">فعال</string>
+    <string name="milestone_status_completed">تکمیل شده</string>
+    <string name="milestone_status_archived">بایگانی شده</string>
+    <string name="meeting_note_title_hint">عنوان یادداشت</string>
+    <string name="meeting_note_content_hint">محتوای یادداشت</string>
+    <string name="meeting_note_private_label">شخصی (فقط برای من)</string>
+
+    <!-- Task Types -->
+    <string name="task_type_assignment">تکلیف</string>
+    <string name="task_type_lab_report">گزارش کار</string>
+    <string name="task_type_exam_prep">آمادگی آزمون</string>
+    <string name="task_type_exam">آزمون</string>
+    <string name="task_type_project">پروژه</string>
+    <string name="task_type_other">سایر</string>
+
+    <!-- Task Priorities -->
+    <string name="task_priority_high">بالا</string>
+    <string name="task_priority_medium">متوسط</string>
+    <string name="task_priority_low">پایین</string>
+
+    <!-- Task Statuses -->
+    <string name="task_status_todo">باز</string>
+    <string name="task_status_in_progress">در حال انجام</string>
+    <string name="task_status_done">تمام‌شده</string>
 </resources>

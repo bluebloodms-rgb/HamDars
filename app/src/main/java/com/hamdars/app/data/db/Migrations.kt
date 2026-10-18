@@ -222,3 +222,72 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
         )
     }
 }
+
+/**
+ * Schema v6 → v7: unified tasks data layer.
+ * - Adds domain, projectId, milestoneId to tasks (no DEFAULT; Room TableInfo validation).
+ * - Creates work_projects, milestones, meeting_notes tables with FKs and indices.
+ * - New tables carry NO DEFAULT clauses — Room generates none for Kotlin-only defaults.
+ */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // --- tasks: add three nullable columns (no DEFAULT) ---
+        db.execSQL("ALTER TABLE `tasks` ADD COLUMN `domain` TEXT")
+        db.execSQL("ALTER TABLE `tasks` ADD COLUMN `projectId` INTEGER")
+        db.execSQL("ALTER TABLE `tasks` ADD COLUMN `milestoneId` INTEGER")
+        // Indices for the new columns
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_tasks_domain` ON `tasks` (`domain`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_tasks_projectId` ON `tasks` (`projectId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_tasks_milestoneId` ON `tasks` (`milestoneId`)")
+
+        // --- work_projects ---
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `work_projects` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`name` TEXT NOT NULL, " +
+                "`domain` TEXT NOT NULL, " +
+                "`color` TEXT NOT NULL, " +
+                "`createdAt` TEXT NOT NULL" +
+            ")"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_projects_domain` ON `work_projects` (`domain`)")
+
+        // --- milestones ---
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `milestones` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`projectId` INTEGER NOT NULL, " +
+                "`name` TEXT NOT NULL, " +
+                "`targetDate` TEXT NOT NULL, " +
+                "`status` TEXT NOT NULL, " +
+                "`createdAt` TEXT NOT NULL" +
+                "FOREIGN KEY(`projectId`) REFERENCES `work_projects`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE" +
+            ")"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_milestones_projectId` ON `milestones` (`projectId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_milestones_targetDate` ON `milestones` (`targetDate`)")
+
+        // --- meeting_notes ---
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `meeting_notes` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`projectId` INTEGER NOT NULL, " +
+                "`milestoneId` INTEGER, " +
+                "`title` TEXT NOT NULL, " +
+                "`content` TEXT NOT NULL, " +
+                "`isPrivate` INTEGER NOT NULL, " +
+                "`domain` TEXT NOT NULL, " +
+                "`createdAt` TEXT NOT NULL" +
+                "FOREIGN KEY(`projectId`) REFERENCES `work_projects`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                "FOREIGN KEY(`milestoneId`) REFERENCES `milestones`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE SET NULL" +
+            ")"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_meeting_notes_projectId` ON `meeting_notes` (`projectId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_meeting_notes_milestoneId` ON `meeting_notes` (`milestoneId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_meeting_notes_domain` ON `meeting_notes` (`domain`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_meeting_notes_createdAt` ON `meeting_notes` (`createdAt`)")
+    }
+}

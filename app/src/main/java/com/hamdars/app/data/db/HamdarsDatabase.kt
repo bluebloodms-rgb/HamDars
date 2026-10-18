@@ -9,7 +9,8 @@ import com.hamdars.app.ai.data.AiLocalModel
 import com.hamdars.app.ai.data.AiSuggestionRow
 
 /**
- * HamDars local database — schema version 6 (v6 adds the vocab module).
+ * HamDars local database — schema version 7 (v7 adds unified tasks data layer:
+ * work_projects, milestones, meeting_notes + task domain/project/milestone links).
  * All dates/times are stored as ISO strings ("yyyy-MM-dd", "yyyy-MM-ddTHH:mm")
  * or minutes-from-midnight ints to keep the data layer UI- and locale-agnostic.
  * Vocab SRS day math uses epoch days / epoch millis (AppClock-derived).
@@ -36,8 +37,11 @@ import com.hamdars.app.ai.data.AiSuggestionRow
         VocabDeck::class,
         VocabCard::class,
         VocabReviewLog::class,
+        WorkProject::class,
+        Milestone::class,
+        MeetingNote::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class HamdarsDatabase : RoomDatabase() {
@@ -52,6 +56,9 @@ abstract class HamdarsDatabase : RoomDatabase() {
     abstract fun chellehDao(): ChellehDao
     abstract fun aiDao(): com.hamdars.app.ai.data.AiDao
     abstract fun vocabDao(): VocabDao
+    abstract fun workProjectDao(): WorkProjectDao
+    abstract fun milestoneDao(): MilestoneDao
+    abstract fun meetingNoteDao(): MeetingNoteDao
 
     companion object {
         const val NAME = "hamdars.db"

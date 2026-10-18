@@ -1,6 +1,7 @@
 package com.hamdars.app.data.db
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.Query
@@ -15,6 +16,10 @@ interface TaskDao {
     /** Default sort done in SQL: not-done first, then due date ascending. */
     @Query("SELECT * FROM tasks ORDER BY status != 'DONE' DESC, dueAt ASC, id DESC")
     fun observeAll(): Flow<List<Task>>
+
+    /** Observe tasks filtered by domain (study/work/personal). Null domain = all. */
+    @Query("SELECT * FROM tasks WHERE (:domain IS NULL OR domain = :domain) ORDER BY status != 'DONE' DESC, dueAt ASC, id DESC")
+    fun observeByDomain(domain: String?): Flow<List<Task>>
 
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun byId(id: Long): Task?
@@ -64,6 +69,99 @@ interface TaskDao {
     suspend fun setStatus(id: Long, status: String, completedAt: String?)
 
     @Query("DELETE FROM tasks")
+    suspend fun clearAll()
+}
+
+@Dao
+interface WorkProjectDao {
+    @Query("SELECT * FROM work_projects ORDER BY domain, name")
+    fun observeAll(): Flow<List<WorkProject>>
+
+    @Query("SELECT * FROM work_projects WHERE domain = :domain ORDER BY name")
+    fun observeByDomain(domain: String): Flow<List<WorkProject>>
+
+    @Query("SELECT * FROM work_projects WHERE id = :id")
+    suspend fun byId(id: Long): WorkProject?
+
+    @Insert
+    suspend fun insert(project: WorkProject): Long
+
+    @Transaction
+    @Insert
+    suspend fun insertAll(projects: List<WorkProject>)
+
+    @Update
+    suspend fun update(project: WorkProject)
+
+    @Query("DELETE FROM work_projects WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("DELETE FROM work_projects")
+    suspend fun clearAll()
+}
+
+@Dao
+interface MilestoneDao {
+    @Query("SELECT * FROM milestones WHERE projectId = :projectId ORDER BY targetDate")
+    fun observeByProject(projectId: Long): Flow<List<Milestone>>
+
+    @Query("SELECT * FROM milestones WHERE projectId = :projectId AND status = 'ACTIVE' ORDER BY targetDate")
+    fun observeActiveByProject(projectId: Long): Flow<List<Milestone>>
+
+    @Query("SELECT * FROM milestones WHERE id = :id")
+    suspend fun byId(id: Long): Milestone?
+
+    @Insert
+    suspend fun insert(milestone: Milestone): Long
+
+    @Transaction
+    @Insert
+    suspend fun insertAll(milestones: List<Milestone>)
+
+    @Update
+    suspend fun update(milestone: Milestone)
+
+    @Query("DELETE FROM milestones WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("DELETE FROM milestones WHERE projectId = :projectId")
+    suspend fun deleteByProject(projectId: Long)
+
+    @Query("DELETE FROM milestones")
+    suspend fun clearAll()
+}
+
+@Dao
+interface MeetingNoteDao {
+    @Query("SELECT * FROM meeting_notes WHERE projectId = :projectId ORDER BY createdAt DESC")
+    fun observeByProject(projectId: Long): Flow<List<MeetingNote>>
+
+    @Query("SELECT * FROM meeting_notes WHERE projectId = :projectId AND milestoneId = :milestoneId ORDER BY createdAt DESC")
+    fun observeByMilestone(projectId: Long, milestoneId: Long): Flow<List<MeetingNote>>
+
+    @Query("SELECT * FROM meeting_notes WHERE projectId = :projectId AND isPrivate = 0 ORDER BY createdAt DESC")
+    fun observeSharedByProject(projectId: Long): Flow<List<MeetingNote>>
+
+    @Query("SELECT * FROM meeting_notes WHERE id = :id")
+    suspend fun byId(id: Long): MeetingNote?
+
+    @Insert
+    suspend fun insert(note: MeetingNote): Long
+
+    @Transaction
+    @Insert
+    suspend fun insertAll(notes: List<MeetingNote>)
+
+    @Update
+    suspend fun update(note: MeetingNote)
+
+    @Query("DELETE FROM meeting_notes WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("DELETE FROM meeting_notes WHERE projectId = :projectId")
+    suspend fun deleteByProject(projectId: Long)
+
+    @Query("DELETE FROM meeting_notes")
     suspend fun clearAll()
 }
 

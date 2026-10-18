@@ -57,6 +57,9 @@ class AiQueryExecutorTest {
     private class FakeTaskDao(private val rows: List<Task>) : TaskDao {
         var writes = 0
         override fun observeAll(): Flow<List<Task>> = MutableStateFlow(rows)
+        override fun observeByDomain(domain: String?): Flow<List<Task>> = MutableStateFlow(
+            rows.filter { it.domain == domain }
+        )
         override suspend fun byId(id: Long): Task? = rows.firstOrNull { it.id == id }
         override suspend fun openTasks(): List<Task> =
             rows.filter { it.status != TaskStatus.DONE.name }.sortedBy { it.dueAt }

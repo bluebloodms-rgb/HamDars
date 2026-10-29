@@ -1253,3 +1253,38 @@ Architecture**.
 4. Update root `FEEDBACK_LOG.md` with Phase 5 exit review
 5. Run `verify.sh` → exit 0
 6. Commit + push all changes
+
+---
+
+## Phase 6 — Slice 3 correction (2026-10-14)
+
+**Scope: P0 migration blocker + portability regression. Slice 3 acceptance is NOT
+part of this work — review happens independently.**
+
+- [ ] **C1** Fix `MIGRATION_6_7` (`app/src/main/java/com/hamdars/app/data/db/Migrations.kt`):
+      missing `,` between `` `createdAt` TEXT NOT NULL `` and `FOREIGN KEY(...)` in the
+      `milestones` and `meeting_notes` CREATE TABLE statements. SQL must exactly match
+      `createSql` in `app/schemas/com.hamdars.app.data.db.HamdarsDatabase/7.json`.
+      (Confirmed: lines 263 and 281; a v6→v7 upgrade currently dies with a SQLite
+      syntax error. Indices/FKs already match the schema — the comma is the only drift.)
+- [ ] **C2** Add `migrate6To7` test (`app/src/androidTest/.../data/db/MigrationTest.kt`),
+      following the existing pattern: create v6, seed a task row, run `MIGRATION_6_7`,
+      `runMigrationsAndValidate(TEST_DB, 7, true, ...)`, assert the seeded row is
+      preserved and the three new tables are usable.
+- [ ] **C3** Revert the portability regression in `gradle.properties`: remove the
+      machine-specific `org.gradle.java.home=/home/mohammad/...` line (re-added by
+      49b67b9; removed once by ae3c499 with the documented rationale), restore that
+      rationale comment. Keep `--add-opens` jvmargs only if empirically justified
+      (no MockK/reflection found in either test source set — default is remove; keep
+      only with a cited failing test).
+- [ ] **C4** Verify: unit suite green, `audit_strings.py` exit 0, R8
+      `assembleRelease` green, instrumented `MigrationTest` on device
+      (`RZCW405PT1B`) with the mandatory device-safety order —
+      `tooling/pretest_backup.sh backup` BEFORE, `restore-if-wiped` AFTER — and
+      `tooling/verify.sh` PASS. Report states whether the instrumented test actually
+      ran on device or only compiled.
+
+**Acceptance:** both CREATE TABLE statements byte-match 7.json's shape;
+`migrate6To7` locks the whole migration (entities + FKs + indices) via
+`validateEntities=true`; fresh-clone build has no machine-specific path; all
+gates green; commits pushed. Do NOT tick any Slice 3 acceptance box.

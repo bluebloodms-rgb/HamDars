@@ -602,7 +602,7 @@ checking it against the actual codebase. Decisions, with the evidence that force
       the wifi icon), and the preview's LOCAL thread showed bubbles that were
       fiction. **B2 voice stays cancelled** by the owner's earlier decision.
 - [ ] **C1 remainder** — only the tools A1 actually lands; see A1.
-- [ ] **C2** `ai_memory` — deferred to keep the backup format at v6 for the pending
+- [x] **C2** `ai_memory` — deferred to keep the backup format at v6 for the pending
       gold restore.
 - [ ] **D3** 9Router routing — `AiRemoteConfig.retryMax` is ALREADY a dead column; real
       fallback chains need multiple endpoints+keys, which the single-row
@@ -1261,7 +1261,7 @@ Architecture**.
 **Scope: P0 migration blocker + portability regression. Slice 3 acceptance is NOT
 part of this work — review happens independently.**
 
-- [ ] **C1** Fix `MIGRATION_6_7` (`app/src/main/java/com/hamdars/app/data/db/Migrations.kt`):
+- [x] **C1** Fix `MIGRATION_6_7` (`app/src/main/java/com/hamdars/app/data/db/Migrations.kt`):
       missing `,` between `` `createdAt` TEXT NOT NULL `` and `FOREIGN KEY(...)` in the
       `milestones` and `meeting_notes` CREATE TABLE statements. SQL must exactly match
       `createSql` in `app/schemas/com.hamdars.app.data.db.HamdarsDatabase/7.json`.
@@ -1271,13 +1271,13 @@ part of this work — review happens independently.**
       following the existing pattern: create v6, seed a task row, run `MIGRATION_6_7`,
       `runMigrationsAndValidate(TEST_DB, 7, true, ...)`, assert the seeded row is
       preserved and the three new tables are usable.
-- [ ] **C3** Revert the portability regression in `gradle.properties`: remove the
+- [x] **C3** Revert the portability regression in `gradle.properties`: remove the
       machine-specific `org.gradle.java.home=/home/mohammad/...` line (re-added by
       49b67b9; removed once by ae3c499 with the documented rationale), restore that
       rationale comment. Keep `--add-opens` jvmargs only if empirically justified
       (no MockK/reflection found in either test source set — default is remove; keep
       only with a cited failing test).
-- [ ] **C4** Verify: unit suite green, `audit_strings.py` exit 0, R8
+- [x] **C4** Verify: unit suite green, `audit_strings.py` exit 0, R8
       `assembleRelease` green, instrumented `MigrationTest` on device
       (`RZCW405PT1B`) with the mandatory device-safety order —
       `tooling/pretest_backup.sh backup` BEFORE, `restore-if-wiped` AFTER — and
@@ -1288,3 +1288,16 @@ part of this work — review happens independently.**
 `migrate6To7` locks the whole migration (entities + FKs + indices) via
 `validateEntities=true`; fresh-clone build has no machine-specific path; all
 gates green; commits pushed. Do NOT tick any Slice 3 acceptance box.
+
+**C1–C4 done 2026-10-29.** `milestones`/`meeting_notes` CREATE TABLE now
+semantic-identical to `7.json` (verified programmatically); `migrate6To7` green
+**on device** (SM-A546E, 6/6 MigrationTest, `validateEntities=true`); R8 release
+green; unit suite 637/0; `audit_strings` 0; `verify.sh` PASS with `JAVA_HOME`
+exported — note the reverted `org.gradle.java.home` means gradle now *requires*
+the documented `export JAVA_HOME=...` (system default is Java 11), which is the
+portability contract ae3c499 documented. Slice 3 remains **not accepted** —
+review is independent. Deviations: (a) two test-run iterations needed — first
+for a wrong SET NULL expectation, second because the harness doesn't enable FK
+enforcement (assertion now reads `PRAGMA foreign_key_list` schema metadata);
+(b) connected test DID wipe app data (`after: missing`) → `restore-if-wiped`
+recovered it, row-count digest verified.

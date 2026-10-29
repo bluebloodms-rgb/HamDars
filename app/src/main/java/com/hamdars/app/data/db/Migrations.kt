@@ -260,7 +260,7 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
                 "`name` TEXT NOT NULL, " +
                 "`targetDate` TEXT NOT NULL, " +
                 "`status` TEXT NOT NULL, " +
-                "`createdAt` TEXT NOT NULL" +
+                "`createdAt` TEXT NOT NULL, " +
                 "FOREIGN KEY(`projectId`) REFERENCES `work_projects`(`id`) " +
                 "ON UPDATE NO ACTION ON DELETE CASCADE" +
             ")"
@@ -278,7 +278,7 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
                 "`content` TEXT NOT NULL, " +
                 "`isPrivate` INTEGER NOT NULL, " +
                 "`domain` TEXT NOT NULL, " +
-                "`createdAt` TEXT NOT NULL" +
+                "`createdAt` TEXT NOT NULL, " +
                 "FOREIGN KEY(`projectId`) REFERENCES `work_projects`(`id`) " +
                 "ON UPDATE NO ACTION ON DELETE CASCADE, " +
                 "FOREIGN KEY(`milestoneId`) REFERENCES `milestones`(`id`) " +

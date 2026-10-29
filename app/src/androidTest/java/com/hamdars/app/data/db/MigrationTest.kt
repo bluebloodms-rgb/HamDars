@@ -141,6 +141,75 @@ class MigrationTest {
         db.close()
     }
 
+    @Test
+    fun migrate6To7_addsWorkDomainTables() {
+        var db = helper.createDatabase(TEST_DB, 6)
+        db.execSQL(
+            "INSERT INTO tasks (title, type, courseId, dueAt, priority, estimateMinutes, status, notes, createdAt, completedAt) " +
+                "VALUES ('گزارش آزمایشگاه', 'STUDY', NULL, '2026-10-15T18:00', 'HIGH', 50, 'TODO', NULL, '2026-10-14T09:00', NULL)",
+        )
+        db.close()
+        db = helper.runMigrationsAndValidate(TEST_DB, 7, true, MIGRATION_6_7)
+        // The v6 task survives, and the three new columns are readable (nullable, no DEFAULT).
+        val t = db.query("SELECT title, domain, projectId, milestoneId FROM tasks")
+        assertTrue(t.moveToFirst())
+        assertEquals("گزارش آزمایشگاه", t.getString(0))
+        assertTrue(t.isNull(1))
+        assertTrue(t.isNull(2))
+        assertTrue(t.isNull(3))
+        t.close()
+        // New tables are usable at the exact migrated shape. The v6→v7 crash this
+        // locks: hand-written CREATE TABLE without the comma before FOREIGN KEY.
+        db.execSQL(
+            "INSERT INTO work_projects (name, domain, color, createdAt) " +
+                "VALUES ('پروژه الکترونیک', 'WORK', '#315A4A', '2026-10-14T09:00')",
+        )
+        db.execSQL(
+            "INSERT INTO milestones (projectId, name, targetDate, status, createdAt) " +
+                "VALUES (1, 'آزمایش سخت‌افزار', '2026-11-01', 'OPEN', '2026-10-14T09:00')",
+        )
+        db.execSQL(
+            "INSERT INTO meeting_notes (projectId, milestoneId, title, content, isPrivate, domain, createdAt) " +
+                "VALUES (1, 1, 'جلسه هفتگی', 'یادداشت جلسه', 0, 'WORK', '2026-10-14T09:00')",
+        )
+        val m = db.query("SELECT title FROM meeting_notes WHERE milestoneId = 1")
+        assertTrue(m.moveToFirst())
+        assertEquals("جلسه هفتگی", m.getString(0))
+        m.close()
+        // The typed task columns can carry the new domain payload.
+        db.execSQL("UPDATE tasks SET domain = 'WORK', projectId = 1, milestoneId = 1 WHERE id = 1")
+        val d = db.query("SELECT domain, projectId, milestoneId FROM tasks WHERE id = 1")
+        assertTrue(d.moveToFirst())
+        assertEquals("WORK", d.getString(0))
+        assertEquals(1, d.getInt(1))
+        assertEquals(1, d.getInt(2))
+        d.close()
+        // The FK clauses the comma fix surrounds belong to this migration.
+        // validateEntities=true already compares them against the entities; this
+        // pins the rules explicitly. They are read as schema metadata because FK
+        // *enforcement* is a per-connection pragma (Room enables it at runtime,
+        // this harness does not) — so the assertion must not depend on it.
+        val fk = db.query("PRAGMA foreign_key_list('meeting_notes')")
+        var sawProjectsCascade = false
+        var sawMilestonesSetNull = false
+        while (fk.moveToNext()) {
+            val to = fk.getString(fk.getColumnIndexOrThrow("table"))
+            val onDelete = fk.getString(fk.getColumnIndexOrThrow("on_delete"))
+            if (to == "work_projects" && onDelete == "CASCADE") sawProjectsCascade = true
+            if (to == "milestones" && onDelete == "SET NULL") sawMilestonesSetNull = true
+        }
+        fk.close()
+        assertTrue("meeting_notes → work_projects must be ON DELETE CASCADE", sawProjectsCascade)
+        assertTrue("meeting_notes → milestones must be ON DELETE SET NULL", sawMilestonesSetNull)
+        // Deleting a milestone must never delete the note (SET NULL by schema).
+        db.execSQL("DELETE FROM milestones WHERE id = 1")
+        val left = db.query("SELECT COUNT(*) FROM meeting_notes")
+        assertTrue(left.moveToFirst())
+        assertEquals(1, left.getInt(0))
+        left.close()
+        db.close()
+    }
+
     companion object {
         private const val TEST_DB = "migration-test"
     }

@@ -43,6 +43,12 @@ class TaskBatchTest {
         override fun observeByDomain(domain: String?): Flow<List<Task>> = MutableStateFlow(
             rows.filter { it.domain == domain }.toList()
         )
+        override fun observeByProject(projectId: Long): Flow<List<Task>> = MutableStateFlow(
+            rows.filter { it.projectId == projectId }.toList()
+        )
+        override fun observeOpenCountForProject(projectId: Long): Flow<Int> = MutableStateFlow(
+            rows.count { it.projectId == projectId && it.status != "DONE" }
+        )
         override suspend fun byId(id: Long): Task? = rows.firstOrNull { it.id == id }
         override suspend fun openTasks(): List<Task> = rows.filter { it.status != "DONE" }
         override fun observeOverdueCount(nowIso: String): Flow<Int> = MutableStateFlow(0)

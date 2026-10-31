@@ -211,6 +211,12 @@ class PlanServiceWeeklyTest {
         override fun observeByDomain(domain: String?): Flow<List<Task>> = flowOf(
             tasks.filter { it.domain == domain }
         )
+        override fun observeByProject(projectId: Long): Flow<List<Task>> = flowOf(
+            tasks.filter { it.projectId == projectId }
+        )
+        override fun observeOpenCountForProject(projectId: Long): Flow<Int> = flowOf(
+            tasks.count { it.projectId == projectId && it.status != "DONE" }
+        )
         override suspend fun byId(id: Long): Task? = tasks.find { it.id == id }
         override suspend fun openTasks(): List<Task> = tasks.filter { it.status != "DONE" }
         override fun observeOverdueCount(nowIso: String): Flow<Int> = flowOf(0)

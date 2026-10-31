@@ -60,6 +60,12 @@ class AiQueryExecutorTest {
         override fun observeByDomain(domain: String?): Flow<List<Task>> = MutableStateFlow(
             rows.filter { it.domain == domain }
         )
+        override fun observeByProject(projectId: Long): Flow<List<Task>> = MutableStateFlow(
+            rows.filter { it.projectId == projectId }.toList()
+        )
+        override fun observeOpenCountForProject(projectId: Long): Flow<Int> = MutableStateFlow(
+            rows.count { it.projectId == projectId && it.status != "DONE" }
+        )
         override suspend fun byId(id: Long): Task? = rows.firstOrNull { it.id == id }
         override suspend fun openTasks(): List<Task> =
             rows.filter { it.status != TaskStatus.DONE.name }.sortedBy { it.dueAt }

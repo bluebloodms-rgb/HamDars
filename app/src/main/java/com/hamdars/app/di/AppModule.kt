@@ -12,6 +12,8 @@ import com.hamdars.app.data.db.MIGRATION_4_5
 import com.hamdars.app.data.db.MIGRATION_5_6
 import com.hamdars.app.data.db.MIGRATION_6_7
 import com.hamdars.app.data.db.MIGRATION_7_8
+import com.hamdars.app.data.repo.KeystoreNoteKeyProvider
+import com.hamdars.app.data.repo.NoteCrypto
 import com.hamdars.app.service.CacheSafetyBackupStore
 import com.hamdars.app.service.ChellehSettingsStore
 import com.hamdars.app.service.DefaultChellehSettingsStore
@@ -53,6 +55,16 @@ object DatabaseModule {
     @Provides fun workProjectDao(db: HamdarsDatabase) = db.workProjectDao()
     @Provides fun milestoneDao(db: HamdarsDatabase) = db.milestoneDao()
     @Provides fun meetingNoteDao(db: HamdarsDatabase) = db.meetingNoteDao()
+    @Provides fun noteDao(db: HamdarsDatabase) = db.noteDao()
+
+    /**
+     * NoteCrypto with the production Keystore key provider (Slice 4/5).
+     * Unit tests construct NoteCrypto directly with a raw AES key — they never
+     * touch this binding.
+     */
+    @Provides
+    @Singleton
+    fun noteCrypto(provider: KeystoreNoteKeyProvider): NoteCrypto = NoteCrypto(provider)
 
     /** Part C: where `BackupService.importJson` writes its internal safety copy. */
     @Provides @Singleton

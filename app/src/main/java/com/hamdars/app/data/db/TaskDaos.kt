@@ -21,6 +21,13 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE (:domain IS NULL OR domain = :domain) ORDER BY status != 'DONE' DESC, dueAt ASC, id DESC")
     fun observeByDomain(domain: String?): Flow<List<Task>>
 
+    /** Tasks linked to a work project (Work domain), for the project detail tab. */
+    @Query("SELECT * FROM tasks WHERE projectId = :projectId ORDER BY status != 'DONE' DESC, dueAt ASC, id DESC")
+    fun observeByProject(projectId: Long): Flow<List<Task>>
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE projectId = :projectId AND status != 'DONE'")
+    fun observeOpenCountForProject(projectId: Long): Flow<Int>
+
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun byId(id: Long): Task?
 
@@ -77,11 +84,31 @@ interface WorkProjectDao {
     @Query("SELECT * FROM work_projects ORDER BY domain, name")
     fun observeAll(): Flow<List<WorkProject>>
 
+    /** Lifecycle-aware ordering: ACTIVE first, then COMPLETED, then ARCHIVED. */
+    @Query(
+        "SELECT * FROM work_projects ORDER BY " +
+            "CASE status WHEN 'ACTIVE' THEN 0 WHEN 'COMPLETED' THEN 1 ELSE 2 END, name"
+    )
+    fun observeAllByLifecycle(): Flow<List<WorkProject>>
+
     @Query("SELECT * FROM work_projects WHERE domain = :domain ORDER BY name")
     fun observeByDomain(domain: String): Flow<List<WorkProject>>
 
+    /** Null status = all statuses (the list screen's «همه» chip). */
+    @Query(
+        "SELECT * FROM work_projects WHERE (:status IS NULL OR status = :status) ORDER BY " +
+            "CASE status WHEN 'ACTIVE' THEN 0 WHEN 'COMPLETED' THEN 1 ELSE 2 END, name"
+    )
+    fun observeByStatus(status: String?): Flow<List<WorkProject>>
+
     @Query("SELECT * FROM work_projects WHERE id = :id")
     suspend fun byId(id: Long): WorkProject?
+
+    @Query("SELECT * FROM work_projects ORDER BY id")
+    suspend fun all(): List<WorkProject>
+
+    @Query("UPDATE work_projects SET status = :status WHERE id = :id")
+    suspend fun setStatus(id: Long, status: String)
 
     @Insert
     suspend fun insert(project: WorkProject): Long

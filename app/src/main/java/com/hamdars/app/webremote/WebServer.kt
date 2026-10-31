@@ -15,6 +15,8 @@ import kotlinx.coroutines.runBlocking
 /**
  * Minimal embedded HTTP/1.1 server (port 51216) for the web remote.
  * Zero dependencies: plain [ServerSocket] + a hand-rolled request reader.
+ * BUG-018: the socket binds to 127.0.0.1 only — a PC connects through
+ * `adb reverse tcp:<port> tcp:<port>`, never over Wi‑Fi.
  * One connection per task, `Connection: close`, capped headers/body.
  */
 class WebServer(
@@ -35,7 +37,14 @@ class WebServer(
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
-        val srv = ServerSocket(port).also { socket = it }
+        // BUG-018 / PD-005: bind to loopback ONLY — never the wildcard address.
+        // The destructive /api surface must be unreachable from the LAN; the
+        // PC workflow is `adb reverse tcp:51216 tcp:51216`, which tunnels the
+        // phone's loopback to the host's loopback without any network exposure.
+        val srv = ServerSocket().also { s ->
+            s.bind(java.net.InetSocketAddress(java.net.InetAddress.getByName("127.0.0.1"), port))
+            socket = s
+        }
         scope.launch {
             while (running.get()) {
                 try {

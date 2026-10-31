@@ -134,6 +134,16 @@ interface AiDao {
     @Insert
     suspend fun insertSuggestion(row: AiSuggestionRow): Long
 
+    /**
+     * BUG-016 retention: keep the newest `keep` suggestions by createdAt DESC
+     * (bound parameter; mirrors [pruneHistory] exactly).
+     */
+    @Query(
+        "DELETE FROM ai_suggestions WHERE id NOT IN " +
+            "(SELECT id FROM ai_suggestions ORDER BY createdAt DESC LIMIT :keep)"
+    )
+    suspend fun pruneSuggestions(keep: Int)
+
     @Query("SELECT * FROM ai_suggestions WHERE id = :id")
     suspend fun suggestion(id: Long): AiSuggestionRow?
 

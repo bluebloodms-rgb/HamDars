@@ -133,6 +133,7 @@ class TodayViewModel @Inject constructor(
     private val courseDao: CourseDao,
     private val settingsRepo: SettingsRepository,
     private val taskService: com.hamdars.app.service.TaskService,
+    private val briefingService: com.hamdars.app.service.BriefingService,
     private val planService: PlanService,
     private val vocabService: VocabService,
 ) : ViewModel() {
@@ -258,6 +259,25 @@ class TodayViewModel @Inject constructor(
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /**
+     * Slice 6 daily briefing card. Rebuilt whenever the data it summarizes
+     * changes (tasks, habits, checks) — strictly read-only on its own.
+     */
+    val briefing: kotlinx.coroutines.flow.StateFlow<com.hamdars.app.service.BriefingService.Briefing> =
+        kotlinx.coroutines.flow.combine(
+            taskDao.observeAll(),
+            habitDao.observeAll(),
+            habitDao.observeChecksForDate(clock.today().toString()),
+        ) { _, _, _ ->
+            runCatching { briefingService.build() }.getOrDefault(
+                com.hamdars.app.service.BriefingService.Briefing(emptyList()),
+            )
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            com.hamdars.app.service.BriefingService.Briefing(emptyList()),
+        )
 
     private val withCourses = combine(core, courseDao.observeAll()) { c, courses -> c to courses }
 
@@ -930,8 +950,16 @@ fun TodayScreen(
     val growth by viewModel.growth.collectAsState()
     val growthMsg by viewModel.growthMsg.collectAsState()
     var showTaskForm by remember { mutableStateOf(false) }
+    // Slice 6 local-NL modal: the FAB opens the sentence bar first; the manual
+    // form is one tap away (works with AI mode = NONE — rule-based parser).
+    var showQuickAdd by remember { mutableStateOf(false) }
+    var quickPrefill by remember {
+        mutableStateOf<com.hamdars.app.ai.parse.TaskDraftResult.Parsed?>(null)
+    }
+    val quickVm: com.hamdars.app.ui.screens.ai.QuickAddViewModel = hiltViewModel()
     var planning by remember { mutableStateOf(false) }
     val courses by viewModel.courses.collectAsState()
+    val briefing by viewModel.briefing.collectAsState()
     val vocabQueues by viewModel.vocabQueues.collectAsState()
     var showVocabPicker by remember { mutableStateOf(false) }
     var selectedDomain by remember { mutableStateOf(HamDomain.Study) }
@@ -940,7 +968,7 @@ fun TodayScreen(
         floatingActionButton = {
             HamButton(
                 label = stringResource(R.string.today_fast_capture),
-                onClick = { showTaskForm = true },
+                onClick = { showQuickAdd = true },
                 variant = HamButtonVariant.Primary,
                 icon = { Icon(Icons.Default.Add, null) },
             )
@@ -988,6 +1016,31 @@ fun TodayScreen(
                     week = state.week,
                     onDayClick = { onOpenTimetable() },
                 )
+            }
+
+            // Slice 6: daily briefing card (local template, read-only).
+            if (briefing.lines.isNotEmpty()) {
+                item(key = "briefing") {
+                    com.hamdars.app.ui.kit.ham.HamCard(
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(Spacing.S3)) {
+                            Text(
+                                "خلاصه امروز",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Spacer(Modifier.height(Spacing.S1))
+                            briefing.lines.forEach { line ->
+                                Text(
+                                    "• $line",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(Spacing.S3))
+                }
             }
 
             // Domain Switcher Chips (UXD-001)
@@ -1352,13 +1405,49 @@ item(key = "habitsTitle") {
         )
     }
 
+    if (showQuickAdd) {
+        com.hamdars.app.ui.kit.ham.HamSheet(
+            title = "ثبت سریع تسک",
+            onDismiss = { showQuickAdd = false },
+            onSave = { showQuickAdd = false; showTaskForm = true },
+            saveLabel = "فرم دستی",
+            dismissLabel = "بستن",
+        ) {
+            Column(Modifier.padding(horizontal = Spacing.S4)) {
+                Text(
+                    "جمله‌ات رو بنویس؛ تفکیک فارسی همین‌جا و بدون اینترنت انجام می‌شود.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(Spacing.S2))
+                com.hamdars.app.ui.screens.ai.QuickAddBar(
+                    courses = courses,
+                    vm = quickVm,
+                    onConfirm = { parsed ->
+                        quickPrefill = parsed
+                        showQuickAdd = false
+                        showTaskForm = true
+                    },
+                )
+                Spacer(Modifier.height(Spacing.S2))
+            }
+        }
+    }
+
     if (showTaskForm) {
         TaskFormDialog(
             existing = null,
             courses = courses,
             clock = viewModel.appClock,
-            onDismiss = { showTaskForm = false },
-            onSave = { viewModel.saveTask(it); showTaskForm = false },
+            prefillTitle = quickPrefill?.title,
+            prefillType = quickPrefill?.type?.name,
+            prefillDueAt = quickPrefill?.dueAt?.toString(),
+            prefillPriority = quickPrefill?.priority?.name,
+            prefillCourseName = quickPrefill?.courseName,
+            prefillEstimate = quickPrefill?.estimateMinutes,
+            prefillNotes = quickPrefill?.notes,
+            onDismiss = { showTaskForm = false; quickPrefill = null },
+            onSave = { viewModel.saveTask(it); showTaskForm = false; quickPrefill = null },
         )
     }
 }

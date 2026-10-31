@@ -166,10 +166,9 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                 Column(Modifier.padding(Spacing.S3)) {
                     SectionTitle("هشدار امنیتی")
                     Text(
-                        "ترافیک مرورگر روی شبکه محلی رمزنگاری نمی‌شود. " +
-                            "فقط در شبکه خانگی مطمئن روشن نگه دار؛ " +
-                            "در خوابگاه یا وای‌فای دانشگاه ممکن است نشانی و گذرواژه شنود شود. " +
-                            "گذرواژه کوتاه + شبکه محلی یعنی فقط شبکه خانگی.",
+                        "سرور فقط روی خود گوشی گوش می‌دهد (۱۲۷.۰.۰.۱) و از راه وای‌فای " +
+                            "دسترسی وجود ندارد. اتصال رایانه فقط از راه کابل و «adb reverse» است. " +
+                            "گذرواژه را همچنان قوی انتخاب کن؛ ورود با همین گذرواژه است.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -181,16 +180,17 @@ fun WebRemoteScreen(onBack: () -> Unit = {}, vm: WebRemoteVm = hiltViewModel()) 
                     SectionTitle("نشانی مرورگر")
                     SelectionContainer {
                         Text(
-                            "با کابل:\nhttp://localhost:${WebServer.DEFAULT_PORT}\n\n" +
-                                (st.lanIp?.let { "با وای‌فای:\nhttp://$it:${WebServer.DEFAULT_PORT}" }
-                                    ?: "وای‌فای پیدا نشد؛ فقط با کابل وصل شو"),
+                            "نشانی روی رایانه:\nhttp://localhost:${WebServer.DEFAULT_PORT}",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                     Spacer(Modifier.height(Spacing.S2))
                     Text(
-                        "برای اتصال با کابل، اول روی رایانه این را بزن:\n" +
-                            "adb forward tcp:${WebServer.DEFAULT_PORT} tcp:${WebServer.DEFAULT_PORT}",
+                        "اتصال فقط از راه کابل و نشانی لوکال ممکن است؛ " +
+                            "سرور از BUG-018 به بعد فقط روی خود گوشی گوش می‌دهد و " +
+                            "هرگز روی وای‌فای باز نیست.\n\n" +
+                            "روی رایانه این را بزن:\n" +
+                            "adb reverse tcp:${WebServer.DEFAULT_PORT} tcp:${WebServer.DEFAULT_PORT}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -55,9 +55,8 @@ class WebApi @Inject constructor(
     private val clock: AppClock,
     private val taskService: TaskService,
     private val taskDao: TaskDao,
-    private val courseDao: CourseDao,
-    private val sessionDao: SessionDao,
-    private val habitDao: HabitDao,
+    private val courseService: com.hamdars.app.service.CourseService,
+    private val habitService: com.hamdars.app.service.HabitService,
     private val chellehDao: ChellehDao,
     private val chellehService: ChellehService,
     private val planDao: PlanDao,
@@ -75,6 +74,21 @@ class WebApi @Inject constructor(
         body: Map<String, Any?>,
     ): Any? {
         if (segments.isEmpty()) throw WebException(404, "چنین نشانی‌ای وجود ندارد")
+        // BUG-014 boundary: services validate with Persian IllegalArgumentExceptions;
+        // for an HTTP caller that is a 400, never a 500.
+        return try {
+            dispatch(method, segments, query, body)
+        } catch (e: IllegalArgumentException) {
+            throw WebException(400, e.message ?: "درخواست نامعتبر است")
+        }
+    }
+
+    private suspend fun dispatch(
+        method: String,
+        segments: List<String>,
+        query: Map<String, String>,
+        body: Map<String, Any?>,
+    ): Any? {
         return when (segments[0]) {
             "status" -> get(method) { status() }
             "today" -> get(method) { today() }
@@ -89,7 +103,7 @@ class WebApi @Inject constructor(
                 parse(body)
             }
             "courses" -> when {
-                segments.size == 1 && method == "GET" -> courseDao.allOrdered().map { courseMap(it) }
+                segments.size == 1 && method == "GET" -> courseService.courses().map { courseMap(it) }
                 segments.size == 1 && method == "POST" -> courseCreate(body)
                 segments.size == 2 && method == "PATCH" -> courseUpdate(id(segments[1]), body)
                 segments.size == 2 && method == "DELETE" -> courseDelete(id(segments[1]))
@@ -186,8 +200,8 @@ class WebApi @Inject constructor(
             "todayFa" to todayFa(today),
             "weekdayFa" to JalaliDate.WEEKDAYS[JalaliDate.iranDayOfWeek(today)],
             "openTasks" to taskDao.openTasks().size,
-            "courses" to courseDao.allOrdered().size,
-            "habits" to habitDao.all().size,
+            "courses" to courseService.courses().size,
+            "habits" to habitService.habits().size,
             "growth" to chellehDao.allHabits().count { it.status != "ARCHIVED" },
             "pomodoro" to pomoStatus(),
         )
@@ -196,7 +210,7 @@ class WebApi @Inject constructor(
     private suspend fun today(): Map<String, Any?> {
         val today = clock.today()
         val iso = today.toString()
-        val courses = courseDao.allOrdered().associateBy { it.id }
+        val courses = courseService.courses().associateBy { it.id }
         val open = taskDao.openTasks().filter { it.dueAt.substring(0, 10) <= iso }
         return mapOf(
             "todayIso" to iso,
@@ -204,7 +218,7 @@ class WebApi @Inject constructor(
             "weekdayFa" to JalaliDate.WEEKDAYS[JalaliDate.iranDayOfWeek(today)],
             "tasks" to open.map { taskMap(it, courses[it.courseId]?.name) },
             "chunks" to planDao.forDate(iso).map { chunkMap(it, null) },
-            "sessions" to sessionDao.byDay(JalaliDate.iranDayOfWeek(today)).map {
+            "sessions" to courseService.sessionsByDay(JalaliDate.iranDayOfWeek(today)).map {
                 sessionMap(it, courses[it.courseId]?.name)
             },
             "pomodoro" to pomoStatus(),
@@ -219,7 +233,7 @@ class WebApi @Inject constructor(
     // ---- tasks ----
 
     private suspend fun taskList(status: String?): List<Map<String, Any?>> {
-        val courses = courseDao.allOrdered().associateBy { it.id }
+        val courses = courseService.courses().associateBy { it.id }
         val all = taskDao.all()
         val filtered = when (status) {
             "done" -> all.filter { it.status == TaskStatus.DONE.name }
@@ -232,7 +246,7 @@ class WebApi @Inject constructor(
     private suspend fun taskCreate(body: Map<String, Any?>): Map<String, Any?> {
         val title = reqStr(body, "title", "عنوان کار")
         val courseId = num(body, "courseId")
-        if (courseId != null && courseDao.byId(courseId) == null) {
+        if (courseId != null && courseService.course(courseId) == null) {
             throw WebException(404, "درس پیدا نشد")
         }
         val dueRaw = (body["dueAt"] as? String)?.trim()
@@ -259,7 +273,7 @@ class WebApi @Inject constructor(
             throw WebException(400, e.message ?: "ورودی نامعتبر است")
         }
         val created = taskDao.byId(id) ?: throw WebException(500, "خطای داخلی")
-        return taskMap(created, created.courseId?.let { courseDao.byId(it)?.name })
+        return taskMap(created, created.courseId?.let { courseService.course(it)?.name })
     }
 
     private suspend fun taskUpdate(taskId: Long, body: Map<String, Any?>): Map<String, Any?> {
@@ -267,14 +281,14 @@ class WebApi @Inject constructor(
         (body["done"] as? Boolean)?.let { done ->
             taskService.setStatus(task, done)
             task = taskDao.byId(taskId) ?: throw WebException(500, "خطای داخلی")
-            return taskMap(task, task.courseId?.let { courseDao.byId(it)?.name })
+            return taskMap(task, task.courseId?.let { courseService.course(it)?.name })
         }
         (body["title"] as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let { task = task.copy(title = it) }
         (body["type"] as? String)?.let {
             task = task.copy(type = runCatching { TaskType.valueOf(it) }.getOrDefault(TaskType.OTHER).name)
         }
         num(body, "courseId")?.let { cid ->
-            if (courseDao.byId(cid) == null) throw WebException(404, "درس پیدا نشد")
+            if (courseService.course(cid) == null) throw WebException(404, "درس پیدا نشد")
             task = task.copy(courseId = cid)
         }
         if (body.containsKey("courseId") && body["courseId"] == null) task = task.copy(courseId = null)
@@ -293,7 +307,7 @@ class WebApi @Inject constructor(
         } catch (e: IllegalArgumentException) {
             throw WebException(400, e.message ?: "ورودی نامعتبر است")
         }
-        return taskMap(task, task.courseId?.let { courseDao.byId(it)?.name })
+        return taskMap(task, task.courseId?.let { courseService.course(it)?.name })
     }
 
     private suspend fun taskDelete(taskId: Long): Map<String, Any?> {
@@ -331,7 +345,7 @@ class WebApi @Inject constructor(
         var aiError: String? = null
         if (aiOn) {
             try {
-                val courses = courseDao.allOrdered().map { it.name }
+                val courses = courseService.courses().map { it.name }
                 val bundle = assistant.refineWithAi(sentence, courses)
                 refined = bundle.aiRefined
                 aiError = bundle.aiError?.let { errorFa(it) }
@@ -370,20 +384,18 @@ class WebApi @Inject constructor(
 
     private suspend fun courseCreate(body: Map<String, Any?>): Map<String, Any?> {
         val name = reqStr(body, "name", "نام درس")
-        val id = courseDao.insert(
-            Course(
-                name = name,
-                professor = (body["professor"] as? String)?.trim()?.takeIf { it.isNotEmpty() },
-                color = ((body["color"] as? String)?.trim()?.takeIf { it.isNotEmpty() }) ?: "#4a7fa5",
-                credits = num(body, "credits")?.toInt(),
-                notes = (body["notes"] as? String)?.trim()?.takeIf { it.isNotEmpty() },
-            ),
+        val id = courseService.createCourse(
+            name = name,
+            professor = body["professor"] as? String,
+            color = ((body["color"] as? String)?.trim()?.takeIf { it.isNotEmpty() }) ?: "#4a7fa5",
+            credits = num(body, "credits")?.toInt(),
+            notes = body["notes"] as? String,
         )
-        return courseMap(courseDao.byId(id) ?: throw WebException(500, "خطای داخلی"))
+        return courseMap(courseService.course(id) ?: throw WebException(500, "خطای داخلی"))
     }
 
     private suspend fun courseUpdate(courseId: Long, body: Map<String, Any?>): Map<String, Any?> {
-        var c = courseDao.byId(courseId) ?: throw WebException(404, "درس پیدا نشد")
+        var c = courseService.course(courseId) ?: throw WebException(404, "درس پیدا نشد")
         (body["name"] as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let { c = c.copy(name = it) }
         if (body.containsKey("professor")) {
             c = c.copy(professor = (body["professor"] as? String)?.trim()?.takeIf { it.isNotEmpty() })
@@ -393,20 +405,19 @@ class WebApi @Inject constructor(
         if (body.containsKey("notes")) {
             c = c.copy(notes = (body["notes"] as? String)?.trim()?.takeIf { it.isNotEmpty() })
         }
-        courseDao.update(c)
+        courseService.updateCourse(c)
         return courseMap(c)
     }
 
     private suspend fun courseDelete(courseId: Long): Map<String, Any?> {
-        courseDao.byId(courseId) ?: throw WebException(404, "درس پیدا نشد")
-        courseDao.delete(courseId)
+        courseService.course(courseId) ?: throw WebException(404, "درس پیدا نشد")
+        courseService.deleteCourse(courseId)
         return mapOf("deleted" to courseId)
     }
 
     private suspend fun sessionsFor(courseId: Long): List<Session> {
-        courseDao.byId(courseId) ?: throw WebException(404, "درس پیدا نشد")
-        return sessionDao.all().filter { it.courseId == courseId }
-            .sortedWith(compareBy({ it.dayOfWeek }, { it.startMinute }))
+        courseService.course(courseId) ?: throw WebException(404, "درس پیدا نشد")
+        return courseService.sessionsFor(courseId)
     }
 
     private fun sessionMap(s: Session, courseName: String?): Map<String, Any?> = mapOf(
@@ -421,29 +432,27 @@ class WebApi @Inject constructor(
     )
 
     private suspend fun sessionCreate(courseId: Long, body: Map<String, Any?>): Map<String, Any?> {
-        courseDao.byId(courseId) ?: throw WebException(404, "درس پیدا نشد")
+        courseService.course(courseId) ?: throw WebException(404, "درس پیدا نشد")
         val day = (num(body, "dayOfWeek") ?: throw WebException(400, "روز کلاس مشخص نیست")).toInt()
         if (day !in 0..6) throw WebException(400, "روز کلاس نامعتبر است")
         val start = (num(body, "startMinute") ?: throw WebException(400, "ساعت شروع مشخص نیست")).toInt()
         val end = (num(body, "endMinute") ?: throw WebException(400, "ساعت پایان مشخص نیست")).toInt()
         if (end <= start) throw WebException(400, "ساعت پایان باید بعد از شروع باشد")
-        val id = sessionDao.insert(
-            Session(
-                courseId = courseId,
-                dayOfWeek = day,
-                startMinute = start,
-                endMinute = end,
-                location = (body["location"] as? String)?.trim()?.takeIf { it.isNotEmpty() },
-                type = ((body["type"] as? String)?.trim()?.takeIf { it.isNotEmpty() }) ?: "LECTURE",
-            ),
+        val id = courseService.createSession(
+            courseId = courseId,
+            dayOfWeek = day,
+            startMinute = start,
+            endMinute = end,
+            location = body["location"] as? String,
+            type = ((body["type"] as? String)?.trim()?.takeIf { it.isNotEmpty() }) ?: "LECTURE",
         )
-        val created = sessionDao.byId(id) ?: throw WebException(500, "خطای داخلی")
-        return sessionMap(created, courseDao.byId(courseId)?.name)
+        val created = courseService.session(id) ?: throw WebException(500, "خطای داخلی")
+        return sessionMap(created, courseService.course(courseId)?.name)
     }
 
     private suspend fun sessionDelete(sessionId: Long): Map<String, Any?> {
-        sessionDao.byId(sessionId) ?: throw WebException(404, "کلاس پیدا نشد")
-        sessionDao.delete(sessionId)
+        courseService.session(sessionId) ?: throw WebException(404, "کلاس پیدا نشد")
+        courseService.deleteSession(sessionId)
         return mapOf("deleted" to sessionId)
     }
 
@@ -451,8 +460,8 @@ class WebApi @Inject constructor(
 
     private suspend fun habitList(): List<Map<String, Any?>> {
         val today = clock.today().toString()
-        val checks = habitDao.checksForDate(today).associateBy { it.habitId }
-        return habitDao.all().map { h ->
+        val checks = habitService.checksForDate(today).associateBy { it.habitId }
+        return habitService.habits().map { h ->
             mapOf(
                 "id" to h.id,
                 "name" to h.name,
@@ -465,36 +474,28 @@ class WebApi @Inject constructor(
     private suspend fun habitCreate(body: Map<String, Any?>): Map<String, Any?> {
         val name = reqStr(body, "name", "نام عادت")
         val target = (num(body, "targetPerWeek") ?: 7L).toInt().coerceIn(1, 7)
-        val id = habitDao.insert(Habit(name = name, targetPerWeek = target))
+        val id = habitService.createHabit(name, target)
         return mapOf("id" to id, "name" to name, "targetPerWeek" to target, "doneToday" to false)
     }
 
     private suspend fun habitUpdate(habitId: Long, body: Map<String, Any?>): Map<String, Any?> {
-        var h = habitDao.all().firstOrNull { it.id == habitId }
-            ?: throw WebException(404, "عادت پیدا نشد")
+        var h = habitService.habit(habitId) ?: throw WebException(404, "عادت پیدا نشد")
         (body["name"] as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let { h = h.copy(name = it) }
         num(body, "targetPerWeek")?.let { h = h.copy(targetPerWeek = it.toInt().coerceIn(1, 7)) }
-        habitDao.update(h)
-        val done = habitDao.check(habitId, clock.today().toString()) != null
+        habitService.updateHabit(h)
+        val done = habitService.checkFor(habitId, clock.today().toString()) != null
         return mapOf("id" to h.id, "name" to h.name, "targetPerWeek" to h.targetPerWeek, "doneToday" to done)
     }
 
     private suspend fun habitDelete(habitId: Long): Map<String, Any?> {
-        if (habitDao.all().none { it.id == habitId }) throw WebException(404, "عادت پیدا نشد")
-        habitDao.delete(habitId)
+        if (habitService.habit(habitId) == null) throw WebException(404, "عادت پیدا نشد")
+        habitService.deleteHabit(habitId)
         return mapOf("deleted" to habitId)
     }
 
     private suspend fun habitCheck(habitId: Long, done: Boolean): Map<String, Any?> {
-        if (habitDao.all().none { it.id == habitId }) throw WebException(404, "عادت پیدا نشد")
-        val today = clock.today().toString()
-        if (done) {
-            if (habitDao.check(habitId, today) == null) {
-                habitDao.insertCheck(HabitCheck(habitId = habitId, date = today))
-            }
-        } else {
-            habitDao.deleteCheck(habitId, today)
-        }
+        if (habitService.habit(habitId) == null) throw WebException(404, "عادت پیدا نشد")
+        habitService.setCheck(habitId, clock.today().toString(), done)
         return mapOf("id" to habitId, "doneToday" to done)
     }
 
@@ -601,10 +602,10 @@ class WebApi @Inject constructor(
             today,
             studyLogDao.between(from, to),
             taskDao.all(),
-            habitDao.all(),
-            habitDao.checksBetween(from, to),
+            habitService.habits(),
+            habitService.checksBetween(from, to),
         )
-        val courses = courseDao.allOrdered().associateBy { it.id }
+        val courses = courseService.courses().associateBy { it.id }
         val minutesTotal = r.minutesByCourse.values.sum()
         return mapOf(
             "from" to from,
@@ -621,7 +622,7 @@ class WebApi @Inject constructor(
             "tasksCreated" to r.tasksCreated,
             "tasksMissed" to r.tasksMissed,
             "habitPercent" to r.habitPercent.entries.map { e ->
-                val h = habitDao.all().firstOrNull { it.id == e.key }
+                val h = habitService.habits().firstOrNull { it.id == e.key }
                 mapOf("habitId" to e.key, "name" to (h?.name ?: ""), "percent" to e.value)
             },
         )

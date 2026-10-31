@@ -18,6 +18,8 @@ class HamdarsApp : Application() {
 
     @Inject lateinit var chellehService: ChellehService
 
+    @Inject lateinit var aiSettings: com.hamdars.app.ai.settings.AiSettingsRepository
+
     @Inject lateinit var localAi: com.hamdars.app.ai.provider.local.LocalAiProvider
 
     @Inject lateinit var proxyAuth: com.hamdars.app.ai.proxy.ProxyAuthenticator
@@ -51,6 +53,12 @@ class HamdarsApp : Application() {
         // the evening nudge alarm (ReminderReceiver.fireChelleh) — and the
         // launch-time UI projects the truth in memory via
         // ChellehService.computeEvaluation().
+        // BUG-015/025: the ONE allowed startup write is the model-integrity
+        // self-heal — a READY row whose file vanished transitions to MISSING
+        // (a healthy model writes nothing; see verifyLocalModel).
+        appScope.launch {
+            runCatching { aiSettings.verifyLocalModel() }
+        }
     }
 
     /** AI doc §4.3: drop the on-device model under memory pressure. */

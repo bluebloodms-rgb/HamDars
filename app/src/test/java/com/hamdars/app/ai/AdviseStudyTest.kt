@@ -58,6 +58,7 @@ class AdviseStudyTest {
         override suspend fun allSuggestions(): List<AiSuggestionRow> = emptyList()
         override suspend fun decideSuggestion(id: Long, status: String, targetId: Long?, decidedAt: Long) = Unit
         override suspend fun clearSuggestions() = Unit
+        override suspend fun pruneSuggestions(keep: Int) = Unit
         override suspend fun clearPendingForCapability(capability: String) = Unit
     }
 
@@ -95,7 +96,7 @@ class AdviseStudyTest {
 
     private fun assistant(provider: AiProvider, sendCourseNames: Boolean = true): AiAssistant {
         val dao = FakeDao(AiRemoteConfig(sendCourseNames = if (sendCourseNames) 1 else 0))
-        val settings = AiSettingsRepository(dao)
+        val settings = AiSettingsRepository(dao, com.hamdars.app.ai.provider.local.ModelFileStore(java.nio.file.Files.createTempDirectory("model-store-stub").toFile(), Unit))
         val router = AiRouter(modeProvider = { AiMode.REMOTE }, local = provider, remote = provider)
         return AiAssistant(router, AiSafetyPolicy(settings), AiHistoryRepository(dao, clock), clock)
     }

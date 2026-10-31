@@ -393,17 +393,23 @@ class AiSettingsViewModel @Inject constructor(
                     tempFile(name).delete()
                     localMessage = "فضای کافی نیست"
                 } else {
+                    // BUG-015: hash the file BEFORE installing, then verify the
+                    // rename against that hash — the import defines the expected
+                    // digest that verifyLocalModel() re-checks at every startup.
+                    val sha = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.hamdars.app.ai.provider.local.ModelFileStore.sha256Of(tempFile(name))
+                    }
                     settings.saveLocalModel(
                         com.hamdars.app.ai.data.AiLocalModel(
                             displayName = name,
                             fileName = DEFAULT_MODEL_FILE,
-                            expectedSha256 = "",
+                            expectedSha256 = sha,
                             sizeBytes = size,
                             status = "VERIFYING",
                         ),
                     )
                     val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        modelStore.verifyAndInstall(tempFile(name), DEFAULT_MODEL_FILE, "")
+                        modelStore.verifyAndInstall(tempFile(name), DEFAULT_MODEL_FILE, sha)
                     }
                     tempFile(name).delete()
                     settings.saveLocalModel(

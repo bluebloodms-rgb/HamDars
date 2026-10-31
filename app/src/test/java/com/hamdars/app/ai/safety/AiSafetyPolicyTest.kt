@@ -59,6 +59,7 @@ class AiSafetyPolicyTest {
         override suspend fun allSuggestions(): List<AiSuggestionRow> = emptyList()
         override suspend fun decideSuggestion(id: Long, status: String, targetId: Long?, decidedAt: Long) = Unit
         override suspend fun clearSuggestions() = Unit
+        override suspend fun pruneSuggestions(keep: Int) = Unit
         override suspend fun clearPendingForCapability(capability: String) = Unit
     }
 
@@ -80,11 +81,11 @@ class AiSafetyPolicyTest {
     }
 
     private fun policy(sendCourseNames: Boolean): AiSafetyPolicy =
-        AiSafetyPolicy(AiSettingsRepository(FakeDao(AiRemoteConfig(sendCourseNames = if (sendCourseNames) 1 else 0))))
+        AiSafetyPolicy(AiSettingsRepository(FakeDao(AiRemoteConfig(sendCourseNames = if (sendCourseNames) 1 else 0)), com.hamdars.app.ai.provider.local.ModelFileStore(java.nio.file.Files.createTempDirectory("model-store-stub").toFile(), Unit)))
 
     private fun assistant(provider: AiProvider, sendCourseNames: Boolean): AiAssistant {
         val dao = FakeDao(AiRemoteConfig(sendCourseNames = if (sendCourseNames) 1 else 0))
-        val settings = AiSettingsRepository(dao)
+        val settings = AiSettingsRepository(dao, com.hamdars.app.ai.provider.local.ModelFileStore(java.nio.file.Files.createTempDirectory("model-store-stub").toFile(), Unit))
         val router = AiRouter(modeProvider = { AiMode.REMOTE }, local = provider, remote = provider)
         return AiAssistant(router, AiSafetyPolicy(settings), AiHistoryRepository(dao, clock), clock)
     }
@@ -191,3 +192,10 @@ class AiSafetyPolicyTest {
         assertEquals(1024, on.last?.maxTokens)
     }
 }
+
+/** Test-only ModelFileStore stub (empty temp dir; nothing touches it in these tests). */
+internal fun testStubStore(): com.hamdars.app.ai.provider.local.ModelFileStore =
+    com.hamdars.app.ai.provider.local.ModelFileStore(
+        java.nio.file.Files.createTempDirectory("model-store-stub").toFile(),
+        Unit,
+    )

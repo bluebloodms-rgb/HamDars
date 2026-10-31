@@ -43,14 +43,19 @@ class AiHistoryRepository @Inject constructor(
         dao.pruneHistory(HISTORY_KEEP)
     }
 
-    suspend fun addSuggestion(capability: String, payloadJson: String): Long =
-        dao.insertSuggestion(
+    suspend fun addSuggestion(capability: String, payloadJson: String): Long {
+        val id = dao.insertSuggestion(
             AiSuggestionRow(
                 capability = capability,
                 payloadJson = payloadJson,
                 createdAt = clock.now().toEpochSecond(java.time.ZoneOffset.UTC) * 1000,
             ),
         )
+        // BUG-016: same retention contract as history — the suggestion log is
+        // exported in every backup, so it cannot grow without bound.
+        dao.pruneSuggestions(HISTORY_KEEP)
+        return id
+    }
 
     /**
      * [targetId] is the row the suggestion produced, when it produced one. A

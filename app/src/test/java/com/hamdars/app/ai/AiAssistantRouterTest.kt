@@ -55,6 +55,7 @@ class AiAssistantRouterTest {
         override suspend fun allSuggestions(): List<AiSuggestionRow> = emptyList()
         override suspend fun decideSuggestion(id: Long, status: String, targetId: Long?, decidedAt: Long) = Unit
         override suspend fun clearSuggestions() = Unit
+        override suspend fun pruneSuggestions(keep: Int) = Unit
         override suspend fun clearPendingForCapability(capability: String) = Unit
     }
 
@@ -72,7 +73,7 @@ class AiAssistantRouterTest {
     @Test fun `refine through the router records history with the active mode`() = runTest {
         val dao = FakeDao()
         dao.settings = AiSettings(mode = "REMOTE", consentVersion = 2, consentAt = 1L)
-        val settings = AiSettingsRepository(dao)
+        val settings = AiSettingsRepository(dao, com.hamdars.app.ai.provider.local.ModelFileStore(java.nio.file.Files.createTempDirectory("model-store-stub").toFile(), Unit))
         val router = AiRouter(
             modeProvider = { settings.mode() },
             local = FakeProvider(AiMode.LOCAL, "unused"),

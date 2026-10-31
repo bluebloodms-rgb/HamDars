@@ -311,6 +311,7 @@ internal fun LocalPlaceholder(ui: AiSettingsViewModel.Ui, vm: AiSettingsViewMode
             "VERIFYING", "IMPORTING" -> "در حال نصب و راستی‌آزمایی…"
             "FAILED" -> "نصب ناموفق بود — فایل دیگری انتخاب کن"
             "DOWNLOADING" -> "در حال دانلود…"
+            "MISSING" -> "مدل یافت نشد — فایل مدل روی گوشی حذف یا خراب شده؛ دوباره بارگذاریش کن"
             else -> "مدلی نصب نیست. فایل مدل سازگار (.task) را از حافظه انتخاب کن؛ " +
                 "حجم پیشنهادی حدود ۱٫۵ گیگابایت و فضای آزاد لازم است."
         },

@@ -1462,35 +1462,80 @@ down per slice as an owner checklist and is NOT claimed as done. JVM gates
       — DONE 2026-10-31: 672/672 unit, audit 0, AppClock grep clean,
       assembleDebug green.
 
-- [ ] **6.1** **BUG-016:** `ai_suggestions` FIFO cap 100 rows after every
+- [x] **6.1** **BUG-016:** `ai_suggestions` FIFO cap 100 rows after every
       insert (mirror the `ai_history` `HISTORY_KEEP` pattern, bound parameter)
       + retention unit test.
-- [ ] **6.2** **BUG-015/025:** `verifyLocalModel()` at startup — file exists +
+- [x] **6.2** **BUG-015/025:** `verifyLocalModel()` at startup — file exists +
       non-empty + SHA-256 vs `expectedSha256`; thread the expected hash through
       the seed/import paths (no more `""` callers); transition to `MISSING`
       with `fileExists=false`; re-seed via `AI_SEED_MODEL` reuses the verified
       path; Persian MISSING banner string.
-- [ ] **6.3** **BUG-018:** WebRemote hardening — server socket bound to
+- [x] **6.3** **BUG-018:** WebRemote hardening — server socket bound to
       `127.0.0.1` only; every `/api/*` route except `/api/login` requires
       `Authorization: Bearer <token>`; token in `EncryptedSharedPreferences`
       (`hamdars_webremote`), hash in `settings.webremoteTokenHash`; unreadable
       token → refuse start + 503 (fail closed, never open).
-- [ ] **6.4** **BUG-014:** the WebRemote direct-DAO call sites route through
+- [x] **6.4** **BUG-014:** the WebRemote direct-DAO call sites route through
       services (`CourseService`/`HabitService` with validation), per
       ARCHITECTURE §2.
-- [ ] **6.5** Local NL parsing modal: `EnhancedPersianParser` results rendered
+- [x] **6.5** Local NL parsing modal: `EnhancedPersianParser` results rendered
       as stacked drafts (reuse the StackedDrafts pattern), works with AI mode
       `NONE`, creation still only via `TaskService.createTask`.
-- [ ] **6.6** Daily briefing: `BriefingService` composes today's schedule,
+- [x] **6.6** Daily briefing: `BriefingService` composes today's schedule,
       deadline countdowns, habit status, Chelleh progress (local template,
       Persian digits); rendered as a Today card; no notification scheduling
       changes without a device test (deferred to owner).
-- [ ] **6.7** Release build green (`assembleRelease`, R8) + host-side 16 KB
+- [x] **6.7** Release build green (`assembleRelease`, R8) + host-side 16 KB
       alignment check (`tooling/check_16kb_alignment.py`); device install
       deferred to owner.
-- [ ] **6.8** Gates + commit per step.
+- [x] **6.8** Gates + commit per step.
 
 ### Session close
+      — DONE 2026-10-31: `AiDao.pruneSuggestions(keep)` (bound parameter,
+      mirrors pruneHistory) + prune-after-insert in `addSuggestion`;
+      AiSuggestionsRetentionTest (2 tests) pins cap/keep-newest/decisions.
+      — DONE 2026-10-31: `AiSettingsRepository.verifyLocalModel()` — READY rows
+      re-hash the file; missing/empty/corrupt → MISSING + fileExists=false;
+      healthy rows are NOT rewritten (steady-state launch stays write-free —
+      the one allowed startup write is the self-heal). expectedSha256 is now
+      threaded through the SAF import (hashed BEFORE install, verified
+      against at rename) and the debug AI_SEED_MODEL receiver. Persian
+      MISSING banner in AiSettingsSections. VerifyLocalModelTest (6 tests).
+      NOTE: `settings.webremoteTokenHash` stays a reserved NULL column — the
+      shipped WebRemote passphrase hash already lives in the ESPrefs-backed
+      `hamdars_webremote` store which never enters backups (SAFER than the
+      exported settings table); same reserved-column pattern as
+      `AiRemoteConfig.retryMax`.
+      — DONE 2026-10-31: `WebServer` binds 127.0.0.1 only (never the
+      wildcard); WebRemoteScreen rewritten for the localhost + `adb reverse`
+      workflow (LAN address + LAN-sniffing warning removed, replaced by the
+      loopback-only notice); Bearer gate + fail-closed passphrase store were
+      already shipped (Part B/P0) and are unchanged. WebServerLoopbackTest:
+      loopback connect succeeds, site-local connects are refused (skips the
+      probe on hosts with no site-local address).
+      — DONE 2026-10-31: `CourseService` (courses + sessions, day/time
+      validation) + `HabitService` (habits + checks, 1..7 target, idempotent
+      check) own the writes; WebApi no longer holds course/session/habit DAOs
+      and maps service IllegalArgumentExceptions to HTTP 400 at its boundary.
+      WebApiServicesTest (4 tests) pins the validation rules.
+      — DONE 2026-10-31: the Today FAB («ثبت سریع») now opens a HamSheet
+      hosting the existing QuickAddBar (sentence → rule-based parse → stacked
+      drafts → transactional confirm via TaskService; works with AI = NONE)
+      plus a «فرم دستی» path; single-draft confirm prefills the manual form
+      exactly like the Tasks screen. No new parser code — the shipped one is
+      the deliverable.
+      — DONE 2026-10-31: `service/BriefingService.kt` — classes with start
+      times, due-today + overdue counts, habits x/y, chelleh day-of-40 via the
+      LAZY projection (read-only by construction); Persian digits throughout.
+      Rendered as the «خلاصه امروز» card on Today (rebuilt when tasks/habits/
+      checks change). No notification changes. BriefingServiceTest (3 tests,
+      including zero-writes while building).
+      — DONE 2026-10-31: assembleRelease green (R8; sandbox needed
+      kotlin.compiler.execution.strategy=in-process for memory),
+      check_16kb_alignment.py PASS (libllm_inference_engine_jni.so
+      DATA offset % 16384 == 0). Device install remains on the owner list.
+      — DONE 2026-10-31: 689/689 unit (+17 Slice 6 tests), audit 0,
+      AppClock grep clean, both builds green.
 
 - [ ] **S.1** `TEST_REPORT.md` rows for everything above, explicitly marking
       which evidence is JVM/host-side and which awaits the owner's device.

@@ -134,6 +134,7 @@ class AiAgentExecutorTest {
         }
 
         override suspend fun clearSuggestions() = suggestions.clear()
+        override suspend fun pruneSuggestions(keep: Int) = Unit
 
         override suspend fun clearPendingForCapability(capability: String) = Unit
     }

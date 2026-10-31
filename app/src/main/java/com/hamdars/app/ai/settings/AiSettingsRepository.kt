@@ -13,7 +13,10 @@ import javax.inject.Singleton
 
 /** Flow-based AI settings (AI execution doc §3.1 / §10). */
 @Singleton
-class AiSettingsRepository @Inject constructor(private val dao: AiDao) {
+class AiSettingsRepository @Inject constructor(
+    private val dao: AiDao,
+    private val modelStore: com.hamdars.app.ai.provider.local.ModelFileStore,
+) {
 
     companion object {
         const val CONSENT_VERSION = 2
@@ -64,5 +67,35 @@ class AiSettingsRepository @Inject constructor(private val dao: AiDao) {
     suspend fun saveRemoteConfig(value: AiRemoteConfig) = dao.upsertRemoteConfig(value)
 
     suspend fun saveLocalModel(value: AiLocalModel) = dao.upsertLocalModel(value)
+
+    /**
+     * BUG-015/025: startup model-integrity check. A `READY` row is only as
+     * good as the file behind it — if the file was deleted, emptied or
+     * corrupted after the install, the row is transitioned to `MISSING`
+     * (`fileExists = false`) so the UI can offer a re-seed instead of a bogus
+     * READY. A healthy model is NOT rewritten (cold start stays write-free in
+     * the steady state); only drift heals.
+     *
+     * @return true when a READY model is really on disk with a matching SHA-256.
+     */
+    suspend fun verifyLocalModel(): Boolean {
+        val model = localModel()
+        if (model.status != "READY") return false
+        val file = modelStore.modelFile(model.fileName)
+        if (!file.exists() || file.length() == 0L) {
+            saveLocalModel(model.copy(status = "MISSING", fileExists = false))
+            return false
+        }
+        val actualSha = com.hamdars.app.ai.provider.local.ModelFileStore.sha256Of(file)
+        if (model.expectedSha256.isNotBlank() && !actualSha.equals(model.expectedSha256, ignoreCase = true)) {
+            saveLocalModel(model.copy(status = "MISSING", fileExists = false))
+            return false
+        }
+        if (!model.fileExists) {
+            // The flag drifted (e.g. an older row from before v8): heal it.
+            saveLocalModel(model.copy(fileExists = true))
+        }
+        return true
+    }
 }
 

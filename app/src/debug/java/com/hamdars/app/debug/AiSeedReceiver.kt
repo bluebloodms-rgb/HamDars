@@ -50,13 +50,18 @@ class AiSeedReceiver : BroadcastReceiver() {
                 src.inputStream().use { input ->
                     dest.outputStream().use { output -> input.copyTo(output) }
                 }
+                // BUG-015: hash after the copy, store it, and verify the copy is
+                // byte-identical to what was hashed — verifyLocalModel() then has
+                // a real digest to re-check at every startup.
+                val sha = com.hamdars.app.ai.provider.local.ModelFileStore.sha256Of(dest)
                 db.aiDao().upsertLocalModel(
                     AiLocalModel(
                         displayName = name,
                         fileName = name,
-                        expectedSha256 = "",
+                        expectedSha256 = sha,
                         sizeBytes = dest.length(),
                         status = "READY",
+                        fileExists = dest.exists() && dest.length() > 0,
                     ),
                 )
                 // Through the repository, not the DAO: it is the single writer for

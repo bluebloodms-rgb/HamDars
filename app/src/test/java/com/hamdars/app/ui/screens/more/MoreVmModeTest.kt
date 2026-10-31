@@ -65,6 +65,7 @@ class MoreVmModeTest {
         override suspend fun allSuggestions(): List<AiSuggestionRow> = emptyList()
         override suspend fun decideSuggestion(id: Long, status: String, targetId: Long?, decidedAt: Long) = Unit
         override suspend fun clearSuggestions() = Unit
+        override suspend fun pruneSuggestions(keep: Int) = Unit
         override suspend fun clearPendingForCapability(capability: String) = Unit
     }
 
@@ -78,7 +79,7 @@ class MoreVmModeTest {
      * lets us assert the value *changes* — the actual regression.
      */
     private fun TestScope.observe(dao: FakeDao): StateFlow<AiMode> {
-        val vm = MoreVm(AiSettingsRepository(dao))
+        val vm = MoreVm(AiSettingsRepository(dao, com.hamdars.app.ai.provider.local.ModelFileStore(java.nio.file.Files.createTempDirectory("model-store-stub").toFile(), Unit)))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.aiMode.collect {} }
         runCurrent()
         return vm.aiMode
@@ -88,7 +89,7 @@ class MoreVmModeTest {
 
     @Test fun `row follows a mode set through the settings action live`() = runTest {
         val dao = FakeDao()
-        val repo = AiSettingsRepository(dao)
+        val repo = AiSettingsRepository(dao, com.hamdars.app.ai.provider.local.ModelFileStore(java.nio.file.Files.createTempDirectory("model-store-stub").toFile(), Unit))
         val mode = observe(dao)
         assertEquals(AiMode.NONE, mode.value)
 
@@ -121,7 +122,7 @@ class MoreVmModeTest {
         assertEquals(AiMode.NONE, mode.value)
 
         // What the debug seeder does now: setMode through the repository.
-        AiSettingsRepository(dao).setMode(AiMode.LOCAL)
+        AiSettingsRepository(dao, com.hamdars.app.ai.provider.local.ModelFileStore(java.nio.file.Files.createTempDirectory("model-store-stub").toFile(), Unit)).setMode(AiMode.LOCAL)
         runCurrent()
         // The SAME observer — no new VM, no restart — must now report local.
         // This is the exact regression: the row used to say "(خاموش)" forever.
@@ -134,7 +135,7 @@ class MoreVmModeTest {
     @Test fun `an import that leaves mode off is reported as off`() = runTest {
         val dao = FakeDao()
         val mode = observe(dao)
-        AiSettingsRepository(dao).setMode(AiMode.LOCAL)
+        AiSettingsRepository(dao, com.hamdars.app.ai.provider.local.ModelFileStore(java.nio.file.Files.createTempDirectory("model-store-stub").toFile(), Unit)).setMode(AiMode.LOCAL)
         runCurrent()
         assertEquals(AiMode.LOCAL, mode.value)
         // Replace-all import writes the whole row back (this is what an import
@@ -183,7 +184,7 @@ class MoreVmModeTest {
 
     @Test fun `the repository refuses an unconsented remote switch`() = runTest {
         val dao = FakeDao()
-        val repo = AiSettingsRepository(dao)
+        val repo = AiSettingsRepository(dao, com.hamdars.app.ai.provider.local.ModelFileStore(java.nio.file.Files.createTempDirectory("model-store-stub").toFile(), Unit))
         val mode = observe(dao)
         repo.setMode(AiMode.REMOTE) // no consent yet
         runCurrent()

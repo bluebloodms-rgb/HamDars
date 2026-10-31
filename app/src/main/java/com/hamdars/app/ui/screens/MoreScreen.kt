@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Work
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
@@ -68,6 +69,7 @@ fun MoreScreen(
         SectionHeader("درس‌ها و برنامه")
         MoreItem("درس‌ها و کلاس‌ها", Icons.Default.School, "درس‌ها و کلاس‌ها") { navController?.navigate("courses") }
         MoreItem("پروژه‌ها", Icons.Default.Work, "پروژه‌ها") { navController?.navigate("work") }
+        MoreItem("یادداشت‌های خصوصی", Icons.Default.Lock, "یادداشت‌های خصوصی") { navController?.navigate("notes") }
         MoreItem("کارهای ثابت (خواب، غذا و …)", Icons.Default.Bedtime, "کارهای ثابت") { navController?.navigate("fixed") }
         MoreItem("عادت‌ها", Icons.Default.FitnessCenter, "عادت‌ها") { navController?.navigate("habits") }
 

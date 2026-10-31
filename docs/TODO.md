@@ -1420,25 +1420,47 @@ down per slice as an owner checklist and is NOT claimed as done. JVM gates
       — DONE 2026-10-31: 663/663 unit, audit 0, AppClock grep clean,
       assembleDebug + assembleRelease (R8) both green.
 
-- [ ] **5.1** **BUG-005 fix:** remove `chellehService.evaluateAll()` from the
+- [x] **5.1** **BUG-005 fix:** remove `chellehService.evaluateAll()` from the
       `HamdarsApp` startup path; add a read-only
       `ChellehService.computeEvaluation(habitId)` (pure projection, no writes);
       persist only on check-in / grace backfill / manual refresh / Chelleh
       detail open / midnight alarm (DOMAIN_MODEL §2). Unit test proving
       **zero DB writes on a cold-start projection** (in-memory Room row-count
       digest before/after).
-- [ ] **5.2** `NoteRepository` + AES-256-GCM payload encryption exactly per
+- [x] **5.2** `NoteRepository` + AES-256-GCM payload encryption exactly per
       DATA_MODEL §3 (`hamdars_notes_keys` prefs, 12-byte `SecureRandom` nonce,
       `payloadEncrypted` BLOB + `nonce` column); tamper → fail closed with a
       Persian error, never a silent empty note.
-- [ ] **5.3** Notes UI: entry point, list (domain filter), create/edit sheet,
+- [x] **5.3** Notes UI: entry point, list (domain filter), create/edit sheet,
       private-lock toggle (`isPrivate`), delete. Course/Exam screens untouched
       (preservation rule).
-- [ ] **5.4** Unit tests: encryption round-trip, wrong-key/tamper failure,
+- [x] **5.4** Unit tests: encryption round-trip, wrong-key/tamper failure,
       lazy evaluation no-write, note CRUD validation.
-- [ ] **5.5** Gates + commit per step.
+- [x] **5.5** Gates + commit per step.
 
 ### Slice 6 — AI Integration & Polish
+      — DONE 2026-10-31: startup call removed from HamdarsApp; pure
+      `computeEvaluation(habitId)` added; persistence now only on check-in /
+      grace backfill / Chelleh detail open (`refresh()` evaluates first) /
+      evening nudge alarm (`fireChelleh`). Today growth rows project the lazy
+      truth («این چله طبق ارزیابی ناتمام مونه») without writes.
+      `ChellehServiceLazyTest` (3 tests) pins zero-writes on projection with a
+      write-counting DAO double.
+      — DONE 2026-10-31: `data/repo/NoteRepository.kt` over the v8 `notes`
+      table; seal-on-create, keep-when-unchanged (null payload), re-seal on
+      edit; Persian validation errors; tampered rows fail closed via
+      `decryptNote` («باز کردن این یادداشت ممکن نشد»).
+      — DONE 2026-10-31: `ui/screens/notes/NotesScreen.kt` + route `notes` +
+      More entry «یادداشت‌های خصوصی». Domain filter chips (همه/تحصیل/کار/شخصی),
+      lock badge for private notes, HamSheet create/edit, delete. Course/Exam
+      screens untouched. On-device RTL walk + fontScale sweep: owner checklist.
+      — DONE 2026-10-31: crypto round-trip/tamper/wrong-key/wrong-nonce are
+      pinned in WorkServicesTest (Slice 4); `NoteRepositoryTest` (6 tests)
+      pins the repository contract: sealed-on-create, keep/re-seal on update,
+      Persian validation, fail-closed tamper, missing-row error. Lazy
+      evaluation no-write pinned in ChellehServiceLazyTest.
+      — DONE 2026-10-31: 672/672 unit, audit 0, AppClock grep clean,
+      assembleDebug green.
 
 - [ ] **6.1** **BUG-016:** `ai_suggestions` FIFO cap 100 rows after every
       insert (mirror the `ai_history` `HISTORY_KEEP` pattern, bound parameter)

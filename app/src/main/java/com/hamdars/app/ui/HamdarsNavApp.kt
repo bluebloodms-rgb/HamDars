@@ -357,6 +357,10 @@ fun HamdarsNavApp() {
                     onOpenProject = { id -> navController.navigate("work/$id") },
                 )
             }
+            // Private notes (Slice 5, PD-010): AES-256-GCM encrypted payloads.
+            composable("notes") {
+                com.hamdars.app.ui.screens.notes.NotesScreen()
+            }
             composable(
                 route = "work/{id}",
                 arguments = listOf(navArgument("id") { type = androidx.navigation.NavType.LongType }),

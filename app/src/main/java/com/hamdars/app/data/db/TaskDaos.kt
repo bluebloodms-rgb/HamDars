@@ -132,6 +132,9 @@ interface MilestoneDao {
     @Query("SELECT * FROM milestones WHERE projectId = :projectId ORDER BY targetDate")
     fun observeByProject(projectId: Long): Flow<List<Milestone>>
 
+    @Query("SELECT * FROM milestones ORDER BY projectId, targetDate")
+    suspend fun all(): List<Milestone>
+
     @Query("SELECT * FROM milestones WHERE projectId = :projectId AND status = 'ACTIVE' ORDER BY targetDate")
     fun observeActiveByProject(projectId: Long): Flow<List<Milestone>>
 
@@ -162,6 +165,9 @@ interface MilestoneDao {
 interface MeetingNoteDao {
     @Query("SELECT * FROM meeting_notes WHERE projectId = :projectId ORDER BY createdAt DESC")
     fun observeByProject(projectId: Long): Flow<List<MeetingNote>>
+
+    @Query("SELECT * FROM meeting_notes ORDER BY projectId, createdAt")
+    suspend fun all(): List<MeetingNote>
 
     @Query("SELECT * FROM meeting_notes WHERE projectId = :projectId AND milestoneId = :milestoneId ORDER BY createdAt DESC")
     fun observeByMilestone(projectId: Long, milestoneId: Long): Flow<List<MeetingNote>>

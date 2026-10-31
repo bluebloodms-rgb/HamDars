@@ -13,6 +13,9 @@ import com.hamdars.app.data.db.FixedBlock
 import com.hamdars.app.data.db.GrowthHabit
 import com.hamdars.app.data.db.Habit
 import com.hamdars.app.data.db.HabitCheck
+import com.hamdars.app.data.db.MeetingNote
+import com.hamdars.app.data.db.Milestone
+import com.hamdars.app.data.db.Note
 import com.hamdars.app.data.db.PlanChunk
 import com.hamdars.app.data.db.Session
 import com.hamdars.app.data.db.Settings
@@ -21,6 +24,7 @@ import com.hamdars.app.data.db.Task
 import com.hamdars.app.data.db.VocabCard
 import com.hamdars.app.data.db.VocabDeck
 import com.hamdars.app.data.db.VocabReviewLog
+import com.hamdars.app.data.db.WorkProject
 import java.io.File
 
 /**
@@ -74,6 +78,12 @@ data class ParsedBackup(
     val vocabDecks: List<VocabDeck> = emptyList(),
     val vocabCards: List<VocabCard> = emptyList(),
     val vocabLogs: List<VocabReviewLog> = emptyList(),
+    /** Work domain (v7): absent in v1–v6 backups → empty lists. */
+    val workProjects: List<WorkProject> = emptyList(),
+    val milestones: List<Milestone> = emptyList(),
+    val meetingNotes: List<MeetingNote> = emptyList(),
+    /** Private notes (v7): absent in v1–v6 backups → empty lists. */
+    val notes: List<Note> = emptyList(),
 )
 
 /**

@@ -351,6 +351,21 @@ fun HamdarsNavApp() {
                     onBack = { navController.popBackStack() },
                 )
             }
+            // Work domain (Slice 4): project list + tabbed detail.
+            composable("work") {
+                com.hamdars.app.ui.screens.work.WorkProjectsScreen(
+                    onOpenProject = { id -> navController.navigate("work/$id") },
+                )
+            }
+            composable(
+                route = "work/{id}",
+                arguments = listOf(navArgument("id") { type = androidx.navigation.NavType.LongType }),
+            ) {
+                // SavedStateHandle reads the same "id" key inside the ViewModel.
+                com.hamdars.app.ui.screens.work.WorkProjectDetailScreen(
+                    onBack = { navController.popBackStack() },
+                )
+            }
             // Vocabulary (D4, Blossom-native): deck list + review session.
             composable("vocab") {
                 com.hamdars.app.ui.screens.vocab.VocabListScreen(

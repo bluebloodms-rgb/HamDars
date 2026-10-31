@@ -102,6 +102,7 @@ class GoldBackupShapeTest {
             "habits", "habit_checks", "plan_chunks", "study_logs", "settings",
             "ai_settings", "ai_remote_config", "ai_local_model", "ai_history",
             "ai_suggestions", "vocab_decks", "vocab_cards", "vocab_review_logs",
+            "work_projects", "milestones", "meeting_notes", "notes",
         )
         val unknown = root().keySet() - known
         assertTrue("gold backup has keys this importer would drop: $unknown", unknown.isEmpty())

@@ -395,6 +395,7 @@ class WorkServicesTest {
 
         override fun observeByProject(projectId: Long): Flow<List<Milestone>> =
             MutableStateFlow(rows.filter { it.projectId == projectId })
+        override suspend fun all(): List<Milestone> = rows.toList()
         override fun observeActiveByProject(projectId: Long): Flow<List<Milestone>> =
             MutableStateFlow(rows.filter { it.projectId == projectId && it.status == "ACTIVE" })
         override suspend fun byId(id: Long): Milestone? = rows.find { it.id == id }
@@ -427,6 +428,7 @@ class WorkServicesTest {
 
         override fun observeByProject(projectId: Long): Flow<List<MeetingNote>> =
             MutableStateFlow(rows.filter { it.projectId == projectId })
+        override suspend fun all(): List<MeetingNote> = rows.toList()
         override fun observeByMilestone(projectId: Long, milestoneId: Long): Flow<List<MeetingNote>> =
             MutableStateFlow(rows.filter { it.projectId == projectId && it.milestoneId == milestoneId })
         override fun observeSharedByProject(projectId: Long): Flow<List<MeetingNote>> =

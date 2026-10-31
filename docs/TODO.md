@@ -1355,35 +1355,70 @@ down per slice as an owner checklist and is NOT claimed as done. JVM gates
       green, audit 0. NOT NULL ALTERs carry SQLite DEFAULTs exactly like
       MIGRATION_5_6's `vocabReminderTime` — entities declare no Room
       defaultValue, so TableInfo validation ignores them.
-- [ ] **4.2** `WorkRepository` (+ impl) owns all Work-domain CRUD moved behind
+- [x] **4.2** `WorkRepository` (+ impl) owns all Work-domain CRUD moved behind
       one door: project status transition rules (`ACTIVE → COMPLETED →
       ARCHIVED`, no skipping back from ARCHIVED), milestone/meeting-note
       validation, cascade-aware deletes. `TaskRepository` keeps task-only
       surface and delegates work FK lookups.
-- [ ] **4.3** Services: `WorkProjectService`, `MilestoneService`,
+- [x] **4.3** Services: `WorkProjectService`, `MilestoneService`,
       `MeetingNoteService` — validation + orchestration live here, not in
       ViewModels (AGENTS.md invariant).
-- [ ] **4.4** Action items in `meeting_notes.actionItemsJson`: AES-256-GCM
+- [x] **4.4** Action items in `meeting_notes.actionItemsJson`: AES-256-GCM
       encrypted JSON list (`EncryptedSharedPreferences` key store
       `hamdars_notes_keys`, per-note 12-byte nonce — same primitive family as
       `ApiKeyStore`; spec §3 DATA_MODEL).
-- [ ] **4.5** UI: «پروژه‌ها» entry + `work` / `work/{id}` routes; project list
+- [x] **4.5** UI: «پروژه‌ها» entry + `work` / `work/{id}` routes; project list
       with status filter chips (فعال / تکمیل‌شده / بایگانی) + empty state;
       project detail with tabs (نمای کلی / تسک‌ها / میلستون‌ها / یادداشت‌ها);
       milestone CRUD rows; meeting-note editor with action-item extraction.
       Built from the Ham kit (HamSheet, HamButton, HamCard, HamChip,
       HamEmptyState); RTL notes in the commit message; no `left`/`right`
       alignments.
-- [ ] **4.6** `BackupService`: export/import the work tables (+ `notes` when
+- [x] **4.6** `BackupService`: export/import the work tables (+ `notes` when
       Slice 5 lands, same format), bump `BACKUP_VERSION` 6 → 7; old v1–v6
       backups still import (missing tables = empty).
-- [ ] **4.7** JVM unit tests: repo validation errors, status-transition rules,
+- [x] **4.7** JVM unit tests: repo validation errors, status-transition rules,
       cascade delete via in-memory Room, action-item encrypt/decrypt
       round-trip + tamper failure, backup round-trip incl. new tables.
-- [ ] **4.8** Gates: `testDebugUnitTest` + `assembleDebug` + `audit_strings` +
+- [x] **4.8** Gates: `testDebugUnitTest` + `assembleDebug` + `audit_strings` +
       AppClock grep green; conventional commit; push at session end.
 
 ### Slice 5 — Study & Personal Verticals
+      — DONE 2026-10-31: `data/repo/WorkRepository.kt`; work CRUD moved out of
+      TaskRepository (its work methods had zero call sites). Concrete-class
+      pattern follows the shipped TaskRepository style rather than the
+      DOMAIN_MODEL interface style — same deviation class as Slice 3, recorded
+      here rather than decided silently.
+      — DONE 2026-10-31: `service/WorkServices.kt` + `ProjectStatus`/
+      `MilestoneStatus` rules (forward-only lifecycle, ACTIVE>ARCHIVED abandon
+      shortcut, frozen ARCHIVED, project-existence checks, Persian errors).
+      — DONE 2026-10-31: `NoteCrypto` (AES-256-GCM, 12-byte SecureRandom
+      nonce, `v1.` envelope) + `KeystoreNoteKeyProvider` (`hamdars_notes_keys`
+      ESPrefs, same MasterKey family as ApiKeyStore) + `ActionItemCodec`.
+      Fail-closed on tamper; blank items drop; empty = NULL column.
+      — DONE 2026-10-31: `ui/screens/work/WorkProjectsScreen.kt` (status
+      filter chips + HamSheet form) + `WorkProjectDetailScreen.kt` (4 tabs:
+      نمای کلی/میلستون‌ها/یادداشت‌ها/تسک‌ها; milestone Jalali date picker;
+      meeting-note editor with action items + «استخراج از متن»). More entry
+      «پروژه‌ها», routes `work`/`work/{id}`. RTL: AutoMirrored back arrow,
+      start-aligned margin rule, zero left/right literals. On-device RTL walk
+      + fontScale sweep remain on the owner checklist.
+      — DONE 2026-10-31: BACKUP_VERSION 7; work_projects/milestones/
+      meeting_notes/notes exported + imported with FK sanity (Persian errors);
+      parents inserted before tasks so runtime FK checks pass; v1–v6 backups
+      still import (missing sections = empty). Parse+validate extracted to
+      `BackupParser` (pure JVM) for unit testing.
+      — DONE 2026-10-31: `WorkServicesTest` (19 tests: crypto round-trips,
+      tamper/wrong-key/wrong-nonce fail-closed, lifecycle + abandon rules,
+      milestone toggle/freeze, sealed action items never stored plaintext,
+      note update keep-vs-reseal) + `BackupParserV7Test` (7 tests: v7 parse,
+      v6-without-work imports empty, all four FK rejections, version gate
+      1–7). DEVIATION from the original wording: cascade delete is NOT
+      JVM-tested (no Robolectric in the project) — it is pinned by the
+      androidTest FK assertions (`PRAGMA foreign_key_list`, validateEntities)
+      and the owner runs the connected suite.
+      — DONE 2026-10-31: 663/663 unit, audit 0, AppClock grep clean,
+      assembleDebug + assembleRelease (R8) both green.
 
 - [ ] **5.1** **BUG-005 fix:** remove `chellehService.evaluateAll()` from the
       `HamdarsApp` startup path; add a read-only

@@ -27,6 +27,10 @@ data class BackupSummary(
     val aiSuggestions: Int = 0,
     val vocabDecks: Int = 0,
     val vocabCards: Int = 0,
+    val workProjects: Int = 0,
+    val milestones: Int = 0,
+    val meetingNotes: Int = 0,
+    val notes: Int = 0,
 )
 
 /**
@@ -43,7 +47,7 @@ class BackupService @Inject constructor(
     private val safety: SafetyBackupStore,
 ) {
     companion object {
-        const val BACKUP_VERSION = 6
+        const val BACKUP_VERSION = 7
         const val LEGACY_VERSION = 1
     }
 
@@ -74,11 +78,16 @@ class BackupService @Inject constructor(
         root.add("vocab_decks", gson.toJsonTree(db.vocabDao().allDecksForBackup()))
         root.add("vocab_cards", gson.toJsonTree(db.vocabDao().allCards()))
         root.add("vocab_review_logs", gson.toJsonTree(db.vocabDao().allLogs()))
+        // Work domain (v7): projects + milestones + meeting notes + private notes.
+        root.add("work_projects", gson.toJsonTree(db.workProjectDao().all()))
+        root.add("milestones", gson.toJsonTree(db.milestoneDao().all()))
+        root.add("meeting_notes", gson.toJsonTree(db.meetingNoteDao().all()))
+        root.add("notes", gson.toJsonTree(db.noteDao().all()))
         return gson.toJson(root)
     }
 
     fun preview(json: String): BackupSummary {
-        val root = parseRoot(json)
+        val root = BackupParser.parseRoot(json)
         fun count(key: String): Int = try {
             root.get(key)?.asJsonArray?.size() ?: 0
         } catch (e: Exception) {
@@ -99,6 +108,10 @@ class BackupService @Inject constructor(
             aiSuggestions = count("ai_suggestions"),
             vocabDecks = count("vocab_decks"),
             vocabCards = count("vocab_cards"),
+            workProjects = count("work_projects"),
+            milestones = count("milestones"),
+            meetingNotes = count("meeting_notes"),
+            notes = count("notes"),
         )
     }
 
@@ -117,113 +130,6 @@ class BackupService @Inject constructor(
             exportCurrent = ::exportJson,
             saveSafety = safety::save,
             replace = ::replaceAll,
-        )
-    }
-
-    /** Parse EVERYTHING + FK sanity; throws on any problem, touches no state. */
-    internal fun parseAndValidate(json: String): ParsedBackup {
-        val root = parseRoot(json)
-        // Parse EVERYTHING before touching the DB: any failure aborts early.
-        val courses = parseList<com.hamdars.app.data.db.Course>(root, "courses")
-        val sessions = parseList<com.hamdars.app.data.db.Session>(root, "sessions")
-        val tasks = parseList<com.hamdars.app.data.db.Task>(root, "tasks")
-        val blocks = parseList<com.hamdars.app.data.db.FixedBlock>(root, "fixed_blocks")
-        val chunks = parseList<com.hamdars.app.data.db.PlanChunk>(root, "plan_chunks")
-        val logs = parseList<com.hamdars.app.data.db.StudyLog>(root, "study_logs")
-        val habits = parseList<com.hamdars.app.data.db.Habit>(root, "habits")
-        val checks = parseList<com.hamdars.app.data.db.HabitCheck>(root, "habit_checks")
-        val growthHabits = parseList<com.hamdars.app.data.db.GrowthHabit>(root, "growth_habits")
-        val chellehs = parseList<com.hamdars.app.data.db.Chelleh>(root, "chellehs")
-        val bites = parseList<com.hamdars.app.data.db.DailyBite>(root, "daily_bites")
-        // AI tables (v4): older backups have no AI section — reset to defaults.
-        val aiSettings: com.hamdars.app.ai.data.AiSettings? = try {
-            root.get("ai_settings")?.takeIf { !it.isJsonNull }?.let {
-                gson.fromJson(it, com.hamdars.app.ai.data.AiSettings::class.java)
-            }
-        } catch (e: Exception) {
-            throw IllegalArgumentException("بخش تنظیمات هوش مصنوعی فایل خراب است")
-        }
-        val aiRemote: com.hamdars.app.ai.data.AiRemoteConfig? = try {
-            root.get("ai_remote_config")?.takeIf { !it.isJsonNull }?.let {
-                gson.fromJson(it, com.hamdars.app.ai.data.AiRemoteConfig::class.java)
-            }
-        } catch (e: Exception) {
-            throw IllegalArgumentException("بخش پیکربندی هوش مصنوعی فایل خراب است")
-        }
-        val aiLocal: com.hamdars.app.ai.data.AiLocalModel? = try {
-            root.get("ai_local_model")?.takeIf { !it.isJsonNull }?.let {
-                gson.fromJson(it, com.hamdars.app.ai.data.AiLocalModel::class.java)
-            }
-        } catch (e: Exception) {
-            throw IllegalArgumentException("بخش مدل هوش مصنوعی فایل خراب است")
-        }
-        val aiHistory = parseList<com.hamdars.app.ai.data.AiHistoryRow>(root, "ai_history")
-        val aiSuggestions = parseList<com.hamdars.app.ai.data.AiSuggestionRow>(root, "ai_suggestions")
-        // Vocab tables (v6): v5 backups have no vocab section — empty lists.
-        val vocabDecks = parseList<com.hamdars.app.data.db.VocabDeck>(root, "vocab_decks")
-        val vocabCards = parseList<com.hamdars.app.data.db.VocabCard>(root, "vocab_cards")
-        val vocabLogs = parseList<com.hamdars.app.data.db.VocabReviewLog>(root, "vocab_review_logs")
-        val settings: Settings? = try {
-            root.get("settings")?.takeIf { !it.isJsonNull }?.let {
-                gson.fromJson(it, Settings::class.java)
-            }
-        } catch (e: Exception) {
-            throw IllegalArgumentException("بخش تنظیمات فایل خراب است")
-        }
-        // FK sanity: every session must reference an existing course.
-        val courseIds = courses.map { it.id }.toSet()
-        sessions.forEach {
-            if (it.courseId !in courseIds) {
-                throw IllegalArgumentException("کلاس بدون درس معتبر در فایل وجود دارد")
-            }
-        }
-        // FK sanity (v2): every chelleh → habit, every bite → habit + chelleh.
-        val growthIds = growthHabits.map { it.id }.toSet()
-        chellehs.forEach {
-            if (it.habitId !in growthIds) {
-                throw IllegalArgumentException("چله بدون عادت معتبر در فایل وجود دارد")
-            }
-        }
-        val chellehIds = chellehs.map { it.id }.toSet()
-        bites.forEach {
-            if (it.habitId !in growthIds || it.chellehId !in chellehIds) {
-                throw IllegalArgumentException("لقمه بدون عادت یا چله معتبر در فایل وجود دارد")
-            }
-        }
-        // FK sanity (v6): every card → deck, every review log → card.
-        val deckIds = vocabDecks.map { it.id }.toSet()
-        vocabCards.forEach {
-            if (it.deckId !in deckIds) {
-                throw IllegalArgumentException("کارت بدون دسته معتبر در فایل وجود دارد")
-            }
-        }
-        val vocabCardIds = vocabCards.map { it.id }.toSet()
-        vocabLogs.forEach {
-            if (it.cardId !in vocabCardIds) {
-                throw IllegalArgumentException("مرور بدون کارت معتبر در فایل وجود دارد")
-            }
-        }
-        return ParsedBackup(
-            courses = courses,
-            sessions = sessions,
-            tasks = tasks,
-            blocks = blocks,
-            chunks = chunks,
-            logs = logs,
-            habits = habits,
-            checks = checks,
-            growthHabits = growthHabits,
-            chellehs = chellehs,
-            bites = bites,
-            aiSettings = aiSettings,
-            aiRemote = aiRemote,
-            aiLocal = aiLocal,
-            aiHistory = aiHistory,
-            aiSuggestions = aiSuggestions,
-            settings = settings,
-            vocabDecks = vocabDecks,
-            vocabCards = vocabCards,
-            vocabLogs = vocabLogs,
         )
     }
 
@@ -249,6 +155,10 @@ class BackupService @Inject constructor(
         val vocabDecks = p.vocabDecks
         val vocabCards = p.vocabCards
         val vocabLogs = p.vocabLogs
+        val workProjects = p.workProjects
+        val milestones = p.milestones
+        val meetingNotes = p.meetingNotes
+        val notes = p.notes
         db.withTransaction {
             db.courseDao().clearAll()
             db.sessionDao().clearAll()
@@ -261,6 +171,13 @@ class BackupService @Inject constructor(
             db.vocabDao().clearLogs()
             db.vocabDao().clearCards()
             db.vocabDao().clearDecks()
+            // Work tables clear children-first (meeting notes → milestones →
+            // projects); notes have no FK, order irrelevant. Tasks are already
+            // cleared above, so project deletion cannot violate their FKs.
+            db.meetingNoteDao().clearAll()
+            db.milestoneDao().clearAll()
+            db.workProjectDao().clearAll()
+            db.noteDao().clearAll()
             courses.forEach {
                 // v4 backups lack the study-plan attributes (Gson leaves 0):
                 // normalize to defaults instead of importing 0s.
@@ -273,6 +190,10 @@ class BackupService @Inject constructor(
                 )
             }
             sessions.forEach { db.sessionDao().insert(it) }
+            // Work parents BEFORE tasks: a restored task may reference a
+            // project/milestone, and Room enforces the FK at insert time.
+            workProjects.forEach { db.workProjectDao().insert(it) }
+            milestones.forEach { db.milestoneDao().insert(it) }
             tasks.forEach { db.taskDao().insert(it) }
             blocks.forEach { db.fixedBlockDao().insert(it) }
             habits.forEach { db.habitDao().insert(it) }
@@ -296,32 +217,16 @@ class BackupService @Inject constructor(
             vocabDecks.forEach { db.vocabDao().insertDeck(it) }
             vocabCards.forEach { db.vocabDao().insertCard(it) }
             vocabLogs.forEach { db.vocabDao().insertLog(it) }
+            // Meeting notes + private notes (v7): children of the projects
+            // inserted above; no ordering constraint among themselves.
+            meetingNotes.forEach { db.meetingNoteDao().insert(it) }
+            notes.forEach { db.noteDao().insert(it) }
         }
         // Rebuild all alarms to match the restored data (§7).
         scheduler.scheduleAll()
     }
 
-    private fun parseRoot(json: String): JsonObject {
-        val root = try {
-            JsonParser.parseString(json).asJsonObject
-        } catch (e: Exception) {
-            throw IllegalArgumentException("فایل پشتیبان معتبر نیست")
-        }
-        val version = root.get("version")?.asInt
-            ?: throw IllegalArgumentException("نسخه فایل پشتیبان مشخص نیست")
-        if (version < LEGACY_VERSION || version > BACKUP_VERSION) {
-            throw IllegalArgumentException("نسخه فایل پشتیبان پشتیبانی نمی‌شود (نسخه $version)")
-        }
-        return root
-    }
-
-    private inline fun <reified T> parseList(root: JsonObject, key: String): List<T> {
-        return try {
-            val arr = root.get(key)?.takeIf { !it.isJsonNull }?.asJsonArray
-                ?: return emptyList()
-            arr.map { gson.fromJson(it, T::class.java) }
-        } catch (e: Exception) {
-            throw IllegalArgumentException("بخش «$key» در فایل خراب است")
-        }
-    }
+    /** Parse EVERYTHING + FK sanity; throws on any problem, touches no state. */
+    internal fun parseAndValidate(json: String): ParsedBackup =
+        BackupParser.parseAndValidate(json)
 }

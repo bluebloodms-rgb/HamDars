@@ -42,6 +42,7 @@ class ReminderReceiver : BroadcastReceiver() {
     @Inject lateinit var courseDao: CourseDao
     @Inject lateinit var scheduler: ReminderScheduler
     @Inject lateinit var chellehDao: com.hamdars.app.data.db.ChellehDao
+    @Inject lateinit var chellehService: com.hamdars.app.service.ChellehService
     @Inject lateinit var vocabDao: com.hamdars.app.data.db.VocabDao
     @Inject lateinit var clock: AppClock
 
@@ -135,6 +136,10 @@ class ReminderReceiver : BroadcastReceiver() {
 
     /** R5 (§17.4f): evening nudge listing growth habits without today's bite. */
     private suspend fun fireChelleh(context: Context, intent: Intent) {
+        // BUG-005: the evening nudge is the daily persist point for rollover
+        // evaluation (cold start no longer writes). Evaluating FIRST also means
+        // a chelleh that failed yesterday is not nudged as if it were alive.
+        runCatching { chellehService.evaluateAll() }
         val today = clock.today().toString()
         val pending = chellehDao.activeHabits().mapNotNull { habit ->
             val chelleh = chellehDao.activeChelleh(habit.id) ?: return@mapNotNull null

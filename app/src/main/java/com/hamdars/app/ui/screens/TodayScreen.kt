@@ -226,6 +226,8 @@ class TodayViewModel @Inject constructor(
         val number: Int,
         val day: Int,
         val small: Double,
+        /** BUG-005 lazy projection: in-memory rollover truth, never a DB write. */
+        val lazyResult: com.hamdars.app.core.chelleh.ChellehEngine.RolloverResult? = null,
     )
 
     val growth: kotlinx.coroutines.flow.StateFlow<List<GrowthRow>> =
@@ -248,6 +250,11 @@ class TodayViewModel @Inject constructor(
                         ).coerceIn(1, com.hamdars.app.core.chelleh.ChellehEngine.CHELLEH_DAYS)
                     } ?: 1,
                     small = active?.smallValue ?: 0.0,
+                    // BUG-005: read-only projection so the row can tell the truth
+                    // («این چله طبق ارزیابی ناتمام مونه») without persisting anything.
+                    lazyResult = runCatching {
+                        chellehService.computeEvaluation(row.habit.id)
+                    }.getOrNull(),
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -1244,6 +1251,22 @@ item(key = "habitsTitle") {
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
+                                            // BUG-005 lazy truth: the DB row still says ACTIVE,
+                                            // but the in-memory evaluation disagrees — tell the
+                                            // user instead of silently writing the transition.
+                                            when (g.lazyResult) {
+                                                is com.hamdars.app.core.chelleh.ChellehEngine.RolloverResult.Failed -> Text(
+                                                    "این چله طبق ارزیابی ناتمام مونه — برای شروع دور بعدی بازش کن",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.error,
+                                                )
+                                                is com.hamdars.app.core.chelleh.ChellehEngine.RolloverResult.Completed -> Text(
+                                                    "این چله تکمیل شده — برای شروع چله بعدی بازش کن",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
+                                                else -> {}
+                                            }
                                         }
                                         TextButton(onClick = { onOpenGrowth(g.habit.id) }) {
                                             Text("جزئیات", style = MaterialTheme.typography.labelMedium)

@@ -43,11 +43,14 @@ class HamdarsApp : Application() {
         // Once per process: Android's Authenticator has no getDefault, so proxy
         // auth cannot be installed per request. See ProxyAuthenticator.
         runCatching { proxyAuth.install() }
-        // R1: rollover evaluation runs every cold start (midnight alarm also covers
-        // long-lived processes; see ReminderScheduler daily timers).
-        appScope.launch {
-            runCatching { chellehService.evaluateAll() }
-        }
+        // BUG-005 / PD-007: cold start is strictly READ-ONLY. The chelleh
+        // rollover evaluation that used to run here silently mutated
+        // growth-habit rows on every launch (chellehs 8→10 with zero user
+        // action, observed 2026-10-13). Evaluation now persists only on the
+        // explicit paths — check-in / grace backfill / chelleh detail open /
+        // the evening nudge alarm (ReminderReceiver.fireChelleh) — and the
+        // launch-time UI projects the truth in memory via
+        // ChellehService.computeEvaluation().
     }
 
     /** AI doc §4.3: drop the on-device model under memory pressure. */

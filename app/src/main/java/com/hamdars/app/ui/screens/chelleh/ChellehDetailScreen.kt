@@ -105,6 +105,10 @@ class ChellehDetailViewModel @Inject constructor(
 
     fun refresh() = viewModelScope.launch {
         runCatching {
+            // BUG-005 persist-on-view: opening the detail is an explicit user
+            // action, so rollover transitions may be written here (and only
+            // here in the UI — launch stays read-only).
+            service.evaluateAll()
             val habit = dao.habitById(habitId)
             if (habit == null) {
                 // Habit gone (deleted, or a bad deep-link id): stop "loading" so the

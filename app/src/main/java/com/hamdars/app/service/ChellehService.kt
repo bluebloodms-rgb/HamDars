@@ -160,9 +160,35 @@ class ChellehService @Inject constructor(
         return checkIn(habitId, yesterday, BiteKind.SMALL)
     }
 
+    /**
+     * BUG-005 / PD-007: pure, read-only projection of one habit's rollover
+     * state — the UI can show the truth («چله ناتمام مونده») WITHOUT a DB write.
+     * Returns null when the habit has no active chelleh. Persistence happens
+     * only on the explicit paths: [checkIn], [graceBackfill], [evaluateAll]
+     * (manual refresh / detail open / evening nudge alarm).
+     */
+    suspend fun computeEvaluation(habitId: Long): ChellehEngine.RolloverResult? {
+        val now = clock.now()
+        val chelleh = dao.activeChelleh(habitId) ?: return null
+        val bites = dao.bitesForChelleh(chelleh.id)
+        return ChellehEngine.evaluate(
+            chelleh = chelleh.toState(),
+            bites = bites.toStates(),
+            today = now.toLocalDate(), nowHour = now.hour,
+            graceEnabled = graceEnabled(),
+        )
+    }
+
     // -------------------------------------------------------- rollover (R1) --
 
-    /** Evaluate every ACTIVE habit; persist COMPLETED/FAILED transitions. */
+    /**
+     * Evaluate every ACTIVE habit; persist COMPLETED/FAILED transitions.
+     *
+     * BUG-005: NOT called at app launch anymore — cold start is strictly
+     * read-only. Callers: Chelleh detail open (persist-on-view), the evening
+     * chelleh nudge alarm, and any future manual refresh affordance. The UI's
+     * launch-time projection uses [computeEvaluation] instead.
+     */
     suspend fun evaluateAll() {
         val now = clock.now()
         val today = now.toLocalDate()

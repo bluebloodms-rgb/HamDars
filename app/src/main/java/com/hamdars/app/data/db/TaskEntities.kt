@@ -51,7 +51,7 @@ data class FixedBlock(
 /** Work project grouping tasks by domain (study/work/personal). */
 @Entity(
     tableName = "work_projects",
-    indices = [Index("domain")]
+    indices = [Index("domain"), Index("status")]
 )
 data class WorkProject(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -59,6 +59,13 @@ data class WorkProject(
     val domain: String, // "study" | "work" | "personal"
     val color: String,  // ARGB hex
     val createdAt: String, // ISO datetime
+    /** Lifecycle: ACTIVE → COMPLETED → ARCHIVED (enforced in WorkRepository). */
+    val status: String = "ACTIVE",
+    val description: String? = null,
+    /** ISO date "yyyy-MM-dd". */
+    val startDate: String? = null,
+    /** ISO date "yyyy-MM-dd". */
+    val endDate: String? = null,
 )
 
 /** Milestone within a work project (target date + status). */
@@ -111,4 +118,54 @@ data class MeetingNote(
     val isPrivate: Boolean = false,
     val domain: String, // "study" | "work" | "personal"
     val createdAt: String, // ISO datetime
+    /** Encrypted JSON array of action items (AES-256-GCM, NoteCrypto). Null = none. */
+    val actionItemsJson: String? = null,
 )
+
+/**
+ * Private note with an AES-256-GCM encrypted payload (DATA_MODEL §3, PD-010).
+ * [payloadEncrypted] is ciphertext+tag; [nonce] is the 12-byte per-note nonce.
+ * `ownerEntity` is a logical pointer ("task" | "project" | "milestone"), no FK by design.
+ */
+@Entity(
+    tableName = "notes",
+    indices = [
+        Index("domain"),
+        Index("ownerEntity", "ownerId"),
+        Index("isPrivate"),
+        Index("createdAt"),
+    ]
+)
+data class Note(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val domain: String, // TaskDomain.name: STUDY | WORK | PERSONAL
+    val ownerEntity: String? = null,
+    val ownerId: Long? = null,
+    val title: String,
+    val payloadEncrypted: ByteArray,
+    val nonce: ByteArray,
+    val isPrivate: Boolean = true,
+    val createdAt: String, // ISO datetime
+    val updatedAt: String, // ISO datetime
+) {
+    override fun equals(other: Any?): Boolean =
+        other is Note && other.id == id && other.domain == domain &&
+            other.ownerEntity == ownerEntity && other.ownerId == ownerId &&
+            other.title == title && other.payloadEncrypted.contentEquals(payloadEncrypted) &&
+            other.nonce.contentEquals(nonce) && other.isPrivate == isPrivate &&
+            other.createdAt == createdAt && other.updatedAt == updatedAt
+
+    override fun hashCode(): Int {
+        var result = id.hashCode()
+        result = 31 * result + domain.hashCode()
+        result = 31 * result + (ownerEntity?.hashCode() ?: 0)
+        result = 31 * result + (ownerId?.hashCode() ?: 0)
+        result = 31 * result + title.hashCode()
+        result = 31 * result + payloadEncrypted.contentHashCode()
+        result = 31 * result + nonce.contentHashCode()
+        result = 31 * result + isPrivate.hashCode()
+        result = 31 * result + createdAt.hashCode()
+        result = 31 * result + updatedAt.hashCode()
+        return result
+    }
+}

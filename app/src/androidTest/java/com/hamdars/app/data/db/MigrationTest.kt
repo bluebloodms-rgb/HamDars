@@ -210,6 +210,64 @@ class MigrationTest {
         db.close()
     }
 
+    @Test
+    fun migrate7To8_completesUnifiedDataLayer() {
+        var db = helper.createDatabase(TEST_DB, 7)
+        // Seed v7 rows across every table this migration touches.
+        db.execSQL(
+            "INSERT INTO work_projects (name, domain, color, createdAt) " +
+                "VALUES ('پروژه الکترونیک', 'work', '#315A4A', '2026-10-30T09:00')",
+        )
+        db.execSQL(
+            "INSERT INTO milestones (projectId, name, targetDate, status, createdAt) " +
+                "VALUES (1, 'آزمایش سخت‌افزار', '2026-11-01', 'ACTIVE', '2026-10-30T09:00')",
+        )
+        db.execSQL(
+            "INSERT INTO meeting_notes (projectId, milestoneId, title, content, isPrivate, domain, createdAt) " +
+                "VALUES (1, 1, 'جلسه هفتگی', 'یادداشت جلسه', 0, 'work', '2026-10-30T09:00')",
+        )
+        db.execSQL(
+            "INSERT INTO ai_local_model (id, displayName, fileName, expectedSha256, sizeBytes, status) " +
+                "VALUES (1, 'qwen', 'qwen.task', 'abc', 1000, 'READY')",
+        )
+        db.close()
+        db = helper.runMigrationsAndValidate(TEST_DB, 8, true, MIGRATION_7_8)
+        // Existing project rows default to ACTIVE and survive untouched.
+        val p = db.query("SELECT name, status, description, startDate, endDate FROM work_projects")
+        assertTrue(p.moveToFirst())
+        assertEquals("پروژه الکترونیک", p.getString(0))
+        assertEquals("ACTIVE", p.getString(1))
+        assertTrue(p.isNull(2))
+        assertTrue(p.isNull(3))
+        assertTrue(p.isNull(4))
+        p.close()
+        // The seeded meeting note survives; actionItemsJson starts NULL.
+        val n = db.query("SELECT title, actionItemsJson FROM meeting_notes")
+        assertTrue(n.moveToFirst())
+        assertEquals("جلسه هفتگی", n.getString(0))
+        assertTrue(n.isNull(1))
+        n.close()
+        // ai_local_model.fileExists defaults to 1 (true) for existing rows.
+        val f = db.query("SELECT fileExists FROM ai_local_model WHERE id = 1")
+        assertTrue(f.moveToFirst())
+        assertEquals(1, f.getInt(0))
+        f.close()
+        // The new notes table is usable at the exact migrated shape.
+        db.execSQL(
+            "INSERT INTO notes (domain, ownerEntity, ownerId, title, payloadEncrypted, nonce, isPrivate, createdAt, updatedAt) " +
+                "VALUES ('WORK', 'project', 1, 'یادداشت خصوصی', x'00112233', x'0a0b0c0d0e0f10111213', 1, '2026-10-30T10:00', '2026-10-30T10:00')",
+        )
+        val no = db.query("SELECT title, isPrivate FROM notes WHERE ownerEntity = 'project' AND ownerId = 1")
+        assertTrue(no.moveToFirst())
+        assertEquals("یادداشت خصوصی", no.getString(0))
+        assertEquals(1, no.getInt(1))
+        no.close()
+        // settings gained the nullable WebRemote token hash column.
+        val s = db.query("SELECT webremoteTokenHash FROM settings")
+        s.close()
+        db.close()
+    }
+
     companion object {
         private const val TEST_DB = "migration-test"
     }

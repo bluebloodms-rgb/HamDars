@@ -291,3 +291,57 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_meeting_notes_createdAt` ON `meeting_notes` (`createdAt`)")
     }
 }
+
+/**
+ * Schema v7 → v8: completes the DATA_MODEL v7 plan that Slice 3 shipped only
+ * partially (reported as deviation 1 in docs/TODO.md, 2026-10-31).
+ * - `work_projects` gains status/description/startDate/endDate (Slice 4).
+ * - `meeting_notes` gains actionItemsJson (Slice 4 encrypted action items).
+ * - New `notes` table (Slice 5 private notes, AES-256-GCM payload + nonce).
+ * - `ai_local_model` gains fileExists (Slice 6, BUG-015/025).
+ * - `settings` gains webremoteTokenHash (Slice 6, BUG-018).
+ *
+ * The NOT NULL ALTERs must carry a SQLite DEFAULT (mandatory when adding a
+ * NOT NULL column to a possibly non-empty table); the entities declare no Room
+ * defaultValue, so TableInfo validation does not compare them — the same
+ * shape MIGRATION_5_6 used for `vocabReminderTime`.
+ */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // --- work_projects: lifecycle + metadata columns ---
+        db.execSQL("ALTER TABLE `work_projects` ADD COLUMN `status` TEXT NOT NULL DEFAULT 'ACTIVE'")
+        db.execSQL("ALTER TABLE `work_projects` ADD COLUMN `description` TEXT")
+        db.execSQL("ALTER TABLE `work_projects` ADD COLUMN `startDate` TEXT")
+        db.execSQL("ALTER TABLE `work_projects` ADD COLUMN `endDate` TEXT")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_projects_status` ON `work_projects` (`status`)")
+
+        // --- meeting_notes: encrypted action items (AES-256-GCM, added in Slice 4) ---
+        db.execSQL("ALTER TABLE `meeting_notes` ADD COLUMN `actionItemsJson` TEXT")
+
+        // --- notes: private encrypted notes (DATA_MODEL §3) ---
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `notes` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`domain` TEXT NOT NULL, " +
+                "`ownerEntity` TEXT, " +
+                "`ownerId` INTEGER, " +
+                "`title` TEXT NOT NULL, " +
+                "`payloadEncrypted` BLOB NOT NULL, " +
+                "`nonce` BLOB NOT NULL, " +
+                "`isPrivate` INTEGER NOT NULL, " +
+                "`createdAt` TEXT NOT NULL, " +
+                "`updatedAt` TEXT NOT NULL" +
+            ")"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_notes_domain` ON `notes` (`domain`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_notes_ownerEntity_ownerId` ON `notes` (`ownerEntity`, `ownerId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_notes_isPrivate` ON `notes` (`isPrivate`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_notes_createdAt` ON `notes` (`createdAt`)")
+
+        // --- ai_local_model: file integrity flag (BUG-015/025) ---
+        db.execSQL("ALTER TABLE `ai_local_model` ADD COLUMN `fileExists` INTEGER NOT NULL DEFAULT 1")
+
+        // --- settings: WebRemote token hash (BUG-018) ---
+        db.execSQL("ALTER TABLE `settings` ADD COLUMN `webremoteTokenHash` TEXT")
+    }
+}

@@ -52,8 +52,10 @@ data class AiLocalModel(
     val fileName: String = "",
     val expectedSha256: String = "",
     val sizeBytes: Long = 0,
-    val status: String = "NOT_INSTALLED",      // NOT_INSTALLED|DOWNLOADING|IMPORTING|VERIFYING|READY|FAILED
+    val status: String = "NOT_INSTALLED",      // NOT_INSTALLED|DOWNLOADING|IMPORTING|VERIFYING|READY|FAILED|MISSING
     val sourceUrl: String? = null,
+    /** Verified at startup by AiRepository.verifyLocalModel() (BUG-015/025). */
+    val fileExists: Boolean = true,
 )
 
 /** Telemetry only: outcome stats. Full prompt text is never stored. */

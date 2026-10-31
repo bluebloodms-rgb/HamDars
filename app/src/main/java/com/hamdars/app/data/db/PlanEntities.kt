@@ -157,4 +157,6 @@ data class Settings(
     val chellehNudgeTime: Int = 21 * 60,       // evening nudge (default 21:00), minutes from midnight
     /** Vocab module: nightly review reminder (default 21:30), minutes from midnight. */
     val vocabReminderTime: Int = 21 * 60 + 30,
+    /** WebRemote bearer-token hash (BUG-018); the token itself lives in EncryptedSharedPreferences. */
+    val webremoteTokenHash: String? = null,
 )

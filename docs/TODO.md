@@ -1341,12 +1341,20 @@ down per slice as an owner checklist and is NOT claimed as done. JVM gates
 
 ### Slice 4 — Work Domain
 
-- [ ] **4.1** Schema v7→v8: `MIGRATION_7_8` + entity updates
+- [x] **4.1** Schema v7→v8: `MIGRATION_7_8` + entity updates
       (`work_projects` + `status`/`description`/`startDate`/`endDate`;
       `meeting_notes` + `actionItemsJson`; new `notes` table;
       `ai_local_model` + `fileExists`; `settings` + `webremoteTokenHash`);
       bump `HamdarsDatabase` to 8; export `8.json`; add `migrate7To8`
       androidTest following the C2 pattern (owner runs it on device).
+      — DONE 2026-10-31: `MIGRATION_7_8` in `Migrations.kt`, registered in
+      `AppModule`; entities extended; `Note` + `NoteDao` added; `8.json`
+      exported and programmatically byte-matched against the migration SQL
+      (columns, affinities, NOT NULL, indices); `migrate7To8` androidTest
+      written (compiles; device run is on the owner checklist). 637/637 unit
+      green, audit 0. NOT NULL ALTERs carry SQLite DEFAULTs exactly like
+      MIGRATION_5_6's `vocabReminderTime` — entities declare no Room
+      defaultValue, so TableInfo validation ignores them.
 - [ ] **4.2** `WorkRepository` (+ impl) owns all Work-domain CRUD moved behind
       one door: project status transition rules (`ACTIVE → COMPLETED →
       ARCHIVED`, no skipping back from ARCHIVED), milestone/meeting-note

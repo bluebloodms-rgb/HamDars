@@ -11,6 +11,7 @@ import com.hamdars.app.data.db.MIGRATION_3_4
 import com.hamdars.app.data.db.MIGRATION_4_5
 import com.hamdars.app.data.db.MIGRATION_5_6
 import com.hamdars.app.data.db.MIGRATION_6_7
+import com.hamdars.app.data.db.MIGRATION_7_8
 import com.hamdars.app.service.CacheSafetyBackupStore
 import com.hamdars.app.service.ChellehSettingsStore
 import com.hamdars.app.service.DefaultChellehSettingsStore
@@ -34,7 +35,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): HamdarsDatabase =
         Room.databaseBuilder(context, HamdarsDatabase::class.java, HamdarsDatabase.NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
             .fallbackToDestructiveMigrationOnDowngrade()
             .build()
 

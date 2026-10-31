@@ -1267,10 +1267,15 @@ part of this work — review happens independently.**
       `createSql` in `app/schemas/com.hamdars.app.data.db.HamdarsDatabase/7.json`.
       (Confirmed: lines 263 and 281; a v6→v7 upgrade currently dies with a SQLite
       syntax error. Indices/FKs already match the schema — the comma is the only drift.)
-- [ ] **C2** Add `migrate6To7` test (`app/src/androidTest/.../data/db/MigrationTest.kt`),
+- [x] **C2** Add `migrate6To7` test (`app/src/androidTest/.../data/db/MigrationTest.kt`),
       following the existing pattern: create v6, seed a task row, run `MIGRATION_6_7`,
       `runMigrationsAndValidate(TEST_DB, 7, true, ...)`, assert the seeded row is
       preserved and the three new tables are usable.
+      *(Checkbox ticked 2026-10-31 with evidence: the test exists at
+      `MigrationTest.kt:145` (`migrate6To7_addsWorkDomainTables`, `validateDroppedTables`
+      via `runMigrationsAndValidate(TEST_DB, 7, true, MIGRATION_6_7)`) and ran green
+      on device 2026-10-29, 6/6 — see the C1–C4 close-out note below. The box was
+      simply never ticked; this is a doc fix, not new work.)*
 - [x] **C3** Revert the portability regression in `gradle.properties`: remove the
       machine-specific `org.gradle.java.home=/home/mohammad/...` line (re-added by
       49b67b9; removed once by ae3c499 with the documented rationale), restore that
@@ -1301,3 +1306,138 @@ for a wrong SET NULL expectation, second because the harness doesn't enable FK
 enforcement (assertion now reads `PRAGMA foreign_key_list` schema metadata);
 (b) connected test DID wipe app data (`after: missing`) → `restore-if-wiped`
 recovered it, row-count digest verified.
+
+---
+
+## Phase 6 — Slices 4–6 (2026-10-31)
+
+Instruction list committed BEFORE execution begins (AGENTS.md: the repo is the
+memory; chat is not). Completes the Phase 6 implementation plan
+(`docs/05-tech/IMPLEMENTATION_PLAN.md`) after Slices 1–3.
+
+**Session environment:** fresh clone, `JAVA_HOME` → JDK 17, Android SDK 34
+bootstrapped locally. Baseline verified on entry: **637/637 unit green,
+`audit_strings` 0, AppClock grep clean, `master == origin/master`.**
+**No test device is attached to this session** — every on-device gate (install,
+0-FATAL logcat, RTL walk via accessibility tree, fontScale sweep, connected
+tests with `pretest_backup.sh` before / `restore-if-wiped` after) is written
+down per slice as an owner checklist and is NOT claimed as done. JVM gates
+(unit suite, audit, both builds, AppClock grep) run before every commit.
+
+**Deviations found on entry (reported per AGENTS.md, not silently decided):**
+
+1. Slice 3's shipped schema is leaner than `DATA_MODEL.md` planned for v7:
+   `work_projects` has no `status`/`description`/`startDate`/`endDate`;
+   `meeting_notes` has no `actionItemsJson`; the `notes` table,
+   `ai_local_model.fileExists` and `settings.webremoteTokenHash` were never
+   created. Resolution: one **MIGRATION_7_8** lands all of them (4.1), because
+   they were all in the original v7 plan and splitting them across three schema
+   versions would churn the exported schemas for no benefit.
+2. Slice 3 shipped **no JVM unit tests** for `TaskRepository` (only the
+   androidTest migration test). Slice 4's test item covers the whole work CRUD
+   surface, including the pre-existing Slice 3 paths.
+3. `BACKUP_VERSION` is still 6 and the backup does not cover the work tables
+   even though the DB is at v7 — extended in 4.6.
+
+### Slice 4 — Work Domain
+
+- [ ] **4.1** Schema v7→v8: `MIGRATION_7_8` + entity updates
+      (`work_projects` + `status`/`description`/`startDate`/`endDate`;
+      `meeting_notes` + `actionItemsJson`; new `notes` table;
+      `ai_local_model` + `fileExists`; `settings` + `webremoteTokenHash`);
+      bump `HamdarsDatabase` to 8; export `8.json`; add `migrate7To8`
+      androidTest following the C2 pattern (owner runs it on device).
+- [ ] **4.2** `WorkRepository` (+ impl) owns all Work-domain CRUD moved behind
+      one door: project status transition rules (`ACTIVE → COMPLETED →
+      ARCHIVED`, no skipping back from ARCHIVED), milestone/meeting-note
+      validation, cascade-aware deletes. `TaskRepository` keeps task-only
+      surface and delegates work FK lookups.
+- [ ] **4.3** Services: `WorkProjectService`, `MilestoneService`,
+      `MeetingNoteService` — validation + orchestration live here, not in
+      ViewModels (AGENTS.md invariant).
+- [ ] **4.4** Action items in `meeting_notes.actionItemsJson`: AES-256-GCM
+      encrypted JSON list (`EncryptedSharedPreferences` key store
+      `hamdars_notes_keys`, per-note 12-byte nonce — same primitive family as
+      `ApiKeyStore`; spec §3 DATA_MODEL).
+- [ ] **4.5** UI: «پروژه‌ها» entry + `work` / `work/{id}` routes; project list
+      with status filter chips (فعال / تکمیل‌شده / بایگانی) + empty state;
+      project detail with tabs (نمای کلی / تسک‌ها / میلستون‌ها / یادداشت‌ها);
+      milestone CRUD rows; meeting-note editor with action-item extraction.
+      Built from the Ham kit (HamSheet, HamButton, HamCard, HamChip,
+      HamEmptyState); RTL notes in the commit message; no `left`/`right`
+      alignments.
+- [ ] **4.6** `BackupService`: export/import the work tables (+ `notes` when
+      Slice 5 lands, same format), bump `BACKUP_VERSION` 6 → 7; old v1–v6
+      backups still import (missing tables = empty).
+- [ ] **4.7** JVM unit tests: repo validation errors, status-transition rules,
+      cascade delete via in-memory Room, action-item encrypt/decrypt
+      round-trip + tamper failure, backup round-trip incl. new tables.
+- [ ] **4.8** Gates: `testDebugUnitTest` + `assembleDebug` + `audit_strings` +
+      AppClock grep green; conventional commit; push at session end.
+
+### Slice 5 — Study & Personal Verticals
+
+- [ ] **5.1** **BUG-005 fix:** remove `chellehService.evaluateAll()` from the
+      `HamdarsApp` startup path; add a read-only
+      `ChellehService.computeEvaluation(habitId)` (pure projection, no writes);
+      persist only on check-in / grace backfill / manual refresh / Chelleh
+      detail open / midnight alarm (DOMAIN_MODEL §2). Unit test proving
+      **zero DB writes on a cold-start projection** (in-memory Room row-count
+      digest before/after).
+- [ ] **5.2** `NoteRepository` + AES-256-GCM payload encryption exactly per
+      DATA_MODEL §3 (`hamdars_notes_keys` prefs, 12-byte `SecureRandom` nonce,
+      `payloadEncrypted` BLOB + `nonce` column); tamper → fail closed with a
+      Persian error, never a silent empty note.
+- [ ] **5.3** Notes UI: entry point, list (domain filter), create/edit sheet,
+      private-lock toggle (`isPrivate`), delete. Course/Exam screens untouched
+      (preservation rule).
+- [ ] **5.4** Unit tests: encryption round-trip, wrong-key/tamper failure,
+      lazy evaluation no-write, note CRUD validation.
+- [ ] **5.5** Gates + commit per step.
+
+### Slice 6 — AI Integration & Polish
+
+- [ ] **6.1** **BUG-016:** `ai_suggestions` FIFO cap 100 rows after every
+      insert (mirror the `ai_history` `HISTORY_KEEP` pattern, bound parameter)
+      + retention unit test.
+- [ ] **6.2** **BUG-015/025:** `verifyLocalModel()` at startup — file exists +
+      non-empty + SHA-256 vs `expectedSha256`; thread the expected hash through
+      the seed/import paths (no more `""` callers); transition to `MISSING`
+      with `fileExists=false`; re-seed via `AI_SEED_MODEL` reuses the verified
+      path; Persian MISSING banner string.
+- [ ] **6.3** **BUG-018:** WebRemote hardening — server socket bound to
+      `127.0.0.1` only; every `/api/*` route except `/api/login` requires
+      `Authorization: Bearer <token>`; token in `EncryptedSharedPreferences`
+      (`hamdars_webremote`), hash in `settings.webremoteTokenHash`; unreadable
+      token → refuse start + 503 (fail closed, never open).
+- [ ] **6.4** **BUG-014:** the WebRemote direct-DAO call sites route through
+      services (`CourseService`/`HabitService` with validation), per
+      ARCHITECTURE §2.
+- [ ] **6.5** Local NL parsing modal: `EnhancedPersianParser` results rendered
+      as stacked drafts (reuse the StackedDrafts pattern), works with AI mode
+      `NONE`, creation still only via `TaskService.createTask`.
+- [ ] **6.6** Daily briefing: `BriefingService` composes today's schedule,
+      deadline countdowns, habit status, Chelleh progress (local template,
+      Persian digits); rendered as a Today card; no notification scheduling
+      changes without a device test (deferred to owner).
+- [ ] **6.7** Release build green (`assembleRelease`, R8) + host-side 16 KB
+      alignment check (`tooling/check_16kb_alignment.py`); device install
+      deferred to owner.
+- [ ] **6.8** Gates + commit per step.
+
+### Session close
+
+- [ ] **S.1** `TEST_REPORT.md` rows for everything above, explicitly marking
+      which evidence is JVM/host-side and which awaits the owner's device.
+- [ ] **S.2** `DECISIONS.md` entries: schema v8 single-migration decision,
+      backup v7, deviations 1–3 above, WebRemote token contract.
+- [ ] **S.3** `FEEDBACK_LOG.md` session entry.
+- [ ] **S.4** `bash tooling/verify.sh` PASS; `STATUS_FOR_REVIEW.md` regenerated
+      (`gen_status.sh` without a device — device fields marked unavailable).
+- [ ] **S.5** Push; `master == origin/master`.
+
+**Owner device checklist (cannot run in this session):** install debug+release
+APKs, 0-FATAL logcat scan, `migrate7To8` connected test with
+`pretest_backup.sh backup` BEFORE and `restore-if-wiped` AFTER, RTL walk +
+fontScale 130% sweep on the new Work/Notes screens, real quick-add golden
+paths, WebRemote token round-trip over `adb reverse`.

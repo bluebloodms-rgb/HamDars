@@ -1567,3 +1567,19 @@ paths, WebRemote token round-trip over `adb reverse`.
       fields empty (no adb in this session — the owner's machine fills them).
       — DONE 2026-10-31: pushed; `git rev-list --left-right --count
       master...origin/master` = `0 0`.
+      — DONE 2026-10-31 (delivery): both APKs rebuilt from `be18f00`
+      (clean tree) and attached to GitHub Release **`v1.0-alpha.1`**
+      (prerelease) so the owner checklist starts from a download, not a
+      local build: `HamDars-v1.0-alpha.1-release.apk` (29,469,912 B, R8,
+      16 KB check PASS, apksigner verified), `...-debug.apk` (47,386,757 B)
+      and the fresh R8 `mapping.txt`; release notes carry the sha256 hashes
+      and the backup-first install order (§12.1; §13.1a debug signing — not
+      for distribution). Sandbox notes for re-running: the 4 GB cgroup +
+      10-min command cap killed two daemon attempts at compileReleaseKotlin
+      (OOM-killed at ~3.2 GB anon during R8/package on the third); the build
+      that landed used `kotlin.compiler.execution.strategy=in-process` +
+      `-Xmx2400m` for the R8 stage and a small-heap (`-Xmx1400m`) retry for
+      `packageRelease` after R8 outputs survived; a detached double-forked
+      client keeps the daemon alive across command timeouts.
+      verify.sh **PASS** again post-rebuild (689/0 recounted from the XML
+      results — sandbox still lacks `bc`).

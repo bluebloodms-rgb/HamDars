@@ -611,3 +611,70 @@ val selected = currentRoute.startsWith(tab.route)  // Prefix match, not exact
 - PRODUCT_DECISIONS.md: PD-004
 
 ---
+## DECISION-024 (Phase 6 / Slice 4) — One Migration for the Deferred v7 Plan
+
+**Date:** 2026-10-31
+
+**Decision:** All schema pieces that `DATA_MODEL.md` planned for v7 but
+Slice 3 did not ship (work-project lifecycle columns,
+`meeting_notes.actionItemsJson`, the `notes` table, `ai_local_model.fileExists`,
+`settings.webremoteTokenHash`) land together in a single **MIGRATION_7_8**.
+
+**Rationale:** They were one plan; splitting them across three schema
+versions would churn the exported schema files and the connected migration
+tests for no benefit. v7 is treated as shipped and immutable (it already ran
+on the owner's device).
+
+**Consequences:** Schema v8 + exported `8.json`; backup format v7 (work
+tables + notes; v1–v6 backups still import with empty work sections).
+
+---
+
+## DECISION-025 (Phase 6 / Slice 4) — WorkRepository, Concrete-Class Pattern
+
+**Date:** 2026-10-31
+
+**Decision:** `WorkRepository` follows the shipped `TaskRepository` shape
+(concrete `@Singleton` class wrapping services), not the interface+impl
+split `DOMAIN_MODEL.md` sketches.
+
+**Rationale:** One pattern per codebase; Slice 3 already established the
+concrete shape and it has served the app through 680+ tests. Introducing a
+second repository style for one domain would be churn, not architecture.
+
+---
+
+## DECISION-026 (Phase 6 / Slice 6) — Startup Contract: Read-Only Except Self-Heal
+
+**Date:** 2026-10-31
+
+**Decision:** Cold start writes nothing (BUG-005) with exactly one exception:
+`AiSettingsRepository.verifyLocalModel()` may correct a drifted model row
+(READY-but-file-gone → MISSING, or a stale `fileExists` flag). A healthy
+model writes nothing.
+
+**Rationale:** DOMAIN_MODEL §2 (read-only launch) and §3 (startup model
+verification) pull in opposite directions; the self-heal reconciliation
+keeps both true in the steady state while never leaving a bogus READY on
+disk. Chelleh evaluation persists only on check-in / grace backfill / detail
+open / the evening nudge alarm.
+
+---
+
+## DECISION-027 (Phase 6 / Slice 6) — WebRemote: Loopback + reserved Token-Hash Column
+
+**Date:** 2026-10-31
+
+**Decision:** The WebRemote server binds `127.0.0.1` only (BUG-018); the PC
+workflow is `adb reverse tcp:51216 tcp:51216`. The Bearer session gate, the
+passphrase store (`hamdars_webremote` EncryptedSharedPreferences) and the
+fail-closed behaviour are the already-shipped Part-B design and are kept.
+`settings.webremoteTokenHash` remains a **reserved NULL column**: the
+passphrase hash stays in the ESPrefs-backed store, which never enters
+backups — strictly safer than the exported settings table.
+
+**Rationale:** The LAN was the attack surface, not the token format; the
+shipped auth chain was already device-verified (P0). Same reserved-column
+pattern as `AiRemoteConfig.retryMax`.
+
+---

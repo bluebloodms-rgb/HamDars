@@ -143,3 +143,35 @@ RESOLVED — HamSheet and HamSkeleton enhancements complete. All components matc
 ### Status
 
 **RESOLVED** — Four UX Gate deliverables completed. 11 UX decisions recorded (UXD-001..UXD-011). Baseline bugs addressed at contract level. `tooling/verify.sh` PASS. Committed and pushed.
+## FEEDBACK-007 — Phase 6 Slices 4–6 (Completion Session)
+
+**Date:** 2026-10-31  
+**Phase:** 6 — Slices 4 (Work Domain), 5 (Study & Personal), 6 (AI & Polish)  
+**Status:** COMPLETED (JVM/host evidence; device checklist open)
+
+### What shipped
+
+| Slice | Highlights | JVM evidence |
+|---|---|---|
+| 4 | Schema v8 + `MIGRATION_7_8`; `WorkRepository` + 3 services (forward-only lifecycle, frozen ARCHIVED, Persian errors); AES-256-GCM action items (`NoteCrypto`, Keystore key provider); Work UI (list + 4-tab detail + milestone picker + note editor with «استخراج از متن»); backup v7 with FK sanity; `BackupParser` extracted pure-JVM | 19 work + 7 backup tests; `8.json` byte-matched to the migration SQL |
+| 5 | BUG-005 cold-start read-only + lazy Today projection + persist-on-detail/nudge; `NoteRepository` + private-notes UI (seal-on-create, keep-when-unchanged, fail-closed decrypt) | 3 chelleh-lazy + 6 note tests |
+| 6 | BUG-016 suggestions cap; BUG-015/025 verifyLocalModel + real SHA threading + MISSING banner; BUG-018 loopback-only WebRemote + adb-reverse UX; BUG-014 CourseService/HabitService boundary; Today NL modal; BriefingService «خلاصه امروز» card | 2 retention + 6 verify + 2 loopback + 4 service + 3 briefing tests |
+
+**Totals:** 637 → **689 unit tests, 0 failures**; `audit_strings` 0; AppClock grep clean;
+debug + release (R8) builds green; `check_16kb_alignment` PASS.
+
+### Deviations (reported, not silently decided)
+
+1. Slice 3's shipped schema was leaner than the DATA_MODEL v7 plan — resolved by DECISION-024 (one MIGRATION_7_8).
+2. Cascade delete is not JVM-tested (no Robolectric) — pinned by the androidTest FK assertions + owner connected run.
+3. `settings.webremoteTokenHash` stays reserved NULL (DECISION-027).
+4. `BackupParser` was extracted from `BackupService` (pure JVM) to make the v7 FK rules unit-testable.
+
+### Owner device checklist (cannot run in this session)
+
+Install debug+release, 0-FATAL logcat, `migrate7To8` connected test with
+`pretest_backup.sh backup` BEFORE / `restore-if-wiped` AFTER, RTL walk +
+fontScale 130% on Work/Notes/briefing surfaces, real quick-add golden paths,
+WebRemote over `adb reverse` (and a phone-browser Wi‑Fi attempt must FAIL).
+
+---

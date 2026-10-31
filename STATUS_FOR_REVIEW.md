@@ -4,7 +4,7 @@
      Sections 3, 4 and 6 are preserved across regeneration on purpose: they are
      human judgement, not machine facts. Edit them here, then re-run. -->
 
-Generated: 2026-10-13 20:52 +0330 · repo `master` · HEAD `60b11c9` (docs(status): regenerate STATUS_FOR_REVIEW.md §1/2/5 post-wrap) · uncommitted files: 6
+Generated: 2026-10-31 14:44 UTC · repo `master` · HEAD `c591466` (feat(ai,webremote): Slice 6 — retention, model lifecycle, loopback-only server, service boundary, NL modal, briefing) · uncommitted files: 3
 
 ## 1. Dependencies (exact versions, read from the build files)
 
@@ -19,18 +19,18 @@ Generated: 2026-10-13 20:52 +0330 · repo `master` · HEAD `60b11c9` (docs(statu
 | Room | 2.6.1 | `app/build.gradle.kts` |
 | tasks-genai (on-device LLM) | 0.10.35 | `app/build.gradle.kts` |
 | kotlinx-coroutines-android | 1.7.3 | `app/build.gradle.kts` |
-| JDK | 17.0.20.1 | `tooling/jdk-17.0.20.1+1` (bundled; `--offline` builds) |
+| JDK | 17.0.21 | `tooling/jdk-17.0.20.1+1` (bundled; `--offline` builds) |
 | compileSdk / minSdk / targetSdk | 34 / 26 / 34 | `app/build.gradle.kts` |
 
 ## 2. Summary
 
 | Fact | Value | Source |
 |---|---|---|
-| Room schema version | 6 | `app/schemas/` |
-| Backup JSON version | 6 | `BackupService` |
-| JVM unit tests | 634 (failures: 0) | `app/build/test-results/` |
+| Room schema version | 8 | `app/schemas/` |
+| Backup JSON version | 7 | `BackupService` |
+| JVM unit tests | 689 (failures: 0) | `app/build/test-results/` |
 | Device evidence PNGs | 222 | `test-evidence/` |
-| Test device | a54xnsxx (SM-A546E), Android 16 (SDK 36) | `adb` |
+| Test device |  (), Android  (SDK ) | `adb` |
 
 Canonical spec: **`REBUILD.md`**. Verification history: **`TEST_REPORT.md`**.
 Open work list: **`docs/TODO.md`**. `HANDOFF.md` is retired (pointer only).

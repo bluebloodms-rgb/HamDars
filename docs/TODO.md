@@ -1537,17 +1537,33 @@ down per slice as an owner checklist and is NOT claimed as done. JVM gates
       — DONE 2026-10-31: 689/689 unit (+17 Slice 6 tests), audit 0,
       AppClock grep clean, both builds green.
 
-- [ ] **S.1** `TEST_REPORT.md` rows for everything above, explicitly marking
+- [x] **S.1** `TEST_REPORT.md` rows for everything above, explicitly marking
       which evidence is JVM/host-side and which awaits the owner's device.
-- [ ] **S.2** `DECISIONS.md` entries: schema v8 single-migration decision,
+- [x] **S.2** `DECISIONS.md` entries: schema v8 single-migration decision,
       backup v7, deviations 1–3 above, WebRemote token contract.
-- [ ] **S.3** `FEEDBACK_LOG.md` session entry.
-- [ ] **S.4** `bash tooling/verify.sh` PASS; `STATUS_FOR_REVIEW.md` regenerated
+- [x] **S.3** `FEEDBACK_LOG.md` session entry.
+- [x] **S.4** `bash tooling/verify.sh` PASS; `STATUS_FOR_REVIEW.md` regenerated
       (`gen_status.sh` without a device — device fields marked unavailable).
-- [ ] **S.5** Push; `master == origin/master`.
+- [x] **S.5** Push; `master == origin/master`.
 
 **Owner device checklist (cannot run in this session):** install debug+release
 APKs, 0-FATAL logcat scan, `migrate7To8` connected test with
 `pretest_backup.sh backup` BEFORE and `restore-if-wiped` AFTER, RTL walk +
 fontScale 130% sweep on the new Work/Notes screens, real quick-add golden
 paths, WebRemote token round-trip over `adb reverse`.
+      — DONE 2026-10-31: full Phase 6 Slices 4–6 section with gate table,
+      new-test inventory, the byte-match check, sandbox memory notes, and
+      the owner device checklist.
+      — DONE 2026-10-31: DECISION-024 (one migration for the deferred v7
+      plan), DECISION-025 (concrete-class repository pattern), DECISION-026
+      (read-only startup except the model self-heal), DECISION-027 (loopback
+      WebRemote + reserved webremoteTokenHash).
+      — DONE 2026-10-31: FEEDBACK-007 (per-slice highlights, totals,
+      deviations 1–4, owner device checklist).
+      — DONE 2026-10-31: verify.sh **PASS** (with JAVA_HOME exported per the
+      portability contract; the sandbox lacks `bc`, so verify's own count
+      printout shows `?` — the real count is 689/0, verified independently
+      from the XML results). STATUS regenerated: schema 8, 689/0, device
+      fields empty (no adb in this session — the owner's machine fills them).
+      — DONE 2026-10-31: pushed; `git rev-list --left-right --count
+      master...origin/master` = `0 0`.

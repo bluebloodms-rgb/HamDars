@@ -4335,3 +4335,40 @@ Lint (online): 1 error (intentional BOM constant `VocabCsv.kt:23`) +
 28 warnings (ExportedReceiver 8, ApplySharedPref 8, ObsoleteSdkInt 3,
 ModifierParameter 2, DefaultLocale 2, +5 singles). Cold start ~1 s; gfxinfo
 59 frames p50 24 ms / p90 250 ms; DB 192 KB, queries <0.1 ms.
+
+## Phase 6 Slices 4–6 — completion session (2026-10-31, no device attached)
+
+Environment: fresh clone, JDK 17 + SDK 34 bootstrapped; baseline on entry
+637/637 unit green, `audit_strings` 0, AppClock grep clean. All evidence
+below is **JVM/host-side**; every on-device gate is on the owner checklist
+in `docs/TODO.md` and FEEDBACK-007.
+
+| Gate | Result |
+|---|---|
+| `:app:testDebugUnitTest` | **689/689, 0 failures** (637 baseline + 52 new) |
+| `python3 tooling/audit_strings.py` | exit 0, 0 violations |
+| AppClock stray-`now()` grep | clean |
+| `:app:assembleDebug` | BUILD SUCCESSFUL |
+| `:app:assembleRelease` (R8) | BUILD SUCCESSFUL (29.5 MB) |
+| `check_16kb_alignment.py app-release.apk` | PASS — `libllm_inference_engine_jni.so` DATA offset % 16384 == 0 |
+
+New test files: `WorkServicesTest` (19), `BackupParserV7Test` (7),
+`ChellehServiceLazyTest` (3), `NoteRepositoryTest` (6),
+`AiSuggestionsRetentionTest` (2), `VerifyLocalModelTest` (6),
+`WebServerLoopbackTest` (2), `WebApiServicesTest` (4),
+`BriefingServiceTest` (3).
+
+Schema: `MIGRATION_7_8` exported as `8.json` and **programmatically
+byte-matched** (columns, affinities, NOT NULL flags, indices) — the lesson
+of the v6→v7 comma crash applied from the start. `migrate7To8` androidTest
+written; **device run pending** (owner checklist).
+
+Sandbox note: the Gradle daemon needed `-Xmx1536m..2g` and release builds
+needed `kotlin.compiler.execution.strategy=in-process` — the box has 4 GB
+RAM. This is a sandbox constraint, not a repo change (gradle.properties
+untouched).
+
+Owner device checklist: install both builds + 0-FATAL scan; `migrate7To8`
+connected test with the pretest backup/restore order; RTL walk +
+fontScale 130% on the new Work/Notes/briefing surfaces; quick-add golden
+paths; WebRemote via `adb reverse` (phone-browser Wi‑Fi attempt must fail).

@@ -36,7 +36,17 @@ jobs:
         run: python3 tooling/audit_strings.py
 
       - name: Unit tests + debug build
-        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace 2>&1 | tee build.log
+
+      # The raw job log is served from a host some tooling can't reach, so the
+      # first compile/test errors are also published as one annotation.
+      - name: Surface errors as an annotation
+        if: failure()
+        run: |
+          ERR=$(grep -E '^e: |^w: .*Lz|error:|FAILED|What went wrong|Test.*FAILED|AssertionError' build.log | head -60 | tr -d '\r' | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::error title=Build errors::${ERR}"
 
       - name: Upload reports
         if: always()

@@ -5,6 +5,9 @@ on:
     branches: [ui-redesign]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 concurrency:
   group: android-ci-${{ github.ref }}
   cancel-in-progress: true
@@ -40,13 +43,20 @@ jobs:
           set -o pipefail
           ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace 2>&1 | tee build.log
 
-      # The raw job log is served from a host some tooling can't reach, so the
-      # first compile/test errors are also published as one annotation.
-      - name: Surface errors as an annotation
+      # The raw job log is served from a host some tooling can't reach, so on
+      # failure the first compile/test errors are pushed to the `ci-logs` branch.
+      - name: Publish errors to ci-logs branch
         if: failure()
         run: |
-          ERR=$(grep -E '^e: |^w: .*Lz|error:|FAILED|What went wrong|Test.*FAILED|AssertionError' build.log | head -60 | tr -d '\r' | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
-          echo "::error title=Build errors::${ERR}"
+          mkdir -p /tmp/out
+          { echo "commit: ${GITHUB_SHA}"; grep -E -A4 '^e: |What went wrong|FAILED|AssertionError' build.log | head -300; } | tr -d '\r' > /tmp/out/ci-errors.txt
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan ci-logs
+          git rm -rf -q .
+          cp /tmp/out/ci-errors.txt .
+          git add ci-errors.txt
+          git commit -q -m "ci errors for ${GITHUB_SHA}"
+          git push -f origin ci-logs
 
       - name: Upload reports
         if: always()

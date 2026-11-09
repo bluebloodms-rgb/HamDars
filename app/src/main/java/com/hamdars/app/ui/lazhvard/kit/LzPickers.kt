@@ -49,8 +49,8 @@ fun LzFieldLabel(text: String, modifier: Modifier = Modifier) {
 fun <T> LzChoiceRow(
     options: List<Pair<T, String>>,
     selected: T,
-    onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    onSelect: (T) -> Unit,
 ) {
     FlowRow(
         modifier.fillMaxWidth(),
@@ -119,8 +119,8 @@ fun LzStepper(
 fun LzDateSheet(
     initial: LocalDate,
     onDismiss: () -> Unit,
-    onPick: (LocalDate) -> Unit,
     title: String = "انتخاب تاریخ",
+    onPick: (LocalDate) -> Unit,
 ) {
     val j = remember(initial) { JalaliDate.fromGregorian(initial) }
     var jy by remember { mutableIntStateOf(j.jy) }

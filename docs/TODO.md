@@ -1583,3 +1583,29 @@ paths, WebRemote token round-trip over `adb reverse`.
       client keeps the daemon alive across command timeouts.
       verify.sh **PASS** again post-rebuild (689/0 recounted from the XML
       results — sandbox still lacks `bc`).
+
+---
+
+## UI Redesign "Lazhvard" (branch `ui-redesign`, started 2026-11-09)
+Owner instruction: delete the whole UI layer and redesign it from scratch,
+all at once, on a new branch. `master` is untouched until the owner merges.
+
+Constraints discovered before starting (recorded so the plan is honest):
+- No Android SDK / Gradle mirrors reachable from the authoring sandbox, so NOTHING
+  here has been compiled. Owner must run the Done-criteria below on their machine.
+- 22 ViewModels + their state classes live INSIDE the screen files, and 15 unit
+  tests import UI code. They are domain logic and are KEPT; only composables,
+  theme and kit are replaced.
+
+Instruction list (tick as done, one commit per item):
+- [ ] L0 Design plan: `DESIGN_V5.md` (palette, type, layout, principles) — reviewed against the brief
+- [ ] L1 New theme + tokens + motion in `ui/lazhvard/theme/` (AA contrast test kept/updated)
+- [ ] L2 New kit in `ui/lazhvard/kit/` (button, row, sheet, input, chip, progress, empty, skeleton)
+- [ ] L3 New shell: nav, tab bar, quick-add entry, gate/onboarding wiring
+- [ ] L4 Screens: Today, Tasks, Calendar, Timetable, Courses(+detail), Pomodoro
+- [ ] L5 Screens: Vocab(list/deck/review), Chelleh(wizard/detail), Habits, Notes, Work(+detail)
+- [ ] L6 Screens: Chat, AI settings, More/Settings/Backup/WebRemote/Report/FixedBlocks/About/Guide
+- [ ] L7 Swap: point `MainActivity` at the new shell, delete old `ui/theme`, `ui/kit`, old composables
+      (strip only `@Composable` code from files that also hold ViewModels); fix tests
+- [ ] L8 Owner verification: unit tests, `audit_strings.py`, assemble, install, 0 FATAL,
+      RTL walk per screen (name the RTL-prone elements in each commit), 130% font

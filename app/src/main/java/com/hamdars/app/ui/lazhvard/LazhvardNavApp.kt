@@ -56,7 +56,7 @@ import com.hamdars.app.ui.onboarding.WhatsNewSheet
 import com.hamdars.app.ui.onboarding.coachKeyForTab
 import com.hamdars.app.ui.onboarding.tourIsComplete
 import com.hamdars.app.ui.screens.MoreScreen
-import com.hamdars.app.ui.screens.TasksScreen
+import com.hamdars.app.ui.lazhvard.screens.LzTasksScreen
 import com.hamdars.app.ui.screens.chelleh.ChellehDetailScreen
 import com.hamdars.app.ui.screens.chelleh.ChellehWizardScreen
 import com.hamdars.app.ui.screens.courses.CourseDetailScreen
@@ -194,7 +194,7 @@ fun LazhvardNavApp() {
                 )
             }
             composable(LzTab.Tasks.route) {
-                TasksScreen(onOpenPomodoro = { id -> navController.navigate("pomodoro?taskId=$id") })
+                LzTasksScreen(onOpenPomodoro = { id -> navController.navigate("pomodoro?taskId=$id") })
             }
             composable(LzTab.Calendar.route) {
                 com.hamdars.app.ui.screens.calendar.CalendarScreen(

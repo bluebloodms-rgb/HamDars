@@ -63,7 +63,6 @@ import com.hamdars.app.ui.lazhvard.kit.ThreadState
 import com.hamdars.app.ui.lazhvard.theme.MinTarget
 import com.hamdars.app.ui.lazhvard.theme.Space
 import com.hamdars.app.ui.lazhvard.theme.lz
-import com.hamdars.app.ui.screens.TaskFormDialog
 import com.hamdars.app.ui.screens.TodayViewModel
 import com.hamdars.app.ui.screens.ai.QuickAddBar
 import com.hamdars.app.ui.screens.ai.QuickAddViewModel
@@ -417,19 +416,13 @@ fun LzTodayScreen(
     }
 
     if (showTaskForm) {
-        TaskFormDialog(
+        LzTaskSheet(
             existing = null,
             courses = courses,
             clock = viewModel.appClock,
-            prefillTitle = quickPrefill?.title,
-            prefillType = quickPrefill?.type?.name,
-            prefillDueAt = quickPrefill?.dueAt?.toString(),
-            prefillPriority = quickPrefill?.priority?.name,
-            prefillCourseName = quickPrefill?.courseName,
-            prefillEstimate = quickPrefill?.estimateMinutes,
-            prefillNotes = quickPrefill?.notes,
-            onDismiss = { showTaskForm = false; quickPrefill = null },
+            prefill = quickPrefill,
             onSave = { viewModel.saveTask(it); showTaskForm = false; quickPrefill = null },
+            onDismiss = { showTaskForm = false; quickPrefill = null },
         )
     }
 }

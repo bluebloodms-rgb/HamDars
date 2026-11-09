@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import com.hamdars.app.ui.lazhvard.theme.MinTarget
 import com.hamdars.app.ui.lazhvard.theme.Space
@@ -45,6 +46,7 @@ fun LzRow(
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     divider: Boolean = true,
+    strike: Boolean = false,
 ) {
     Column(modifier.fillMaxWidth()) {
         val base = Modifier.fillMaxWidth().heightIn(min = MinTarget + Space.S1)
@@ -59,7 +61,8 @@ fun LzRow(
                 Text(
                     title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = if (strike) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    textDecoration = if (strike) TextDecoration.LineThrough else null,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

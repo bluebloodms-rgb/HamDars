@@ -35,6 +35,7 @@ fun LzSheet(
     confirmText: String? = null,
     onConfirm: () -> Unit = {},
     confirmEnabled: Boolean = true,
+    confirmDestructive: Boolean = false,
     dismissText: String = "انصراف",
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -64,7 +65,7 @@ fun LzSheet(
                 Modifier.fillMaxWidth().padding(horizontal = Space.S4, vertical = Space.S3),
                 horizontalArrangement = Arrangement.spacedBy(Space.S2),
             ) {
-                if (confirmText != null) LzButton(confirmText, onConfirm, enabled = confirmEnabled)
+                if (confirmText != null) LzButton(confirmText, onConfirm, enabled = confirmEnabled, destructive = confirmDestructive)
                 LzTextButton(dismissText, onDismiss)
             }
         }

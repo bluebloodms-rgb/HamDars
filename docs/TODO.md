@@ -1599,7 +1599,7 @@ Constraints discovered before starting (recorded so the plan is honest):
 
 Instruction list (tick as done, one commit per item):
 - [x] L0 Design plan: `DESIGN_V5.md` (palette, type, layout, principles) — reviewed against the brief
-- [ ] L1 New theme + tokens + motion in `ui/lazhvard/theme/` (AA contrast test kept/updated)
+- [x] L1 New theme + tokens + motion in `ui/lazhvard/theme/` (AA contrast test kept/updated)
 - [ ] L2 New kit in `ui/lazhvard/kit/` (button, row, sheet, input, chip, progress, empty, skeleton)
 - [ ] L3 New shell: nav, tab bar, quick-add entry, gate/onboarding wiring
 - [ ] L4 Screens: Today, Tasks, Calendar, Timetable, Courses(+detail), Pomodoro

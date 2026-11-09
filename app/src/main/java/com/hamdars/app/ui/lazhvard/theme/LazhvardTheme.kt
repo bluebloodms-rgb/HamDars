@@ -39,6 +39,9 @@ fun LazhvardTheme(
         LocalLayoutDirection provides LayoutDirection.Rtl,
         LocalLzDark provides darkTheme,
         LocalLzExtras provides (if (darkTheme) LzExtrasDark else LzExtrasLight),
+        // TEMPORARY (removed in L7 with the old kit): screens not yet rebuilt
+        // still read the old dark-mode flag for their urgency ramp.
+        com.hamdars.app.ui.theme.LocalHamDarkTheme provides darkTheme,
     ) {
         MaterialTheme(
             colorScheme = if (darkTheme) LazhvardDark else LazhvardLight,

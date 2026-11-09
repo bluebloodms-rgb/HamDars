@@ -11,8 +11,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.hamdars.app.service.ReminderScheduler
-import com.hamdars.app.ui.HamdarsNavApp
-import com.hamdars.app.ui.theme.HamdarsTheme
+import com.hamdars.app.ui.lazhvard.LazhvardNavApp
+import com.hamdars.app.ui.lazhvard.theme.LazhvardTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -42,8 +42,8 @@ class MainActivity : ComponentActivity() {
             com.hamdars.app.service.PomodoroService.rearm(this)
         }
         setContent {
-            HamdarsTheme {
-                HamdarsNavApp()
+            LazhvardTheme {
+                LazhvardNavApp()
             }
         }
     }

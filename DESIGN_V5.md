@@ -66,7 +66,7 @@ inline in text direction; no centered body copy.
    actions and selection only.
 4. **Motion answers touch.** Check, sheet, tab and flip animations stay;
    nothing animates on load except the medallion fill on first open of the day.
-5. **Words are plain:** sentence case, verbs on buttons («ذخیره»، «افزودن کار»),
+5. **Words are plain:** sentence case, verbs on buttons («ذخیره»، «افزودن تسک»),
    errors say what to fix. Terminology follows `README.md`.
 
 ## Review against the brief

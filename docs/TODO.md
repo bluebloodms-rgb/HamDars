@@ -1601,8 +1601,8 @@ Instruction list (tick as done, one commit per item):
 - [x] L0 Design plan: `DESIGN_V5.md` (palette, type, layout, principles) — reviewed against the brief
 - [x] L1 New theme + tokens + motion in `ui/lazhvard/theme/` (AA contrast test kept/updated)
 - [x] L2 New kit in `ui/lazhvard/kit/` (button, row, sheet, input, chip, progress, empty, skeleton)
-- [ ] L3 New shell: nav, tab bar, quick-add entry, gate/onboarding wiring
-- [ ] L4 Screens: Today, Tasks, Calendar, Timetable, Courses(+detail), Pomodoro
+- [x] L3 New shell: nav, tab bar, quick-add entry, gate/onboarding wiring
+- [ ] L4 Screens: Today (done: LzTodayScreen), Tasks, Calendar, Timetable, Courses(+detail), Pomodoro
 - [ ] L5 Screens: Vocab(list/deck/review), Chelleh(wizard/detail), Habits, Notes, Work(+detail)
 - [ ] L6 Screens: Chat, AI settings, More/Settings/Backup/WebRemote/Report/FixedBlocks/About/Guide
 - [ ] L7 Swap: point `MainActivity` at the new shell, delete old `ui/theme`, `ui/kit`, old composables

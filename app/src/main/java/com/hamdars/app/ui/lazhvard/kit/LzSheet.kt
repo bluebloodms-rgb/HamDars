@@ -23,17 +23,19 @@ import com.hamdars.app.ui.lazhvard.theme.Space
 
 /**
  * Bottom sheet for every multi-field form. Actions stay pinned below the
- * scrolling content: [confirmText] (primary) and «انصراف».
+ * scrolling content: [confirmText] (primary, optional for pick-only sheets)
+ * and [dismissText].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LzSheet(
     title: String,
-    confirmText: String,
-    onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    confirmText: String? = null,
+    onConfirm: () -> Unit = {},
     confirmEnabled: Boolean = true,
+    dismissText: String = "انصراف",
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
@@ -62,8 +64,8 @@ fun LzSheet(
                 Modifier.fillMaxWidth().padding(horizontal = Space.S4, vertical = Space.S3),
                 horizontalArrangement = Arrangement.spacedBy(Space.S2),
             ) {
-                LzButton(confirmText, onConfirm, enabled = confirmEnabled)
-                LzTextButton("انصراف", onDismiss)
+                if (confirmText != null) LzButton(confirmText, onConfirm, enabled = confirmEnabled)
+                LzTextButton(dismissText, onDismiss)
             }
         }
     }
